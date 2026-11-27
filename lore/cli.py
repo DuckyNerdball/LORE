@@ -31,7 +31,9 @@ from lore.worlds import (
     books_in, ensure_reconciled, reconcile_worlds_from_graph, suggest_world,
     world_of,
 )
-from lore.ingest.registry import find_books, forget_book, ingest_book, list_books, set_series
+from lore.ingest.registry import (
+    chapter_anchors_of, find_books, forget_book, ingest_book, list_books, set_series,
+)
 from lore.inference.base import ProviderOutputError
 from lore.inference.gemini import (
     GeminiClient,
@@ -222,7 +224,11 @@ def ingest(
             source="upload", file_path=str(path), chunks=chunks,
             series=parsed.series, series_index=parsed.series_index,
             world_id=world_id, sections=sections,
+            anchors=chapter_anchors_of(parsed.chapters),
         )
+        if created:  # KOReader progress sync: the file's document ids
+            from lore.kosync.links import hash_new_upload
+            hash_new_upload(conn, book_id, path, path.name)
     finally:
         conn.close()
     if forgotten:
