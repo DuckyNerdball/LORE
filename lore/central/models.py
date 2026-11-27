@@ -629,3 +629,38 @@ class InflightSlot(Base):
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
 
     __table_args__ = (sa.Index("ix_inflight_expires", "expires_at"),)
+
+
+class KosyncAccount(Base):
+    """A user's KOReader sync server (migration 0017, lore.kosync): where it
+    is, how to sign in, and how the last sync went. Pull only: LORE never
+    writes progress there.
+
+    The secret is sealed with the master key like an API key (lore.central.
+    keys, associated data `lore/api_keys/kosync/<user>`): in `standard` mode
+    it is md5(password), all the protocol sends (the password itself is never
+    stored); in `cwa` mode (Calibre-Web Automated's HTTP Basic auth) it is the
+    password. `last_error` is plain words for the reader, never a secret."""
+
+    __tablename__ = "kosync_accounts"
+
+    user_id: Mapped[str] = mapped_column(
+        sa.String(64), sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    base_url: Mapped[str] = mapped_column(sa.String(512), nullable=False)
+    username: Mapped[str] = mapped_column(sa.String(255), nullable=False)
+    auth_mode: Mapped[str] = mapped_column(sa.String(16), nullable=False, default="standard")
+    hash_method: Mapped[str] = mapped_column(sa.String(16), nullable=False, default="binary")
+    ciphertext: Mapped[bytes] = mapped_column(sa.LargeBinary, nullable=False)
+    nonce: Mapped[bytes] = mapped_column(sa.LargeBinary, nullable=False)
+    key_version: Mapped[str] = mapped_column(sa.String(16), nullable=False)
+    last_sync_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    last_error: Mapped[str | None] = mapped_column(sa.String(500))
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+
+    __table_args__ = (
+        sa.CheckConstraint("auth_mode IN ('standard', 'cwa')", name="ck_kosync_auth_mode"),
+        sa.CheckConstraint("hash_method IN ('binary', 'filename')", name="ck_kosync_hash"),
+    )
+
+    def __repr__(self) -> str:  # never the sealed secret
+        return f"KosyncAccount(user_id={self.user_id!r}, mode={self.auth_mode!r})"
