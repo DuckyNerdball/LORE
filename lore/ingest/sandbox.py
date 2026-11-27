@@ -37,7 +37,7 @@ import signal
 import subprocess
 import sys
 import threading
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from lore.ingest.matter import Classified
@@ -86,6 +86,9 @@ class Parsed:
     series_index: float | None
     chunks: list[Chunk]
     sections: list[Classified]
+    # (chapter_seq, 'spine' or 'page', start): where each chapter starts in
+    # the file, for KOReader progress sync (lore.ingest.registry).
+    anchors: list[tuple[int, str, int]] = field(default_factory=list)
 
 
 TOO_COMPLEX = Refused("too_complex", "this book is too large or complex to read safely")
@@ -191,8 +194,14 @@ def _rebuild(answer) -> Parsed:
         sections = [Classified(seq=_int(s["seq"]), matter=_str(s["matter"]),
                                reason=_str(s["reason"]), heading=_opt_str(s["heading"]))
                     for s in answer["sections"]]
+        anchors = []
+        for a in answer.get("anchors") or []:
+            kind = _str(a["kind"])
+            if kind not in ("spine", "page"):
+                raise TypeError
+            anchors.append((_int(a["seq"]), kind, _int(a["start"])))
         return Parsed(_str(book["title"]), _opt_str(book.get("author")),
-                      _opt_str(book.get("series")), index, chunks, sections)
+                      _opt_str(book.get("series")), index, chunks, sections, anchors)
     except (KeyError, TypeError, AttributeError):
         raise UNREADABLE from None
 
@@ -227,6 +236,7 @@ def _child() -> dict:
     from lore.ingest.matter import classify_book
     from lore.ingest.models import IngestError
     from lore.ingest.pdf import parse_pdf
+    from lore.ingest.registry import chapter_anchors_of
     from lore.ingest.upload_check import check_book
 
     path, kind = Path(request["path"]), request["kind"]
@@ -244,7 +254,9 @@ def _child() -> dict:
             "book": {"title": parsed.title, "author": parsed.author, "series": parsed.series,
                      "series_index": parsed.series_index},
             "chunks": [asdict(c) for c in chunks],
-            "sections": [asdict(s) for s in sections]}
+            "sections": [asdict(s) for s in sections],
+            "anchors": [{"seq": seq, "kind": kind, "start": start}
+                        for seq, kind, start in chapter_anchors_of(parsed.chapters)]}
 
 
 def main() -> None:

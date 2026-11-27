@@ -52,13 +52,15 @@ def make_raw_epub(
     ncx: list | None = None,
     nav: list | None = None,
     title: str = "Raw Book",
+    nonlinear: set[int] | None = None,
 ) -> Path:
     """An EPUB written by hand, for table-of-contents tests ebooklib cannot
     write (no headings, NCX only, nav only, src#fragment anchors).
 
     docs: (file name under OEBPS/, body html) in spine order.
     ncx / nav: TOC entries (label, href) or (label, href, [children]);
-    None leaves that TOC out of the book.
+    None leaves that TOC out of the book. nonlinear: 0-based indices of the
+    docs whose spine itemref is linear="no".
     """
     import zipfile
     from html import escape
@@ -97,7 +99,8 @@ def make_raw_epub(
            f'<dc:identifier id="uid">raw-1</dc:identifier><dc:title>{escape(title)}</dc:title>'
            '<dc:language>en</dc:language><dc:creator>A</dc:creator></metadata>'
            f"<manifest>{''.join(manifest)}</manifest><spine{spine_attr}>"
-           + "".join(f'<itemref idref="d{i}"/>' for i in range(len(docs)))
+           + "".join(f'<itemref idref="d{i}"' + (' linear="no"' if i in (nonlinear or ()) else "")
+                     + "/>" for i in range(len(docs)))
            + "</spine></package>")
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
