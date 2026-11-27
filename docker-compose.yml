@@ -42,6 +42,11 @@ x-lore-env: &lore-env
   LORE_KEY_ENCRYPTION_KEY: ${LORE_KEY_ENCRYPTION_KEY:-}
   # Empty: a random one-time code, printed in the log until the admin exists.
   LORE_SETUP_CODE: ${LORE_SETUP_CODE:-}
+  # Free classics (Project Gutenberg): the mirror books come from, where the
+  # catalogue comes from (empty: the mirror's), and 0 to switch the tab off.
+  LORE_GUTENBERG_MIRROR: ${LORE_GUTENBERG_MIRROR:-}
+  LORE_GUTENBERG_CATALOG: ${LORE_GUTENBERG_CATALOG:-}
+  LORE_FREE_CLASSICS: ${LORE_FREE_CLASSICS:-}
 
 x-lore: &lore
   image: ${LORE_IMAGE:-ghcr.io/jatin-roopchandani/lore}:${LORE_VERSION:-latest}

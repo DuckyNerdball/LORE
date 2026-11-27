@@ -284,6 +284,42 @@ All optional; see [`.env.example`](../.env.example) for the full list.
 | `LORE_SETUP_CODE` | a random code, in the log | Your own setup code, for an unattended install. |
 | `LORE_SESSION_SECRET`, `LORE_CSRF_SECRET`, `LORE_KEY_ENCRYPTION_KEY` | made on first start | Kept in `/data/secrets.env`; set them only to manage them yourself. |
 
+### Free classics (Project Gutenberg)
+
+The Add book dialog has a **Free classics** tab: public-domain books from
+[Project Gutenberg](https://www.gutenberg.org), searched by title or author
+and added like an upload (the same limits). Two things reach the internet,
+and nothing else:
+
+* **The catalogue.** LORE fetches Gutenberg's offline catalogue,
+  `pg_catalog.csv` (about 20 MB, public domain), at most once a week, the
+  first time someone opens the dialog after a week has passed. It is kept as a
+  small search index in `/data/gutenberg/catalog.sqlite`, shared by everyone.
+  If the fetch fails (Gutenberg has maintenance windows) the current index
+  stays and LORE tries again after six hours. `docker compose exec lore lore
+  classics refresh --force` fetches it now.
+* **The books.** Each "Add" fetches one EPUB from a Gutenberg **mirror**,
+  never from www.gutenberg.org itself (its site is for people; automated
+  clients get blocked). The file is kept unmodified, licence included, and
+  cached in `/data/gutenberg/epub/` so a book several people add is fetched
+  once.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `LORE_GUTENBERG_MIRROR` | `https://gutenberg.pglaf.org/` | The mirror books come from: any that serves `cache/epub/<number>/` ([MIRRORS.ALL](https://www.gutenberg.org/MIRRORS.ALL) lists them), or your own. |
+| `LORE_GUTENBERG_CATALOG` | the mirror's `cache/epub/feeds/` | Where `pg_catalog.csv` comes from, e.g. `https://www.gutenberg.org/cache/epub/feeds/`. |
+| `LORE_FREE_CLASSICS` | `1` | `0` hides the tab. |
+
+The server only ever contacts those two addresses, with a User-Agent naming
+LORE. Outside Docker the same settings live in `lore.toml`:
+
+```toml
+[lore.classics]
+mirror = "https://gutenberg.pglaf.org/"
+catalog = ""        # empty: the mirror's cache/epub/feeds/
+enabled = true
+```
+
 ### Your own Ollama for embeddings
 
 Already running Ollama (on this computer or another box)? Skip the bundled one

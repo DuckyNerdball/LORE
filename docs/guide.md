@@ -179,6 +179,28 @@ process: the story beats, codex and disambiguation steps are skipped with a
 note ("skipped: no model configured for story beats") and the rest of the
 graph is built.
 
+### Free classics
+
+No DRM-free ebooks of your own? The **Add book** dialog's **Free classics** tab
+searches Project Gutenberg's public-domain books by title or author (with a
+language filter). Press **Add** on one and LORE fetches its EPUB from a
+Gutenberg mirror and processes it exactly like an upload, into the world you
+pick. The book keeps Gutenberg's own header and licence, gets the catalogue's
+title and author, and links to its page on gutenberg.org ("Source: Project
+Gutenberg") in the results and in the Books panel.
+
+The search runs on LORE's own copy of Gutenberg's catalogue, kept under the
+data directory (`gutenberg/catalog.sqlite`) and refreshed at most once a week;
+the first search after installing may say it is still being prepared for a
+minute. `lore classics refresh` fetches it on demand. The mirror and the
+catalogue address are set in `lore.toml` (see
+[self-hosting](self-hosting.md#free-classics-project-gutenberg)):
+
+```toml
+[lore.classics]
+mirror = "https://gutenberg.pglaf.org/"   # or LORE_GUTENBERG_MIRROR
+```
+
 ## Worlds
 
 Every book belongs to a **world**, chosen when it is added (`lore ingest --world`,

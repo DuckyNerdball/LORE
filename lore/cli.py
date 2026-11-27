@@ -627,6 +627,43 @@ def sample_make(
         typer.echo(f"  {line}")
 
 
+classics_app = typer.Typer(help="Free classics: Project Gutenberg's catalogue.",
+                           no_args_is_help=True)
+app.add_typer(classics_app, name="classics")
+
+
+@classics_app.command("refresh")
+def classics_refresh(
+    force: bool = typer.Option(False, "--force", help="refresh even if this week's is in"),
+) -> None:
+    """Fetch Gutenberg's catalogue (pg_catalog.csv) from the configured
+    address and rebuild the search index under the data root. The web app
+    does this on its own at most weekly; a failure keeps the current index."""
+    from datetime import datetime, timezone
+
+    from lore.gutenberg import catalog
+    from lore.gutenberg.net import ClassicsSettings, Fetcher
+
+    config = LoreConfig.load()
+    settings = ClassicsSettings.from_config(config)
+    fetcher = Fetcher(settings)
+    try:
+        outcome = catalog.refresh(config.data_dir, fetcher,
+                                  now=datetime.now(timezone.utc), force=force)
+    finally:
+        fetcher.close()
+    state = catalog.read_state(config.data_dir)
+    typer.echo({
+        "fresh": "the catalogue is up to date (checked this week; --force to fetch anyway)",
+        "busy": "another refresh is running",
+        "unchanged": "the catalogue has not changed since the last fetch",
+        "updated": f"the catalogue now lists {state.get('rows', 0)} books",
+        "failed": f"the refresh failed, the current index is kept: {state.get('error')}",
+    }[outcome])
+    if outcome == "failed":
+        raise typer.Exit(1)
+
+
 repair_app = typer.Typer(help="Repairs to an existing library that ask no model.",
                          no_args_is_help=True)
 app.add_typer(repair_app, name="repair")
