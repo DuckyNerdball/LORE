@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { api, isError } from "../../api";
-import { PROVIDERS, SETTINGS } from "../../messages";
+import { KOSYNC, PROVIDERS, SETTINGS } from "../../messages";
 import { applyMotion, loadMotion, type Motion } from "../../settings";
 import { loadOpen, saveOpen, STEPS_KEY } from "../../stepsPref";
 import type { Depth, Quota, World } from "../../types";
 import { ALL_WORLDS } from "../../worlds";
 import { DEPTHS } from "../../depth";
+import { KosyncSettings } from "../KosyncSettings";
 import { ThemeGrid } from "../ThemeMenu";
 import { UsagePanel } from "../UsagePanel";
 
@@ -59,9 +60,11 @@ export interface ReadingProps {
   depth: Depth; onDepth: (d: Depth) => void;
   showInternals: boolean; onShowInternals: (on: boolean) => void;
   onOpenPosition: () => void;
+  // Sync now moved a book: the progress, the graph and the panels refetch.
+  onPositionSynced?: () => void;
 }
 
-export function ReadingTab({ multi, worlds, world, onWorldChange, depth, onDepth, showInternals, onShowInternals, onOpenPosition }: ReadingProps) {
+export function ReadingTab({ multi, worlds, world, onWorldChange, depth, onDepth, showInternals, onShowInternals, onOpenPosition, onPositionSynced }: ReadingProps) {
   const [steps, setSteps] = useState(() => loadOpen(STEPS_KEY, false));
   return (<>
     <section className="set-section">
@@ -82,6 +85,10 @@ export function ReadingTab({ multi, worlds, world, onWorldChange, depth, onDepth
           <button className="tbtn" type="button" onClick={onOpenPosition}>{SETTINGS.positionOpen}</button>
         </div>
       </div>
+    </section>
+    <section className="set-section" aria-labelledby="set-kosync">
+      <h4 id="set-kosync">{KOSYNC.title}</h4>
+      <KosyncSettings onSynced={onPositionSynced} />
     </section>
     <section className="set-section">
       <Segmented name="depth" legend={SETTINGS.depth} hint={SETTINGS.depthHint} value={depth}

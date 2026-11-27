@@ -559,3 +559,15 @@ test("a book past today's free requests says when it should finish; one that fit
   expect(screen.getAllByText(/free daily limit/)).toHaveLength(1);
   vi.clearAllTimers();
 });
+
+test("with KOReader sync set up, each book says whether it is linked", async () => {
+  const { KOSYNC } = await import("../messages");
+  const sync = (s: string) => ({ status: s, percentage: null, device: null, checked_at: null, synced_at: null });
+  status = { gemini, books: [{ ...book("a", null), sync: sync("linked") }, { ...book("b", null), sync: sync("not_found") },
+    { ...book("c", null), sync: sync("unhashable") }, book("d", null)] };
+  await open();
+  expect(screen.getByText(KOSYNC.libraryTag.linked!)).toBeInTheDocument();
+  expect(screen.getByText(KOSYNC.libraryTag.not_found!)).toHaveAttribute("title", KOSYNC.statusHints.not_found);
+  expect(screen.getByText(KOSYNC.libraryTag.unhashable!)).toBeInTheDocument();
+  expect(screen.getAllByText(/KOReader:/)).toHaveLength(3);  // none for a library without sync
+});
