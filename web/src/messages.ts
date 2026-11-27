@@ -231,6 +231,9 @@ export const LIBRARY = {
   // The book a new account starts with, tagged in the Library so it is clear LORE put it there.
   sampleTag: "Sample",
   sampleTagHint: "A sample book LORE added for you to explore. Your own books sit alongside it.",
+  // A free classic's origin, linked to its page on gutenberg.org.
+  gutenbergSource: "Source: Project Gutenberg",
+  gutenbergSourceLabel: (title: string) => `\u201c${title}\u201d on Project Gutenberg (opens in a new tab)`,
   // Shown on arrival while the library holds the sample book, until dismissed.
   sampleNotice: (title: string) => `We've added ${title} to your library so you can explore LORE right away: ask it a question or click around the graph.`,
   sampleNoticeAdd: "Add your own books any time with + Add book.",
@@ -364,6 +367,32 @@ export const UPLOAD = {
   tooBig: (name: string) => `${name} is larger than 50 MB.`,
 };
 
+// The Add book dialog's "Free classics" tab: public-domain books from Project Gutenberg (lore.gutenberg).
+export const CLASSICS = {
+  tabsLabel: "Where the book comes from",
+  tabFile: "Your file", tabClassics: "Free classics",
+  intro: "Public-domain books from Project Gutenberg, free to read and to add.",
+  searchLabel: "Search free classics by title or author",
+  searchPlaceholder: "Title or author, e.g. Frankenstein",
+  search: "Search", searching: "Searching\u2026",
+  languageLabel: "Language", anyLanguage: "Any language",
+  worldLabel: "World for the book you add",
+  worldPerBook: "A new world named after the book",
+  results: (n: number) => n === 1 ? "1 book found" : `${n} books found`,
+  noResults: "No free classics match that. Try fewer words or another spelling.",
+  preparing: "The free classics catalogue is being prepared. Try again in a minute or two.",
+  unavailable: "Project Gutenberg's catalogue can't be reached right now. Try again later.",
+  failed: "The search didn't go through. Try again.",
+  add: "Add", adding: "Adding\u2026",
+  addLabel: (title: string) => `Add \u201c${title}\u201d to your library`,
+  fetching: (title: string) => `Fetching \u201c${title}\u201d from Project Gutenberg and checking it\u2026`,
+  source: "Source: Project Gutenberg",
+  sourceLabel: (title: string) => `\u201c${title}\u201d on Project Gutenberg (opens in a new tab)`,
+  byline: (authors: string[], language: string) => [authors.join(", "), language].filter(Boolean).join(" \u00b7 "),
+  unknownAuthor: "Unknown author",
+  note: "LORE keeps the book exactly as Project Gutenberg publishes it, its licence included.",
+};
+
 const UPLOAD_ERRORS: Record<string, string> = {
   too_large: "That file is larger than 50 MB.",
   not_a_book: "That file isn't a readable EPUB or PDF. A scanned PDF with no text can't be read either.",
@@ -385,6 +414,11 @@ const UPLOAD_ERRORS: Record<string, string> = {
   forbidden: "This page isn't allowed to upload. Reload it and try again.",
   unauthorized: "Your session has ended. Sign in again.",
   aborted: "The upload was cancelled.",
+  // Free classics (POST /api/classics/add).
+  not_in_catalogue: "That book isn't in the free classics catalogue.",
+  not_on_mirror: "That book has no EPUB edition to add. Try another edition.",
+  mirror_unavailable: "Project Gutenberg's mirror didn't answer. Try again in a while.",
+  catalogue_preparing: "The free classics catalogue is still being prepared. Try again in a minute or two.",
 };
 
 export function uploadError(error: ApiError): string {

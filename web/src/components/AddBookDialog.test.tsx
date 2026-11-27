@@ -195,7 +195,8 @@ test("on a paid provider, a costly book shows the estimate and starts only when 
   await act(async () => FakeXhr.last!.reply(202, ok({ processing: { state: "needs_confirm", estimate } })));
   expect(screen.getByText(ESTIMATE.text(1071000, 4.66))).toBeInTheDocument();
   expect(screen.getByText(/about 1\.1 million tokens, roughly \$4\.66/)).toBeInTheDocument();
-  expect(fetchMock).not.toHaveBeenCalled();
+  // (the dialog's one read on opening is the free classics status; nothing starts the book)
+  expect(fetchMock).not.toHaveBeenCalledWith("/api/books/b123/continue", expect.anything());
   await userEvent.click(screen.getByRole("button", { name: ESTIMATE.confirm }));
   expect(fetchMock).toHaveBeenCalledWith("/api/books/b123/continue", expect.objectContaining({ method: "POST" }));
   expect(await screen.findByText(UPLOAD.next.queued)).toBeInTheDocument();

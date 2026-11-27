@@ -73,7 +73,10 @@ function Row({ book, now, busy, processing = false, error, focus = false, onGo, 
     <li ref={ref} className={`lib-row${focus ? " focus" : ""}`} aria-current={focus ? "true" : undefined}>
       <div className="lib-title"><strong>{book.title}</strong>
         {book.is_sample && <span className="tag sample-tag" title={LIBRARY.sampleTagHint}>{LIBRARY.sampleTag}</span>}
-        {meta && <span className="meta">{meta}</span>}</div>
+        {meta && <span className="meta">{meta}</span>}
+        {book.gutenberg && (
+          <a className="meta lib-source" href={book.gutenberg.url} target="_blank" rel="noopener noreferrer"
+            aria-label={LIBRARY.gutenbergSourceLabel(book.title)}>{LIBRARY.gutenbergSource}</a>)}</div>
       <div className="lib-body">
         {body}
         <button className="tbtn" type="button" disabled={busy || job?.state === "running"} aria-label={WORLDS.moveOpenLabel(book.title)} onClick={onMove}>{WORLDS.moveOpen}</button>

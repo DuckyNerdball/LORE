@@ -142,7 +142,9 @@ export interface StepPlan { steps: PlanStep[]; step: number; of: number; seconds
 export interface LibraryBook { id: string; title: string; author: string | null; status: string;
   world: string | null; series: string | null; series_index: number | null; job: BookJob | null; processing?: boolean;
   // The sample book LORE gave a new account (multi mode); tagged in the Library.
-  is_sample?: boolean }
+  is_sample?: boolean;
+  // A free classic: its source link (Project Gutenberg).
+  gutenberg?: GutenbergRef | null }
 export interface BookDeleted { deleted: true; book: { id: string; title: string }; world: string | null; world_removed: boolean }
 export type MoveResult = { started: true; world: WorldRef } | { started: false };
 export interface GeminiUse { used_today: number; limit: number; answer_reserve: number }
@@ -266,7 +268,15 @@ export type UploadProcessing =
   | { state: "waiting"; resumable_at: string; reason?: "token_cap"; big_book?: BigBookNote }
   // A paid provider (Claude, OpenAI) and an estimate above the threshold: nothing started; Continue confirms.
   | { state: "needs_confirm"; estimate: ProcessEstimate };
-export interface UploadResult { book_id: string; title: string; world: WorldRef | null; filename: string; processing: UploadProcessing }
+// `gutenberg`: a free classic (POST /api/classics/add): its number and its page on gutenberg.org.
+export interface GutenbergRef { id: number; url: string }
+export interface UploadResult { book_id: string; title: string; world: WorldRef | null; filename: string; processing: UploadProcessing;
+  gutenberg?: GutenbergRef }
+// The free classics catalogue (GET /api/classics, /api/classics/search).
+export type ClassicsState = "ready" | "preparing" | "unavailable";
+export interface ClassicBook { id: number; title: string; authors: string[]; languages: string[]; url: string }
+export interface ClassicsStatus { enabled: boolean; state: ClassicsState; books: number; languages: { code: string; count: number }[] }
+export interface ClassicsResults { state: ClassicsState; results: ClassicBook[] }
 // An upload refusal; `book_id` comes with already_added (the book that is already in the library).
 export interface UploadError { error: ApiError; book_id?: string }
 
