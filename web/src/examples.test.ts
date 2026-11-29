@@ -12,7 +12,7 @@ test("picks the most-connected entity of each kind, in overview order", () => {
     "How is Holmes connected to Watson?",
     "Tell me about Holmes",
     "What happens in Baker Street?",
-    "Who belongs to Scotland Yard?",
+    "What part does Scotland Yard play in the story?",
   ]);
 });
 

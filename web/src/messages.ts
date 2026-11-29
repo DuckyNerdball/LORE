@@ -401,7 +401,7 @@ export const EXAMPLES = {
   connected: (a: string, b: string) => `How is ${a} connected to ${b}?`,
   about: (a: string) => `Tell me about ${a}`,
   place: (p: string) => `What happens in ${p}?`,
-  group: (g: string) => `Who belongs to ${g}?`,
+  group: (g: string) => `What part does ${g} play in the story?`,
 };
 
 // The graph explorer: the graph pane's modes, the entity and edge panels, search, paths and filters.
