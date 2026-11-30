@@ -665,3 +665,33 @@ def test_a_book_that_fits_today_gets_no_note(tmp_path, monkeypatch):
     client, _cfg = _free_tier_app(tmp_path, monkeypatch, lambda c: 1000)
     body = send(client, epub_bytes(tmp_path)).json()
     assert body["processing"] == {"state": "processing"}
+
+
+def test_an_upload_is_hashed_for_koreader_sync_and_its_chapter_starts_kept(local, tmp_path):
+    """KOReader progress sync: the document ids of the file exactly as
+    uploaded, and each chapter's spine item, recorded through the sandbox."""
+    import hashlib
+
+    from lore.ingest.registry import anchors_of
+    from lore.kosync import links
+    client, cfg, _ = local
+    data = epub_bytes(tmp_path)
+    r = send(client, data, "My Book.epub")
+    assert r.status_code == 202, r.text
+    book_id = r.json()["book_id"]
+    expected = hashlib.md5()
+    for off in [0, 1024, 4096, 16384, 65536, 262144, 1048576]:
+        piece = data[off:off + 1024]
+        if not piece:
+            break
+        expected.update(piece)
+    conn = open_db(cfg.sqlite_path)
+    try:
+        link = links.links(conn)[book_id]
+        kind, anchors = anchors_of(conn, book_id)
+    finally:
+        conn.close()
+    assert link.partial_md5 == expected.hexdigest()
+    assert link.filename_md5 == hashlib.md5(b"My Book.epub").hexdigest()
+    assert kind == "spine" and anchors and all(start >= 1 for _, start in anchors)
+    wait_job(cfg, book_id)

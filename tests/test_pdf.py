@@ -71,3 +71,14 @@ def test_encrypted_pdf_rejected(tmp_path: Path) -> None:
     doc.close()
     with pytest.raises(IngestError, match="encrypted"):
         parse_pdf(locked)
+
+
+def test_each_chapter_records_its_first_page_for_koreader_sync(tmp_path: Path) -> None:
+    path = make_pdf(
+        tmp_path / "b.pdf",
+        pages=[_body("one"), _body("one-cont"), _body("two"), _body("two-cont")],
+        heading_pages={0: "Chapter One", 2: "Chapter Two"},
+    )
+    assert [c.start_page for c in parse_pdf(path).chapters] == [1, 3]
+    flat = make_pdf(tmp_path / "c.pdf", pages=[_body(f"p{i}") for i in range(20)])
+    assert [c.start_page for c in parse_pdf(flat).chapters] == [1, 16]

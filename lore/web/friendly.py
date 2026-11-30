@@ -96,6 +96,9 @@ PASS = {
     "weak_password": "Choose a longer password.",
     "wrong_password": "Your current password isn't right.",
     "link_invalid": "This link has expired or was already used.",
+    # KOReader progress sync (lore.web.kosync): messages written by LORE itself.
+    "address_refused": "That sync server address can't be used here.",
+    "not_configured": "Set up your sync server first.",
 }
 
 # FastAPI's {"detail": ...} errors (HTTPException, validation) by status.

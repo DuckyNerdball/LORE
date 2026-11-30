@@ -1,0 +1,168 @@
+"""The KOSync client and the hosted site's address guard, against a fake server."""
+import base64
+import hashlib
+import json
+
+import httpx
+import pytest
+
+from lore.kosync.client import CWA, STANDARD, Account, KosyncClient, SyncError, auth_key, fraction
+from lore.kosync.guard import AddressRefused, AnyAddress, PublicOnly, public_ip
+
+
+def server(routes: dict, seen: list | None = None):
+    def handle(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(request)
+        status, body = routes.get(request.url.path, (404, {"message": "nope"}))
+        return httpx.Response(status, content=json.dumps(body).encode(),
+                              headers={"content-type": "application/json"})
+    return httpx.MockTransport(handle)
+
+
+STD = Account("http://sync.lan:7200", "ann", STANDARD, secret=auth_key("pw"))
+
+
+def test_auth_sends_the_koreader_headers_and_the_md5_of_the_password():
+    seen = []
+    with KosyncClient(STD, transport=server({"/users/auth": (200, {"authorized": "OK"})}, seen)) as c:
+        c.check_auth()
+    r = seen[0]
+    assert r.method == "GET" and str(r.url) == "http://sync.lan:7200/users/auth"
+    assert r.headers["accept"] == "application/vnd.koreader.v1+json"
+    assert r.headers["x-auth-user"] == "ann"
+    assert r.headers["x-auth-key"] == hashlib.md5(b"pw").hexdigest()
+    assert "authorization" not in r.headers
+
+
+def test_a_refused_login_is_said_plainly():
+    with KosyncClient(STD, transport=server({"/users/auth": (401, {"message": "Unauthorized"})})) as c:
+        with pytest.raises(SyncError) as err:
+            c.check_auth()
+    assert err.value.code == "unauthorized" and "pw" not in err.value.message
+
+
+def test_a_wrong_path_and_a_non_kosync_answer():
+    with KosyncClient(STD, transport=server({})) as c:
+        with pytest.raises(SyncError) as err:
+            c.check_auth()
+    assert err.value.code == "not_found"
+    with KosyncClient(STD, transport=server({"/users/auth": (200, {"hello": 1})})) as c:
+        with pytest.raises(SyncError) as err:
+            c.check_auth()
+    assert err.value.code == "not_kosync"
+
+
+def test_progress_of_a_document_and_none():
+    body = {"document": "abc", "percentage": 0.42, "progress": "/body/DocFragment[3].0",
+            "device": "Kobo", "device_id": "x", "timestamp": 1700000000}
+    t = server({"/base/syncs/progress/abc": (200, body), "/base/syncs/progress/def": (200, {})})
+    acct = Account("http://h/base/", "ann", STANDARD, secret="k")
+    with KosyncClient(acct, transport=t) as c:
+        got = c.progress("abc")
+        assert got.percentage == 0.42 and got.progress == "/body/DocFragment[3].0"
+        assert got.timestamp == 1700000000 and got.device == "Kobo"
+        assert c.progress("def") is None
+        with pytest.raises(SyncError):
+            c.progress("../users")
+
+
+def test_redirects_are_never_followed():
+    def handle(request):
+        return httpx.Response(302, headers={"location": "http://169.254.169.254/"})
+    with KosyncClient(STD, transport=httpx.MockTransport(handle)) as c:
+        with pytest.raises(SyncError) as err:
+            c.check_auth()
+    assert err.value.code == "redirect"
+
+
+def test_cwa_uses_basic_auth_and_its_percentage_may_be_0_to_100():
+    seen = []
+    body = {"document": "abc", "percentage": 45.67, "progress": "/body/DocFragment[2].0",
+            "device": "KOReader", "timestamp": 1700000001}
+    t = server({"/kosync/users/auth": (200, {"authorized": "OK"}),
+                "/kosync/syncs/progress/abc": (200, body)}, seen)
+    acct = Account("https://cwa.example/kosync", "Ann", CWA, secret="pa:ss")
+    with KosyncClient(acct, transport=t) as c:
+        c.check_auth()
+        got = c.progress("abc")
+    assert got.percentage == pytest.approx(0.4567)
+    auth = seen[0].headers["authorization"]
+    assert auth == "Basic " + base64.b64encode(b"Ann:pa:ss").decode()
+    assert "x-auth-key" not in seen[0].headers
+    assert seen[0].headers["accept"] == "application/vnd.koreader.v1+json"
+
+
+def test_fraction():
+    assert fraction(0.5) == 0.5 and fraction(1) == 1.0 and fraction("0.25") == 0.25
+    assert fraction(99.5) == pytest.approx(0.995) and fraction(100) == 1.0
+    assert fraction(None) is None and fraction("x") is None and fraction(-1) is None
+    assert fraction(True) is None
+
+
+# --- the hosted site's guard ---------------------------------------------------------
+
+@pytest.mark.parametrize("ip", ["10.0.0.5", "172.16.3.4", "192.168.1.9", "127.0.0.1",
+                                "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1",
+                                "::1", "fe80::1", "fd00:ec2::254", "::ffff:127.0.0.1",
+                                "2002:7f00:1::"])
+def test_inner_addresses_are_not_public(ip):
+    assert not public_ip(ip)
+
+
+def test_public_addresses_are():
+    assert public_ip("93.184.216.34") and public_ip("2606:2800:220:1:248:1893:25c8:1946")
+
+
+def resolver(table):
+    def resolve(host, port):
+        return table[host]() if callable(table[host]) else table[host]
+    return resolve
+
+
+def test_hosted_needs_https_and_public_addresses():
+    guard = PublicOnly(resolver({"sync.example": ["93.184.216.34"],
+                                 "inner.example": ["10.1.2.3"],
+                                 "mixed.example": ["93.184.216.34", "127.0.0.1"]}))
+    guard.check_base("https://sync.example/kosync")
+    for url in ("http://sync.example", "https://inner.example", "https://mixed.example",
+                "https://127.0.0.1", "https://[::1]:8443", "https://169.254.169.254/latest",
+                "https://ann:pw@sync.example", "ftp://sync.example"):
+        with pytest.raises(AddressRefused):
+            guard.check_base(url)
+
+
+def test_self_host_and_local_allow_the_lan():
+    AnyAddress().check_base("http://192.168.1.20:7200")
+    with pytest.raises(AddressRefused):
+        AnyAddress().check_base("file:///etc/passwd")
+
+
+def test_hosted_checks_every_request_and_connects_to_the_checked_address():
+    answers = iter([["93.184.216.34"], ["10.0.0.1"]])  # DNS rebinding after the first check
+    guard = PublicOnly(resolver({"sync.example": lambda: next(answers)}))
+    seen = []
+    t = server({"/users/auth": (200, {"authorized": "OK"})}, seen)
+    # check_base is the first resolution; the request is the second.
+    client = KosyncClient(Account("https://sync.example", "ann", secret="k"), guard=guard,
+                          transport=t)
+    with pytest.raises(SyncError) as err:
+        client.check_auth()
+    assert err.value.code == "address_refused" and not seen
+    client.close()
+
+    guard = PublicOnly(resolver({"sync.example": ["93.184.216.34"]}))
+    with KosyncClient(Account("https://sync.example", "ann", secret="k"), guard=guard,
+                      transport=t) as c:
+        c.check_auth()
+    req = seen[-1]
+    assert req.url.host == "93.184.216.34"
+    assert req.headers["host"] == "sync.example"
+    assert req.extensions["sni_hostname"] == "sync.example"
+
+
+def test_a_refused_address_fails_before_any_request():
+    guard = PublicOnly(resolver({"inner.example": ["192.168.0.2"]}))
+    with pytest.raises(AddressRefused):
+        KosyncClient(Account("https://inner.example", "a", secret="k"), guard=guard,
+                     transport=server({}))

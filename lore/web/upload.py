@@ -324,9 +324,12 @@ def _register(cfg: LoreConfig, part: Path, display: str, kind: str, book_id: str
                 conn, book_id=book_id, title=parsed.title, author=parsed.author,
                 source=source, file_path=str(stored), chunks=chunks,
                 series=parsed.series, series_index=parsed.series_index,
-                world_id=world_id, sections=sections)
+                world_id=world_id, sections=sections, anchors=parsed.anchors)
             if not fresh:  # another upload or `lore ingest` won the race
                 raise _Duplicate(book_id)
+            # KOReader progress sync: the document ids of the file as uploaded.
+            from lore.kosync.links import hash_new_upload
+            hash_new_upload(conn, book_id, stored, display)
             created = None  # in use now
             row = conn.execute(
                 "SELECT w.id, w.name FROM books b JOIN worlds w ON w.id = b.world_id"

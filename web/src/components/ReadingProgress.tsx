@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, isError } from "../api";
-import { POSITION } from "../messages";
+import { KOSYNC, POSITION } from "../messages";
 import { chapterOptions, limits, pickedSeq, storyOf, summaryLine, topBarLabel } from "../progress";
 import type { PositionBook, ProgressState, ReadingPositionData, World } from "../types";
 import { ALL_WORLDS } from "../worlds";
@@ -174,6 +174,9 @@ function BookRow({ uid, book, worldName, onState, onChapter }:
         </label>
       )}
       {book.forced && <p className="hint prog-forced">{POSITION.forced}</p>}
+      {book.sync?.status === "linked" && (
+        <p className="hint prog-synced">{KOSYNC.synced(book.sync.percentage != null ? KOSYNC.percent(book.sync.percentage) : null, book.sync.device)}</p>
+      )}
     </li>
   );
 }

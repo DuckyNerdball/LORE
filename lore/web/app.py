@@ -364,7 +364,10 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                selfhost: bool | None = None,
                auto_resume: bool = False,
                classics_settings: "ClassicsSettings | None" = None,
-               classics_transport=None):
+               classics_transport=None,
+               kosync_transport=None,
+               kosync_resolver=None,
+               kosync_every: float | None = None):
     """`stages_factory`, `move_stages_factory` and `clock` are test seams for
     book processing; `codex_refresh_factory` for deleting a book (the cached
     codex rebuild, lore.book_delete).
@@ -415,6 +418,13 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     (every route waits for it: lore.auth.firstrun), the admin's AI provider
     for everyone, no public pages, and a Host check that accepts the
     addresses a home server is opened at (web.security.SelfHostGuard).
+
+    Reading progress sync from KOReader (lore.kosync, lore.web.kosync): the
+    settings live in the central database (multi and self-host mode) or in
+    the data directory (local mode). The hosted site reaches public https
+    sync servers only. `kosync_transport` and `kosync_resolver` are test
+    seams (the HTTP transport, the DNS lookup); `kosync_every` how often
+    local mode's `lore ui` syncs in the background (multi mode: `lore worker`).
     """
     from lore.selfhost import allowed_hosts_from_env, selfhost_enabled
     selfhost = selfhost_enabled() if selfhost is None else selfhost
@@ -447,6 +457,9 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
         if auto_resume and not multi:
             threading.Thread(target=_resume_loop, args=(stop_resuming,),
                              name="lore-auto-resume", daemon=True).start()
+            # KOReader progress sync, every few minutes (multi mode: lore worker).
+            threading.Thread(target=_kosync_loop, args=(stop_resuming,),
+                             name="lore-kosync", daemon=True).start()
         try:
             if hosted_mcp[0] is None:
                 yield
@@ -462,6 +475,14 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                 resume_due()
             except Exception:  # noqa: BLE001 - the next pass tries again
                 logging.getLogger(__name__).exception("resuming a paused book failed")
+
+    def _kosync_loop(stop: threading.Event) -> None:
+        from lore.kosync.service import SYNC_EVERY_S
+        while not stop.wait(kosync_every or SYNC_EVERY_S):
+            try:
+                kosync_service().sync_everyone(lambda _user: base.sqlite_path)
+            except Exception:  # noqa: BLE001 - the next pass tries again
+                logging.getLogger(__name__).exception("syncing reading progress failed")
 
     api = FastAPI(title="LORE", docs_url=None, redoc_url=None, lifespan=lifespan,
                   dependencies=[Depends(csrf_guard)] if multi else None)
@@ -539,6 +560,31 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             return validate_user_id(user.id)
         except InvalidUserId:
             raise HTTPException(401, "invalid user") from None
+
+    kosync_box: list = [None]
+
+    def kosync_service():
+        """Reading progress sync (lore.kosync): the reader's settings, with the
+        address guard this mode needs (the hosted site: public https only)."""
+        if kosync_box[0] is None:
+            from lore.kosync.accounts import CentralAccounts, LocalAccounts
+            from lore.kosync.service import KosyncService, guard_for
+            store = CentralAccounts(sessions[0], master) if multi else LocalAccounts(base.data_dir)
+            kosync_box[0] = KosyncService(store, guard_for(multi, selfhost, kosync_resolver),
+                                          transport=kosync_transport)
+        return kosync_box[0]
+
+    def kosync_owner(request: Request) -> str:
+        return central_user(request)
+
+    from lore.web.kosync import build_kosync_router
+    api.include_router(build_kosync_router(kosync_service, kosync_owner, user_config))
+
+    def kosync_configured(owner: str) -> bool:
+        try:
+            return kosync_service().store.get(owner) is not None
+        except Exception:  # noqa: BLE001 - sync is never why a page fails
+            return False
 
     api.include_router(build_history_router(
         central, central_user, lambda: datetime.now(timezone.utc),
@@ -654,7 +700,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     api.state.resume_due = resume_due  # the sweep's one pass, for tests
 
     def _position_out(config: LoreConfig, world: str | None,
-                      body: PositionBody | None = None):
+                      body: PositionBody | None = None, owner: str | None = None):
         """The world's reading position (stored first when `body` is given),
         with the books to pick from in series order."""
         ref = (world or "").strip()
@@ -689,12 +735,19 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                         chapter = story[change.book_id][0]["seq"] if story[change.book_id] else 0
                     progress, filled = visible.change_progress(
                         rows, progress, infos, change.book_id, change.state, chapter)
+                    # A sync never takes these back to an older device position.
+                    from lore.kosync.links import mark_manual
+                    mark_manual(conn, [change.book_id, *filled], now_utc())
                 else:
                     progress = visible.legacy_progress(ReadingPosition(
                         found.id, body.book_id, body.chapter,
                         tuple(b for b in body.read_books if b != body.book_id), body.enabled),
                         rows, infos)
+                    from lore.kosync.links import mark_manual
+                    mark_manual(conn, list(rows), now_utc())
                 set_position(conn, progress_position(found.id, progress))
+            from lore.web.kosync import book_statuses
+            synced = book_statuses(conn, owner is not None and kosync_configured(owner))
         finally:
             conn.close()
         order = visible.series_order(infos, rows)
@@ -721,7 +774,9 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                        # The progress list: what the reader set (or a series kept).
                        "state": states[b].state,
                        "progress_chapter": states[b].chapter,
-                       "forced": states[b].forced}
+                       "forced": states[b].forced,
+                       # KOReader progress sync: whether the book is linked.
+                       **({"sync": synced[b]} if b in synced else {})}
                       for b in order],
             # The books the last change also set, by the series order.
             "filled": [{"id": b, "state": s} for b, s in filled.items()],
@@ -748,6 +803,9 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             sources = dict(conn.execute("SELECT id, source FROM books"))
             gemini = _gemini_use(conn, config, now)
             steps = step_lists(user, config, conn, by_book, used, now)
+            from lore.web.kosync import book_statuses
+            synced = book_statuses(conn, kosync_configured(
+                LOCAL_USER_ID if user.is_local and not multi else user.id))
         finally:
             conn.close()
         # The sample book a new account starts with, marked so the app can say so.
@@ -763,7 +821,9 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                              steps.get(b["id"]), resumes=multi or auto_resume),
              # Running, or queued for the worker: no delete until it is over.
              "processing": b["id"] in queued or (
-                 b["id"] in by_book and jobs.is_fresh(by_book[b["id"]], now))}
+                 b["id"] in by_book and jobs.is_fresh(by_book[b["id"]], now)),
+             # KOReader progress sync set up: whether the book is linked.
+             **({"sync": synced[b["id"]]} if b["id"] in synced else {})}
             for b in rows], "gemini": gemini,
             # The empty Library offers the sample book (POST /api/library/sample).
             "sample": not rows and sample_offered(user)}
@@ -1364,14 +1424,14 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
 
     # The reading position lives in each library's own lore.db, so it is per user.
     @api.get("/api/reading-position")
-    def get_reading_position(world: str | None = None,
+    def get_reading_position(request: Request, world: str | None = None,
                              config: LoreConfig = Depends(user_config)):
-        return _position_out(config, world)
+        return _position_out(config, world, owner=central_user(request))
 
     @api.put("/api/reading-position")
-    def put_reading_position(body: PositionBody, world: str | None = None,
+    def put_reading_position(request: Request, body: PositionBody, world: str | None = None,
                              config: LoreConfig = Depends(user_config)):
-        return _position_out(config, world, body)
+        return _position_out(config, world, body, owner=central_user(request))
 
     @api.get("/api/quota")
     def quota(config: LoreConfig = Depends(user_config)):
@@ -1456,6 +1516,35 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             conn.close()
         return visible_module.position_note([s.position for s in scopes if s.position])
 
+    async def _sync_before_question(owner: str, cfg: LoreConfig, world) -> None:
+        """KOReader progress sync before an answer: one short GET per linked
+        book in scope, within a hard budget; on any failure the question is
+        answered with the position as it is (lore.kosync.service)."""
+        if not kosync_configured(owner):
+            return
+        from lore.kosync.service import ASK_BUDGET_S
+
+        def scoped() -> None:
+            ids = None
+            ref = str(world).strip() if world is not None else ""
+            if ref and ref.casefold() != "all":
+                conn = open_db(cfg.sqlite_path)
+                try:
+                    found = get_world(conn, int(ref)) if ref.isdigit() else None
+                    found = found or get_world(conn, ref)
+                    ids = books_in(conn, found.id) if found is not None else []
+                finally:
+                    conn.close()
+            if ids == []:
+                return
+            kosync_service().before_question(owner, cfg.sqlite_path, ids)
+
+        try:
+            await asyncio.wait_for(asyncio.to_thread(scoped), ASK_BUDGET_S + 0.5)
+        except Exception:  # noqa: BLE001 - a timeout or failure never stops the answer
+            logging.getLogger(__name__).warning("reading progress sync before a question"
+                                                " did not finish")
+
     @api.post("/api/ask")
     async def ask(request: Request, spoilers: bool = False):
         if request.headers.get("content-type", "").split(";")[0] != "application/json":
@@ -1470,6 +1559,8 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
         # across every web process; local mode: one question at a time.
         lock = asyncio.Lock() if multi else locks.setdefault(user.id, asyncio.Lock())
         owner = central_user(request)
+        if not spoilers:  # where the reader is now, from KOReader (never long)
+            await _sync_before_question(owner, cfg, body.world)
         # A follow-up: the chat's last turns, loaded here from the asker's own
         # chat, never taken from the request. Someone else's chat, or none, is
         # 404 before anything is searched.

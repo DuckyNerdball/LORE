@@ -337,6 +337,46 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
     # progress between them. Each waits longer before LORE resumes it on its
     # own; after too many the book waits for Continue (pipeline.py).
     (19, ["ALTER TABLE book_jobs ADD COLUMN retries INTEGER NOT NULL DEFAULT 0"]),
+    # KOReader progress sync (2026-11-27, lore/kosync): where each chapter
+    # starts in the source file (`kind` 'spine': the 1-based spine item of an
+    # EPUB; 'page': the 1-based page of a PDF), recorded at ingest so a
+    # synced position maps to a chapter (a book ingested before this falls
+    # back to the synced percentage). `book_kosync`: each book's KOReader
+    # document ids, worked out from the original upload (`partial_md5`;
+    # `filename_md5` from the uploaded file's name), whether the reader's
+    # sync server has it (`status`), and the last server position applied.
+    (
+        20,
+        [
+            """
+            CREATE TABLE chapter_anchors (
+                book_id     TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+                chapter_seq INTEGER NOT NULL,
+                kind        TEXT NOT NULL,       -- spine, page
+                start       INTEGER NOT NULL,
+                PRIMARY KEY (book_id, chapter_seq)
+            )
+            """,
+            """
+            CREATE TABLE book_kosync (
+                book_id        TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+                partial_md5    TEXT,
+                filename       TEXT,              -- the uploaded file's name, when known
+                filename_md5   TEXT,
+                hashed_at      TEXT,
+                status         TEXT NOT NULL DEFAULT 'unchecked',
+                checked_at     TEXT,
+                server_ts      INTEGER,           -- the last server timestamp applied
+                percentage     REAL,
+                progress       TEXT,
+                device         TEXT,
+                applied_at     TEXT,              -- when a sync last moved the position
+                manual_at      TEXT,              -- when the reader last set it in LORE
+                error          TEXT
+            )
+            """,
+        ],
+    ),
 ]
 
 

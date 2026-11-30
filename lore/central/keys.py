@@ -224,6 +224,16 @@ def rotate_all(sessions: sessionmaker[Session], master: MasterKeys) -> int:
             fresh = seal(master, row.user_id, plaintext, row.provider)
             row.ciphertext, row.nonce, row.key_version = fresh
             done += 1
+        # KOReader sync secrets (lore.kosync.accounts), sealed the same way.
+        from lore.central.models import KosyncAccount
+        from lore.kosync.accounts import SEAL_AS
+        for row in db.scalars(sa.select(KosyncAccount).where(
+                KosyncAccount.key_version != master.version)).all():
+            plaintext = unseal(master, row.user_id,
+                               Sealed(row.ciphertext, row.nonce, row.key_version), SEAL_AS)
+            row.ciphertext, row.nonce, row.key_version = seal(master, row.user_id, plaintext,
+                                                              SEAL_AS)
+            done += 1
         db.commit()
     return done
 

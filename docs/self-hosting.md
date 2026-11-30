@@ -82,6 +82,29 @@ Data lives in two Docker volumes: `lore-data` (every library, the accounts
 database and the server's secrets) and `ollama` (the embedding model, which
 can always be downloaded again).
 
+**A folder of your own instead of the `lore-data` volume.** LORE runs as a
+fixed user inside the container, **uid and gid 10001** (it does not read
+`PUID`/`PGID`), so the folder must belong to that user, or `migrate` cannot
+create the database:
+
+```bash
+mkdir -p ./lore-data
+sudo chown -R 10001:10001 ./lore-data
+```
+
+Then mount it in place of the volume. In `docker-compose.yml`, the shared
+`x-lore` block that every LORE service (`lore`, `worker`, `migrate`,
+`models`) inherits has one line to change:
+
+```yaml
+  volumes:
+    - ./lore-data:/data    # was: - lore-data:/data
+```
+
+and run `docker compose up -d` again. On a NAS, the share must allow uid
+10001 to write (or map it to a user that can). Backups are then a copy of
+that folder, taken while LORE is stopped.
+
 **Why SQLite, not Postgres:** the accounts database is a SQLite file in the
 `lore-data` volume. LORE already keeps each library in SQLite, a graph and a
 vector store on that same volume, so a separate database server would add a
@@ -178,6 +201,37 @@ To make someone else an admin too:
 ```bash
 docker compose exec lore lore admin grant person@example.com
 ```
+
+## Reading progress from KOReader
+
+Each person can point LORE at their KOSync server in **Settings → Reading →
+Reading progress sync**, and LORE follows their KOReader progress: before each
+question, every 10 minutes (`lore worker` does this, so keep it running), and on
+**Sync now**. LORE only reads progress; it never writes it back. See
+[the user guide](guide.md#syncing-reading-progress-from-koreader) for the
+setup, the servers that work (koreader-sync-server, Booklore, Komga, Kavita,
+Calibre-Web Automated) and how positions are mapped.
+
+On a self-hosted server the sync server may be on your own network
+(`http://192.168.1.20:7200`, `http://koreader-sync:7200` on the same Docker
+network): unlike lore.jrvn.site, which only reaches public `https://`
+addresses, self-host mode allows any address, since a LAN server is the point.
+The address is checked when it's saved and every request goes only there (no
+redirects are followed).
+
+**The same file.** A book links only when the file on the e-reader is
+byte-for-byte the file uploaded to LORE: LORE fingerprints the original upload
+as KOReader does. If a library manager (Calibre-Web Automated's metadata
+enforcement, for example) rewrites the file you send to the e-reader, upload
+that rewritten copy to LORE instead, or set both sides to match by file name.
+
+**What is stored:** in the central database, each person's server address,
+user name and secret (for a standard server the MD5 of the password, all the
+protocol sends; for Calibre-Web Automated the password itself, which its Basic
+auth needs), encrypted with `LORE_KEY_ENCRYPTION_KEY` like API keys (and
+re-sealed by `lore admin rotate-keys`). In each library, every book's KOReader
+fingerprint and the last position, percentage and device name read. Deleting
+an account deletes all of it.
 
 ## Upgrading
 

@@ -183,6 +183,27 @@ after="$(revision)"
 log "migrations: database now at ${after:-none}"
 
 # --- 5. restart, 6. health --------------------------------------------------------
+# Restarting web cuts any answer still streaming (2026-11-27: a reader's
+# answer died mid-deploy). Wait, up to LORE_DEPLOY_ANSWER_WAIT seconds
+# (default 300), until no question holds an in-flight slot; a slot whose
+# lease ran out belongs to a process that is gone and does not count.
+answers_in_flight() {
+  dc exec -T db psql -U lore -d lore -tAc \
+    "SELECT count(*) FROM inflight_slots WHERE kind='ask:all' AND expires_at > now()" \
+    2>/dev/null | tr -d '[:space:]'
+}
+wait_left="${LORE_DEPLOY_ANSWER_WAIT:-300}"
+while :; do
+  busy="$(answers_in_flight)"
+  [[ -z "$busy" || "$busy" == 0 ]] && break
+  if (( wait_left <= 0 )); then
+    log "still $busy answer(s) in flight; restarting anyway"
+    break
+  fi
+  log "waiting for $busy answer(s) in flight to finish (${wait_left}s left)"
+  sleep 5
+  wait_left=$(( wait_left - 5 ))
+done
 log "restarting worker and web on lore:$tag"
 LORE_IMAGE_TAG="$tag" dc up -d --no-deps worker web
 # The one-shot migrate container a previous deploy left behind still has that

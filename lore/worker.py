@@ -30,6 +30,12 @@ resumes it on its own when it is due; Continue still queues it for now. A
 missing or refused key still waits for the user. Books paused that way by
 an older worker (their job finished as `waiting_quota`) are queued again by
 the periodic `wake_waiting` sweep.
+
+KOReader progress sync (lore.kosync): a thread beside the job loop pulls
+every reader's progress from their sync server every 10 minutes
+(`sync_reading_progress`), so the reading position follows the e-reader even
+while a long book processes. Pull only. The hosted site reaches public https
+servers only; self-host mode any address (lore.kosync.guard).
 """
 from __future__ import annotations
 
@@ -158,7 +164,8 @@ class Worker:
                  make_move_stages: Callable[[LoreConfig, int], list] = runner.move_stages,
                  clock: Callable[[], datetime] | None = None,
                  stale_after: timedelta = queue.STALE_AFTER,
-                 heartbeat_every: float = HEARTBEAT_EVERY) -> None:
+                 heartbeat_every: float = HEARTBEAT_EVERY,
+                 kosync=None, kosync_every: float | None = None) -> None:
         self.base = base
         self.sessions = sessions
         self.keys = keys
@@ -170,6 +177,38 @@ class Worker:
         self._heartbeat_every = heartbeat_every
         self._purged_at: datetime | None = None
         self._woken_at: datetime | None = None
+        # KOReader progress sync: a lore.kosync.service.KosyncService (built
+        # from `keys` when not given) and how often it runs.
+        self._kosync = kosync
+        self._kosync_every = kosync_every
+
+    def _kosync_service(self):
+        if self._kosync is None and self.keys is not None:
+            from lore.kosync.accounts import CentralAccounts
+            from lore.kosync.service import KosyncService, guard_for
+            from lore.selfhost import selfhost_enabled
+            self._kosync = KosyncService(CentralAccounts(self.sessions, self.keys._master),
+                                         guard_for(True, selfhost_enabled()))
+        return self._kosync
+
+    def sync_reading_progress(self) -> int:
+        """One KOReader sync pass over every reader with sync set up; the
+        count. A failure is logged, never fatal."""
+        try:
+            service = self._kosync_service()
+            if service is None:
+                return 0
+            return service.sync_everyone(lambda user: config_for(self.base, user).sqlite_path)
+        except Exception:  # noqa: BLE001
+            log.exception("syncing reading progress failed")
+            return 0
+
+    def _kosync_loop(self, stop: threading.Event) -> None:
+        from lore.kosync.service import SYNC_EVERY_S
+        every = self._kosync_every or SYNC_EVERY_S
+        while not stop.is_set():
+            self.sync_reading_progress()
+            stop.wait(every)
 
     def wake_waiting(self) -> list[int]:
         """Queue again the books an older worker left paused for their
@@ -225,6 +264,8 @@ class Worker:
     def run_forever(self, stop: threading.Event | None = None,
                     poll_every: float = POLL_EVERY) -> None:
         stop = stop or threading.Event()
+        threading.Thread(target=self._kosync_loop, args=(stop,), name="lore-kosync",
+                         daemon=True).start()
         while not stop.is_set():
             try:
                 ran = self.run_once()

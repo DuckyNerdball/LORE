@@ -212,6 +212,74 @@ separately and never merges entities across them. A book in the wrong world is
 moved with `lore book move` (or "Move to world…" in the Books panel); its cached
 extraction and answers are reused, so a move costs no Gemini requests.
 
+## Syncing reading progress from KOReader
+
+If you read on [KOReader](https://koreader.rocks) and sync your progress to a
+KOSync server, LORE can follow it, so answers stop where you actually are
+without you setting the chapter by hand. LORE only **reads** your progress: it
+never writes it back, so it can't change your place on the e-reader or the
+server.
+
+**Set it up** in **Settings → Reading → Reading progress sync**:
+
+1. **Sync server address**: the address you gave KOReader (Tools → Progress
+   sync → Custom sync server), path included.
+2. **User name** and **password**: the ones KOReader signs in with.
+3. **Server type**: **Standard KOSync** for most servers, or
+   **Calibre-Web Automated (Basic auth)** for Calibre-Web Automated.
+4. **Match books by**: **File contents** (KOReader's default, "Binary") or
+   **File name**, whichever KOReader's progress sync uses ("Document matching
+   method").
+5. **Test connection**, then **Save**, then **Sync now**.
+
+**Which servers work**
+
+| Server | Address | Server type |
+|---|---|---|
+| koreader-sync-server (KOReader's own) | `https://host:7200` or the address you run it at | Standard |
+| Booklore | `https://host/api/koreader` | Standard |
+| Komga | `https://host/koreader` (your Komga API key as the user name) | Standard |
+| Kavita | the KOReader address Kavita shows you (its API key is in the path) | Standard |
+| Calibre-Web Automated | `https://host/kosync` | Calibre-Web Automated |
+
+**The same file, byte for byte.** KOReader names each book by a fingerprint
+of the file itself (a partial MD5 of its bytes). LORE works out the same
+fingerprint from the file you uploaded, so a book links only when the file on
+your e-reader is exactly the file you uploaded to LORE. A copy that was
+converted, re-downloaded, or rewritten by a library app (Calibre embedding
+metadata, for example) has another fingerprint and won't link. Each book shows
+**Linked**, **Not found on the server** (not opened on the e-reader yet, or a
+different copy) or **Can't be linked** (LORE no longer has the original file).
+With **File name** matching, the name on the e-reader must match the name you
+uploaded.
+
+**When it syncs:** just before each question (a quick check of the linked
+books it covers; if the server is slow or down, the question is answered with
+the progress LORE already has), every 10 minutes in the background, and when
+you press **Sync now**. Settings shows when it last synced and, if it didn't
+work, why.
+
+**How a position becomes your progress:** an EPUB position names the part of
+the book you are in, which LORE maps to the chapter you've reached (the same
+"Chapter you have reached" you'd pick by hand). A PDF position is a page,
+mapped to its chapter. Books added before this feature existed use the
+percentage instead. At 99% or more, or past the last chapter, the book counts
+as **Finished**. A sync never marks a book Not started.
+
+**It never goes backwards on its own.** LORE applies a server position only
+when it is newer than the last one it took in. A newer position further back
+(you went back to re-read) is followed, but a change you make in LORE wins
+over any device position older than that change.
+
+**Privacy:** LORE stores the server address, your user name, and for a
+standard server only the MD5 of your password (what the protocol sends;
+Calibre-Web Automated needs the password itself). On a shared server these are
+encrypted with the server's key. For each book it stores its KOReader
+fingerprint and the last position, percentage and device name it read. Turning
+sync off forgets the settings; your reading progress stays where it is. On
+lore.jrvn.site the server's address must be `https://` and on the public
+internet.
+
 ## Answers: prose, interpretive and deep
 
 Answers are written as cited prose over checked claims, in story order (books

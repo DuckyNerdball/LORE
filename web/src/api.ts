@@ -1,4 +1,4 @@
-import type { ClassicsResults, ClassicsStatus, UploadError, UploadResult, NewPerson, PasswordLink, ServerProvider, ServerProviderId, SignedIn, AdminEvent, LocalModelState, LocalModelTest, SampleAdded, AdminReport, AdminUser, ApiError, TraceRecord, AskEvent, AuthProviders, KeySaved, KeyStatus, Me, ProcessEstimate, ProviderId, ProvidersState, UsageSummary, NewInvite, UsageToday, WaitlistEntry, Depth, Book, EdgeDetail, EntityCardData,
+import type { ClassicsResults, ClassicsStatus, UploadError, UploadResult, NewPerson, PasswordLink, ServerProvider, ServerProviderId, SignedIn, AdminEvent, LocalModelState, LocalModelTest, SampleAdded, AdminReport, AdminUser, ApiError, TraceRecord, AskEvent, AuthProviders, KeySaved, KeyStatus, Me, ProcessEstimate, ProviderId, ProvidersState, UsageSummary, NewInvite, UsageToday, WaitlistEntry, Depth, Book, EdgeDetail, EntityCardData, KosyncBody, KosyncState,
   BookDeleted, EntityIntro, EntityKind, EntityProfile, LibraryStatus, McpInfo, McpCheck, McpConnection, McpHosted, McpToken, McpTokenMade, ConsentInfo, DeviceSession, MoveResult, PassageText, PathResult, Quota, ReadingPositionBody, ReadingPositionData, Relations,
   SearchHit, SubgraphData, Timeline, World, WorldRef } from "./types";
 
@@ -274,6 +274,16 @@ export const keyApi = {
   setGeminiPaid: (paid: boolean) => sendJson<ProvidersState>("PUT", "/api/me/provider", { gemini_paid: paid }, true),
   setTokenCap: (cap: number | null) => sendJson<UsageSummary>("PUT", "/api/me/token-cap", { cap }, true),
   estimate: (bookId: string) => getJson<ProcessEstimate>(`/api/books/${encodeURIComponent(bookId)}/estimate`, true),
+};
+
+// Reading progress sync from KOReader (lore/web/kosync.py): the sync server's settings (never the password back),
+// Test connection, and Sync now. Pull only.
+export const kosyncApi = {
+  get: () => getJson<KosyncState>("/api/kosync", true),
+  save: (body: KosyncBody) => sendJson<KosyncState>("PUT", "/api/kosync", body, true),
+  remove: () => sendJson<KosyncState>("DELETE", "/api/kosync", undefined, true),
+  test: (body: KosyncBody) => sendJson<{ ok: boolean; message?: string }>("POST", "/api/kosync/test", body, true),
+  sync: () => sendJson<KosyncState>("POST", "/api/kosync/sync", {}, true),
 };
 
 // Local mode only: a self-hosted model chosen in Settings (lore/web/local_model.py).

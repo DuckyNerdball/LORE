@@ -155,3 +155,16 @@ test("a change the server refuses says so and keeps the list", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(POSITION.failed);
   expect(within(group("A Standalone")).getByRole("radio", { name: POSITION.states.finished })).toBeChecked();
 });
+
+test("a book linked to KOReader says where the device last was", async () => {
+  const { KOSYNC } = await import("../messages");
+  m(api.readingPosition).mockImplementation(async (w: string) => {
+    const v = view(w);
+    return { ...v, books: v.books.map((b) => (b.id === "s3" ? { ...b, state: "reading", progress_chapter: 4,
+      sync: { status: "linked", percentage: 0.31, device: "Kobo", checked_at: null, synced_at: null } } : b)) };
+  });
+  render(<ReadingProgress world="1" />);
+  await userEvent.click(await screen.findByRole("button", { name: /Reading progress/ }));
+  expect(await screen.findByText(KOSYNC.synced("31%", "Kobo"))).toBeInTheDocument();
+  expect(screen.getAllByText(/Synced from KOReader/)).toHaveLength(1);
+});

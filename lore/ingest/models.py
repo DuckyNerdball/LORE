@@ -15,6 +15,12 @@ class ParsedChapter:
     seq: int
     title: str
     text: str
+    # Where the chapter starts in the source, for KOReader progress sync
+    # (lore.kosync.mapping): the 1-based index of its spine item (EPUB,
+    # every <spine> itemref counted, non-linear ones too) or its 1-based page
+    # (PDF). None when unknown.
+    spine_index: int | None = None
+    start_page: int | None = None
 
 
 @dataclass(frozen=True)
