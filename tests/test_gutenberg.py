@@ -275,8 +275,13 @@ def test_no_epub_down_mirror_not_an_epub_and_too_big(tmp_path):
 def test_the_cache_keeps_the_most_recent(tmp_path, monkeypatch):
     monkeypatch.setattr(books, "MAX_CACHED", 2)
     mirror = FakeMirror({epub_path(n): b"PK\x03\x04" + bytes([n]) for n in (1, 2, 3)})
+    import os
     for n in (1, 2, 3):
-        books.fetch_epub(tmp_path, mirror.fetcher(), n, max_bytes=100)
+        got = books.fetch_epub(tmp_path, mirror.fetcher(), n, max_bytes=100)
+        # Three fetches can land in one filesystem clock tick (ext4: ~4 ms),
+        # which made "least recently used" a coin toss; real fetches are
+        # seconds apart. Give each its own moment.
+        os.utime(got, (1_000_000 + n, 1_000_000 + n))
     assert sorted(p.name for p in books.cache_dir(tmp_path).glob("*.epub")) == ["2.epub", "3.epub"]
 
 
