@@ -92,7 +92,8 @@ def parse_pdf(path: Path) -> ParsedBook:
                 body = "\n".join(parts).strip()
                 if body:
                     chapters.append(
-                        ParsedChapter(seq=len(chapters) + 1, title=title, text=body)
+                        ParsedChapter(seq=len(chapters) + 1, title=title, text=body,
+                                      start_page=p_idx + 1)
                     )
         if not chapters:  # fallback: fixed page ranges
             for start in range(0, len(pages), _FALLBACK_PAGES_PER_CHAPTER):
@@ -104,6 +105,7 @@ def parse_pdf(path: Path) -> ParsedBook:
                             seq=len(chapters) + 1,
                             title=f"Pages {start + 1}-{min(start + len(page_range), len(pages))}",
                             text=body,
+                            start_page=start + 1,
                         )
                     )
         if not chapters:

@@ -142,7 +142,9 @@ export interface StepPlan { steps: PlanStep[]; step: number; of: number; seconds
 export interface LibraryBook { id: string; title: string; author: string | null; status: string;
   world: string | null; series: string | null; series_index: number | null; job: BookJob | null; processing?: boolean;
   // The sample book LORE gave a new account (multi mode); tagged in the Library.
-  is_sample?: boolean }
+  is_sample?: boolean;
+  // KOReader progress sync, when it is set up: whether the book is linked to the sync server.
+  sync?: BookSync }
 export interface BookDeleted { deleted: true; book: { id: string; title: string }; world: string | null; world_removed: boolean }
 export type MoveResult = { started: true; world: WorldRef } | { started: false };
 export interface GeminiUse { used_today: number; limit: number; answer_reserve: number }
@@ -227,7 +229,9 @@ export interface PositionSection { seq: number; number: number; heading: string 
 export type ProgressState = "finished" | "reading" | "not_started";
 export interface PositionBook { id: string; title: string; series: string | null; series_index: number | null; chapters: number;
   order: "current" | "before" | "after" | "unknown"; sections?: PositionSection[];
-  state: ProgressState; progress_chapter: number; forced?: boolean }
+  state: ProgressState; progress_chapter: number; forced?: boolean;
+  // KOReader progress sync, when it is set up: whether the book is linked, and the device's last place.
+  sync?: BookSync }
 export interface ReadingPositionData { world: WorldRef; enabled: boolean; book_id: string | null; chapter: number;
   read_books: string[]; books: PositionBook[]; filled?: { id: string; state: ProgressState }[] }
 /** One book set to a state; the server fills in the series order around it. `chapter` (reading): the raw section reached. */
@@ -280,3 +284,19 @@ export interface ServerProvider { provider: ServerProviderId; label?: string; mo
 export interface PasswordLink { code: string; link: string; expires_at: string }
 export interface SignedIn { ok: true; redirect: string }
 export interface NewPerson { user: AdminUser; link?: PasswordLink }
+
+// KOReader progress sync (lore/web/kosync.py). Pull only: LORE reads the sync server's position, never writes it.
+// `linked`: the server has progress for the book; `not_found`: it has nothing under the book's id (not opened on
+// the e-reader yet, or another copy of the file); `unhashable`: LORE has no original file to work the id out from.
+export type KosyncStatus = "unchecked" | "linked" | "not_found" | "unhashable" | "error";
+export type KosyncMode = "standard" | "cwa";
+export type KosyncHash = "binary" | "filename";
+export interface BookSync { status: KosyncStatus; percentage: number | null; device: string | null;
+  checked_at: string | null; synced_at: string | null }
+export interface KosyncBook extends BookSync { id: string; title: string; world: string | null }
+export interface KosyncSettings { base_url: string; username: string; mode: KosyncMode; hash_method: KosyncHash; has_password: boolean }
+export interface KosyncState { configured: boolean; hosted: boolean; settings: KosyncSettings | null;
+  last_sync_at: string | null; last_error: string | null; books: KosyncBook[];
+  // Sync now only: the books it moved, and an error in plain words.
+  moved?: { id: string; title: string; state: ProgressState; chapter: number }[]; sync_error?: string | null }
+export interface KosyncBody { base_url?: string; username?: string; password?: string; mode?: KosyncMode; hash_method?: KosyncHash }

@@ -22,11 +22,14 @@ def ingest_book(
     series_index: float | None = None,
     world_id: int | None = None,
     sections: list[Classified] | None = None,
+    anchors: list[tuple[int, str, int]] | None = None,
 ) -> bool:
     """Register a book. Every book gets a world: `world_id`, else the
     suggested one for its series/title (created when it does not exist).
     `sections` is the book's front/story/back classification
-    (lore/ingest/matter.py), stored with it."""
+    (lore/ingest/matter.py), stored with it. `anchors` are (chapter_seq,
+    'spine' or 'page', start) per chapter: where it starts in the file, for
+    KOReader progress sync (`chapter_anchors`, `anchors_of`)."""
     row = conn.execute(
         "SELECT status FROM books WHERE id = ?", (book_id,)
     ).fetchone()
@@ -62,6 +65,7 @@ def ingest_book(
             ],
         )
         _write_sections(conn, book_id, sections or [])
+        _write_anchors(conn, book_id, anchors or [])
         conn.commit()
     except Exception:
         conn.rollback()
@@ -104,6 +108,8 @@ def forget_book(conn: sqlite3.Connection, book_id: str) -> bool:
         conn.execute("BEGIN")
         conn.execute("DELETE FROM chunks WHERE book_id = ?", (book_id,))
         conn.execute("DELETE FROM sections WHERE book_id = ?", (book_id,))
+        conn.execute("DELETE FROM chapter_anchors WHERE book_id = ?", (book_id,))
+        conn.execute("DELETE FROM book_kosync WHERE book_id = ?", (book_id,))
         conn.execute("DELETE FROM jobs WHERE book_id = ?", (book_id,))
         conn.execute("DELETE FROM books WHERE id = ?", (book_id,))
         conn.commit()
@@ -192,6 +198,40 @@ def _write_sections(conn: sqlite3.Connection, book_id: str,
         "INSERT INTO sections (book_id, chapter_seq, matter, reason, heading)"
         " VALUES (?, ?, ?, ?, ?)",
         [(book_id, s.seq, s.matter, s.reason, s.heading) for s in sections])
+
+
+def chapter_anchors_of(chapters) -> list[tuple[int, str, int]]:
+    """(chapter_seq, kind, start) for parsed chapters whose start is known."""
+    out = []
+    for c in chapters:
+        if getattr(c, "spine_index", None):
+            out.append((c.seq, "spine", int(c.spine_index)))
+        elif getattr(c, "start_page", None):
+            out.append((c.seq, "page", int(c.start_page)))
+    return out
+
+
+def _write_anchors(conn: sqlite3.Connection, book_id: str,
+                   anchors: list[tuple[int, str, int]]) -> None:
+    conn.execute("DELETE FROM chapter_anchors WHERE book_id = ?", (book_id,))
+    conn.executemany(
+        "INSERT INTO chapter_anchors (book_id, chapter_seq, kind, start) VALUES (?, ?, ?, ?)",
+        [(book_id, seq, kind, start) for seq, kind, start in anchors
+         if kind in ("spine", "page") and start > 0])
+
+
+def anchors_of(conn: sqlite3.Connection, book_id: str) -> tuple[str | None, list[tuple[int, int]]]:
+    """(kind, [(chapter_seq, start)] in chapter order) of a book's chapter
+    starts; (None, []) for a book ingested before they were recorded."""
+    try:
+        rows = conn.execute("SELECT chapter_seq, kind, start FROM chapter_anchors"
+                            " WHERE book_id = ? ORDER BY chapter_seq", (book_id,)).fetchall()
+    except sqlite3.OperationalError:
+        return None, []
+    if not rows:
+        return None, []
+    kind = rows[0][1]
+    return kind, [(int(r[0]), int(r[2])) for r in rows if r[1] == kind]
 
 
 def save_sections(conn: sqlite3.Connection, book_id: str,

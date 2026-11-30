@@ -41,13 +41,15 @@ export interface SettingsDialogProps {
   worlds?: World[]; world?: string; onWorldChange?: (w: string) => void;
   depth?: Depth; onDepth?: (d: Depth) => void;
   showInternals?: boolean; onShowInternals?: (on: boolean) => void;
+  // KOReader's Sync now moved a book's progress: the progress list and the views refetch.
+  onPositionSynced?: () => void;
 }
 
 // The Settings popup: a modal dialog over the app (never a page or a route), opened by the address (#settings/<tab>).
 // A tab list on the left (across the top on phones); Esc, the close button or a click outside close it; Tab stays
 // inside while it is open, and focus goes back to whatever opened it.
 export function SettingsDialog({ worlds = [], world = "all", onWorldChange = () => {}, depth = "auto", onDepth = () => {},
-  showInternals = false, onShowInternals = () => {} }: SettingsDialogProps) {
+  showInternals = false, onShowInternals = () => {}, onPositionSynced }: SettingsDialogProps) {
   const route = useSettingsRoute();
   const open = route !== null;
   const multi = isMulti();
@@ -145,7 +147,8 @@ export function SettingsDialog({ worlds = [], world = "all", onWorldChange = () 
             {tab === "appearance" && <AppearanceTab />}
             {tab === "reading" && (
               <ReadingTab multi={multi} worlds={worlds} world={world} onWorldChange={onWorldChange} depth={depth} onDepth={onDepth}
-                showInternals={showInternals} onShowInternals={onShowInternals} onOpenPosition={openPosition} />
+                showInternals={showInternals} onShowInternals={onShowInternals} onOpenPosition={openPosition}
+                onPositionSynced={onPositionSynced} />
             )}
             {tab === "mcp" && <McpTab multi={multi} mcp={mcp} />}
             {tab === "data" && <DataTab multi={multi} email={me?.user.email} mcp={mcp} />}

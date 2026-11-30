@@ -252,6 +252,16 @@ def _spine_documents(book: epub.EpubBook) -> list:
     return list(book.get_items_of_type(ebooklib.ITEM_DOCUMENT))
 
 
+def _spine_positions(book: epub.EpubBook) -> dict[str, int]:
+    """Manifest id -> 1-based position in the spine, counting every itemref
+    (non-linear ones and the nav document too): how KOReader numbers an
+    EPUB's DocFragments (lore.kosync.mapping). Empty when the spine is."""
+    out: dict[str, int] = {}
+    for position, (idref, _linear) in enumerate(book.spine, start=1):
+        out.setdefault(idref, position)
+    return out
+
+
 def _is_chapter(item) -> bool:
     """Check if item is a chapter. Fallback for older ebooklib versions."""
     # Try using is_chapter() method if available
@@ -452,9 +462,9 @@ def _tidy_toc_chapters(chapters: list[tuple[str | None, str]]) -> list[tuple[str
 
 
 def _chapters_by_toc(docs: list, doc_paths: list[str],
-                     toc: list[TocEntry]) -> list[tuple[str | None, str]] | None:
-    """(TOC label or None for front matter, text) per chapter, split where
-    the TOC's entries point, or None when the TOC is not usable (it resolves
+                     toc: list[TocEntry]) -> list[tuple[str | None, str, int]] | None:
+    """(TOC label or None for front matter, text, index in `docs` of the
+    document it starts in) per chapter, split where the TOC's entries point, or None when the TOC is not usable (it resolves
     to fewer than _MIN_TOC_CHAPTERS distinct places in the spine).
 
     Entries are ordered by where they point (spine position, then position
@@ -479,7 +489,7 @@ def _chapters_by_toc(docs: list, doc_paths: list[str],
         starts[(i, frag)] = entry.title
     if len({k for k in starts}) < _MIN_TOC_CHAPTERS:
         return None
-    chapters: list[tuple[str | None, list[str]]] = []
+    chapters: list[tuple[str | None, list[str], int]] = []
     for i, html in enumerate(contents):
         anchors = {a for (j, a) in starts if j == i and a is not None}
         extractor = _TextExtractor(anchors=anchors, split_on_headings=False)
@@ -487,19 +497,21 @@ def _chapters_by_toc(docs: list, doc_paths: list[str],
         for k, (anchor, text) in enumerate(extractor.anchored_sections):
             key = (i, anchor) if anchor is not None else ((i, None) if k == 0 else None)
             if key is not None and key in starts:
-                chapters.append((starts[key], [text] if text else []))
+                chapters.append((starts[key], [text] if text else [], i))
             elif text:
                 if not chapters:
-                    chapters.append((None, []))
+                    chapters.append((None, [], i))
                 chapters[-1][1].append(text)
-    joined = [(title, "\n\n".join(parts)) for title, parts in chapters]
-    return [(t, x) for t, x in _tidy_toc_chapters(joined) if x.strip()]
+    joined = [(title, "\n\n".join(parts)) for title, parts, _ in chapters]
+    tidied = _tidy_toc_chapters(joined)
+    return [(t, x, c[2]) for (t, x), c in zip(tidied, chapters) if x.strip()]
 
 
-def _chapters_by_headings(docs: list) -> list[tuple[str | None, str]]:
-    """(heading or None, text) per chapter, split at h1/h2/h3."""
-    chapters: list[tuple[str | None, str]] = []
-    for item in docs:
+def _chapters_by_headings(docs: list) -> list[tuple[str | None, str, int]]:
+    """(heading or None, text, index in `docs` of the document it starts in)
+    per chapter, split at h1/h2/h3."""
+    chapters: list[tuple[str | None, str, int]] = []
+    for i, item in enumerate(docs):
         extractor = _TextExtractor()
         extractor.feed(item.get_content().decode("utf-8", errors="replace"))
         for heading, text in extractor.sections:
@@ -508,10 +520,10 @@ def _chapters_by_headings(docs: list) -> list[tuple[str | None, str]]:
             # whose spine document was split mid-chapter (e.g. at an
             # illustration) -> append it to the chapter still in progress.
             if heading is None and chapters:
-                prev_title, prev_text = chapters[-1]
-                chapters[-1] = (prev_title, f"{prev_text}\n\n{text}")
+                prev_title, prev_text, start = chapters[-1]
+                chapters[-1] = (prev_title, f"{prev_text}\n\n{text}", start)
                 continue
-            chapters.append((heading, text))
+            chapters.append((heading, text, i))
     return chapters
 
 
@@ -527,7 +539,7 @@ def parse_epub(path: Path) -> ParsedBook:
 
     docs = [item for item in _spine_documents(book) if _is_chapter(item)]  # no nav docs
     raw = _chapters_by_headings(docs)
-    headed = sum(1 for title, _ in raw if title is not None)
+    headed = sum(1 for title, _, _ in raw if title is not None)
     opf_dir, toc = read_toc(path)
     if toc:
         doc_paths = [posixpath.normpath(posixpath.join(opf_dir, d.file_name)).lstrip("/")
@@ -536,9 +548,11 @@ def parse_epub(path: Path) -> ParsedBook:
         if by_toc is not None and headed * 2 < len(by_toc):
             raw = by_toc
 
+    spine = _spine_positions(book)
     chapters: list[ParsedChapter] = []
-    for seq, (title, text) in enumerate(raw, start=1):
-        chapters.append(ParsedChapter(seq=seq, title=title or f"Chapter {seq}", text=text))
+    for seq, (title, text, doc) in enumerate(raw, start=1):
+        chapters.append(ParsedChapter(seq=seq, title=title or f"Chapter {seq}", text=text,
+                                      spine_index=spine.get(docs[doc].get_id())))
     if not chapters:
         raise IngestError(f"EPUB {path.name} contains no readable chapters")
     series, series_index = _series(path)

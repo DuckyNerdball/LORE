@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, isError } from "../api";
 import { publishBookStatus } from "../bookStatus";
 import { freeTierLine } from "../freeTier";
-import { LIBRARY, PROVIDERS, WORLDS } from "../messages";
+import { KOSYNC, LIBRARY, PROVIDERS, WORLDS } from "../messages";
 import type { LibraryBook, LibraryStatus, StepPlan, World } from "../types";
 
 const POLL_MS = 3000;
@@ -73,6 +73,10 @@ function Row({ book, now, busy, processing = false, error, focus = false, onGo, 
     <li ref={ref} className={`lib-row${focus ? " focus" : ""}`} aria-current={focus ? "true" : undefined}>
       <div className="lib-title"><strong>{book.title}</strong>
         {book.is_sample && <span className="tag sample-tag" title={LIBRARY.sampleTagHint}>{LIBRARY.sampleTag}</span>}
+        {book.sync && KOSYNC.libraryTag[book.sync.status] && (
+          <span className={`tag kosync-${book.sync.status}`} title={KOSYNC.statusHints[book.sync.status] ?? KOSYNC.sameFile}>
+            {KOSYNC.libraryTag[book.sync.status]}</span>
+        )}
         {meta && <span className="meta">{meta}</span>}</div>
       <div className="lib-body">
         {body}

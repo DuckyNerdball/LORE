@@ -202,6 +202,37 @@ To make someone else an admin too:
 docker compose exec lore lore admin grant person@example.com
 ```
 
+## Reading progress from KOReader
+
+Each person can point LORE at their KOSync server in **Settings → Reading →
+Reading progress sync**, and LORE follows their KOReader progress: before each
+question, every 10 minutes (`lore worker` does this, so keep it running), and on
+**Sync now**. LORE only reads progress; it never writes it back. See
+[the user guide](guide.md#syncing-reading-progress-from-koreader) for the
+setup, the servers that work (koreader-sync-server, Booklore, Komga, Kavita,
+Calibre-Web Automated) and how positions are mapped.
+
+On a self-hosted server the sync server may be on your own network
+(`http://192.168.1.20:7200`, `http://koreader-sync:7200` on the same Docker
+network): unlike lore.jrvn.site, which only reaches public `https://`
+addresses, self-host mode allows any address, since a LAN server is the point.
+The address is checked when it's saved and every request goes only there (no
+redirects are followed).
+
+**The same file.** A book links only when the file on the e-reader is
+byte-for-byte the file uploaded to LORE: LORE fingerprints the original upload
+as KOReader does. If a library manager (Calibre-Web Automated's metadata
+enforcement, for example) rewrites the file you send to the e-reader, upload
+that rewritten copy to LORE instead, or set both sides to match by file name.
+
+**What is stored:** in the central database, each person's server address,
+user name and secret (for a standard server the MD5 of the password, all the
+protocol sends; for Calibre-Web Automated the password itself, which its Basic
+auth needs), encrypted with `LORE_KEY_ENCRYPTION_KEY` like API keys (and
+re-sealed by `lore admin rotate-keys`). In each library, every book's KOReader
+fingerprint and the last position, percentage and device name read. Deleting
+an account deletes all of it.
+
 ## Upgrading
 
 ```bash

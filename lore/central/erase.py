@@ -35,8 +35,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from lore.auth import ratelimit
 from lore.central.models import (
     CLAIMED, QUEUED, AdminEvent, ApiKey, AuthSession, Chat, Identity, InflightSlot, Invite,
-    Job, LoginToken, McpToken, Message, OAuthCode, OAuthGrant, OAuthToken, RateHit, Report,
-    Trace, Usage, User, Waitlist,
+    Job, KosyncAccount, LoginToken, McpToken, Message, OAuthCode, OAuthGrant, OAuthToken,
+    RateHit, Report, Trace, Usage, User, Waitlist,
 )
 from lore.tenancy import validate_user_id
 
@@ -123,6 +123,7 @@ def erase_user(sessions: sessionmaker[Session], root: Path, user_id: str, *,
         gone("reports", sa.delete(Report).where(Report.user_id == user_id))
         gone("usage", sa.delete(Usage).where(Usage.user_id == user_id))
         gone("api_keys", sa.delete(ApiKey).where(ApiKey.user_id == user_id))
+        gone("kosync_accounts", sa.delete(KosyncAccount).where(KosyncAccount.user_id == user_id))
         gone("identities", sa.delete(Identity).where(Identity.user_id == user_id))
         gone("sessions", sa.delete(AuthSession).where(AuthSession.user_id == user_id))
         gone("mcp_tokens", sa.delete(McpToken).where(McpToken.user_id == user_id))
