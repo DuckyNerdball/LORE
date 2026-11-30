@@ -292,3 +292,9 @@ test("streamAsk sends chat_id only on a follow-up, and a gone chat is its own er
   expect(body()).toEqual({ question: "q", world: "all", depth: "auto" });
   vi.unstubAllGlobals();
 });
+
+test("parseSse skips the server's keep-alive comments", () => {
+  const { events, rest } = parseSse(': keep-alive\n\nevent: parts\ndata: {"sub_questions":["q"]}\n\n: keep-alive\n\n');
+  expect(events).toEqual([{ type: "parts", sub_questions: ["q"] }]);
+  expect(rest).toBe("");
+});

@@ -357,3 +357,15 @@ def test_the_row_stays_claimed_between_stages(conn, config) -> None:
     assert seen[0] == jobs.RUNNING  # right after the extract stage finished
     assert seen[1] == jobs.RUNNING  # inside the next stage
     assert final.state == jobs.DONE
+
+
+def test_a_failed_step_logs_its_traceback(conn, config, caplog) -> None:
+    # #32: the job row keeps only "RuntimeError: kaboom"; the worker's log
+    # needs the traceback to say where it came from.
+    import logging
+    ext = FakeStage("extract", [1, 2], [], fail_at=1)
+    with caplog.at_level(logging.ERROR, logger="lore.orchestrator.pipeline"):
+        job = run_book(conn, config, "b1", [ext], now=NOW)
+    assert job.state == "failed"
+    failed = [r for r in caplog.records if "extract failed" in r.getMessage()]
+    assert failed and failed[0].exc_info is not None

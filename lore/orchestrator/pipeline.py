@@ -25,6 +25,7 @@ re-extracts them.
 """
 from __future__ import annotations
 
+import logging
 import sqlite3
 import threading
 from collections.abc import Callable, Iterator
@@ -123,6 +124,20 @@ DAILY = "daily"               # a day's allowance: wait for the reset
 def short_pause_delay(retries: int) -> timedelta:
     """How long the `retries`-th short pause in a row waits (1 = the first)."""
     return min(LONGEST_SHORT_PAUSE, FIRST_SHORT_PAUSE * 2 ** max(0, retries - 1))
+
+
+log = logging.getLogger(__name__)
+
+
+def _log_failure(book_id: str, stage: str, exc: BaseException) -> None:
+    """The full traceback of a step that failed a book, in the worker's log:
+    the job row keeps only the one-line message, and a reader (#32) had to
+    reproduce a failure by hand to find where it came from. A spent daily
+    allowance is expected, so it gets one line."""
+    if cause_of(exc, GeminiQuotaError) is not None:
+        log.info("book %s: %s stopped on the provider's allowance: %s", book_id, stage, exc)
+    else:
+        log.error("book %s: %s failed", book_id, stage, exc_info=exc)
 
 
 def pause_kind(exc: BaseException) -> tuple[str, float | None]:
@@ -346,6 +361,7 @@ def _run_stages(conn: sqlite3.Connection, config: LoreConfig, book_id: str,
                     rewound = True
                     queue = list(stages[at:])
                     continue
+                _log_failure(book_id, stage.name, exc)
                 jobs.fail(conn, book_id, f"{type(exc).__name__}: {exc}"[:4000],
                           now=clock())
                 jobs.set_stage(conn, book_id, "extract")
@@ -361,6 +377,7 @@ def _run_stages(conn: sqlite3.Connection, config: LoreConfig, book_id: str,
                 return jobs.get_job(conn, book_id)
             kind, retry_after = pause_kind(exc)
             if kind == DAILY and not isinstance(exc, QuotaStop):
+                _log_failure(book_id, stage.name, exc)
                 jobs.fail(conn, book_id, f"{type(exc).__name__}: {exc}"[:4000],
                           now=clock())
                 return jobs.get_job(conn, book_id)
