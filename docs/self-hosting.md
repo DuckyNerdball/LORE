@@ -213,11 +213,23 @@ setup, the servers that work (koreader-sync-server, Booklore, Komga, Kavita,
 Calibre-Web Automated) and how positions are mapped.
 
 On a self-hosted server the sync server may be on your own network
-(`http://192.168.1.20:7200`, `http://koreader-sync:7200` on the same Docker
+(`https://192.168.1.20:7200`, `https://koreader-sync:7200` on the same Docker
 network): unlike lore.jrvn.site, which only reaches public `https://`
 addresses, self-host mode allows any address, since a LAN server is the point.
 The address is checked when it's saved and every request goes only there (no
 redirects are followed).
+
+**The official `koreader/kosync` image serves `https://` only, with a
+self-signed certificate,** which LORE refuses by default ("the sync server's
+certificate isn't trusted"). Either:
+
+- set `LORE_KOSYNC_TRUST_SELF_SIGNED=1` in `.env` (self-host and local mode
+  only; lore.jrvn.site never offers it), or
+- put the sync server behind your reverse proxy with a real certificate (e.g.
+  Let's Encrypt), which also lets KOReader on the go reach it.
+
+Booklore, Komga and Kavita serve their sync endpoints over plain `http://` on
+a LAN, so they need neither.
 
 **The same file.** A book links only when the file on the e-reader is
 byte-for-byte the file uploaded to LORE: LORE fingerprints the original upload
@@ -333,6 +345,7 @@ All optional; see [`.env.example`](../.env.example) for the full list.
 | `LORE_COOKIE_SECURE` | from `LORE_BASE_URL` | Force Secure cookies on (`1`) or off (`0`). |
 | `LORE_TRUST_PROXY` | `0` | `1` behind your own reverse proxy. |
 | `LORE_OLLAMA_HOST` | `http://ollama:11434` | Your own Ollama instead of the bundled one. |
+| `LORE_KOSYNC_TRUST_SELF_SIGNED` | (off) | `1` to reach a KOReader sync server with a self-signed certificate (the official `koreader/kosync` image). |
 | `LORE_EMBED_BASE_URL` | (none) | Embed through an OpenAI-compatible server's `/v1` (vLLM, LiteLLM, a gateway) instead of Ollama. Its model must return 768 dimensions when asked. Set it before adding books: vectors from two models do not compare. |
 | `LORE_EMBED_MODEL` | `nomic-embed-text` | The embedding model's name on that server. |
 | `LORE_EMBED_API_KEY` | (none) | That server's key, if it needs one. |

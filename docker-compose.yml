@@ -42,6 +42,9 @@ x-lore-env: &lore-env
   LORE_KEY_ENCRYPTION_KEY: ${LORE_KEY_ENCRYPTION_KEY:-}
   # Empty: a random one-time code, printed in the log until the admin exists.
   LORE_SETUP_CODE: ${LORE_SETUP_CODE:-}
+  # KOReader sync: accept a self-signed certificate (the official
+  # koreader/kosync image has one). See docs/self-hosting.md.
+  LORE_KOSYNC_TRUST_SELF_SIGNED: ${LORE_KOSYNC_TRUST_SELF_SIGNED:-}
 
 x-lore: &lore
   image: ${LORE_IMAGE:-ghcr.io/jatin-roopchandani/lore}:${LORE_VERSION:-latest}

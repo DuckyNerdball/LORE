@@ -78,15 +78,24 @@ def split_base(url: str) -> tuple[str, str, int]:
 
 
 class AnyAddress:
-    """Self-host and local mode: any http(s) address, LAN included."""
+    """Self-host and local mode: any http(s) address, LAN included.
+
+    `trust_self_signed` (LORE_KOSYNC_TRUST_SELF_SIGNED=1, self-host and local
+    mode only): skip certificate checks. The official koreader-sync-server
+    image serves https only, with a self-signed certificate, so on a LAN
+    without a reverse proxy it is otherwise unreachable. The hosted site never
+    offers this (PublicOnly)."""
 
     hosted = False
+
+    def __init__(self, trust_self_signed: bool = False) -> None:
+        self.trust_self_signed = trust_self_signed
 
     def check_base(self, url: str) -> None:
         split_base(url)
 
     def transport(self, inner: httpx.BaseTransport | None = None) -> httpx.BaseTransport:
-        return inner or httpx.HTTPTransport()
+        return inner or httpx.HTTPTransport(verify=not self.trust_self_signed)
 
 
 class PublicOnly:
