@@ -435,7 +435,7 @@ export const EXAMPLES = {
   connected: (a: string, b: string) => `How is ${a} connected to ${b}?`,
   about: (a: string) => `Tell me about ${a}`,
   place: (p: string) => `What happens in ${p}?`,
-  group: (g: string) => `Who belongs to ${g}?`,
+  group: (g: string) => `What part does ${g} play in the story?`,
 };
 
 // The graph explorer: the graph pane's modes, the entity and edge panels, search, paths and filters.
@@ -1411,6 +1411,7 @@ export const SELFHOST = {
   providerLabel: "Provider",
   keyLabel: "API key",
   keyKept: (last4: string) => `Saved key ending ${last4}. Leave empty to keep it.`,
+  keyFromEnv: "Using the key from LORE_LLM_API_KEY on the server. A key saved here replaces it.",
   modelLabel: "Model",
   modelHintCloud: "Optional for Gemini; for Claude or OpenAI, the model id (leave empty for LORE's suggestion).",
   addressLabel: "Server address",

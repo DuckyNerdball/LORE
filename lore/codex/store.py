@@ -76,10 +76,21 @@ def _batches(items: Sequence[str], size: int = 500):
 def save_entry(conn: sqlite3.Connection, entry: CodexEntry) -> list[str]:
     """Replace this entity's entry with `entry`. Idempotent. Returns the ids of
     the statements it now holds, in order (the ids the vector index needs)."""
-    ids: list[str] = []
+    ids = [statement_id(entry.entity_id, position, s.text)
+           for position, s in enumerate(entry.statements)]
     with conn:
         conn.execute("DELETE FROM codex_entries WHERE entity_id=?",
                      (entry.entity_id,))
+        # `relink` hands an alias stub's rows to the entity it became, ids
+        # unchanged, and the ids derive from the stub's entity id. When the
+        # stub's own entry is saved again (its chunks still mention it), the
+        # same statements make the same ids, which then sit under another
+        # entity: take them back rather than fail the book on the primary key
+        # (reported 2026-11-28, book 2 of a series in a world). The survivor's
+        # next build rewrites its entry from all of its evidence.
+        for batch in _batches(ids):
+            conn.execute("DELETE FROM codex_entries WHERE id IN"
+                         f" ({','.join('?' * len(batch))})", batch)
         conn.execute("DELETE FROM codex_summaries WHERE entity_id=?",
                      (entry.entity_id,))
         conn.execute(
@@ -87,9 +98,7 @@ def save_entry(conn: sqlite3.Connection, entry: CodexEntry) -> list[str]:
             " summary, prompt_hash, evidence_hash) VALUES (?,?,?,?,?,?,?)",
             (entry.entity_id, entry.world_id, entry.name, entry.kind,
              entry.summary, entry.prompt_hash, entry.evidence_hash))
-        for position, s in enumerate(entry.statements):
-            sid = statement_id(entry.entity_id, position, s.text)
-            ids.append(sid)
+        for position, (sid, s) in enumerate(zip(ids, entry.statements)):
             conn.execute(
                 "INSERT INTO codex_entries (id, entity_id, world_id, aspect,"
                 " position, statement, quote, chunk_id) VALUES (?,?,?,?,?,?,?,?)",
