@@ -82,6 +82,29 @@ Data lives in two Docker volumes: `lore-data` (every library, the accounts
 database and the server's secrets) and `ollama` (the embedding model, which
 can always be downloaded again).
 
+**A folder of your own instead of the `lore-data` volume.** LORE runs as a
+fixed user inside the container, **uid and gid 10001** (it does not read
+`PUID`/`PGID`), so the folder must belong to that user, or `migrate` cannot
+create the database:
+
+```bash
+mkdir -p ./lore-data
+sudo chown -R 10001:10001 ./lore-data
+```
+
+Then mount it in place of the volume. In `docker-compose.yml`, the shared
+`x-lore` block that every LORE service (`lore`, `worker`, `migrate`,
+`models`) inherits has one line to change:
+
+```yaml
+  volumes:
+    - ./lore-data:/data    # was: - lore-data:/data
+```
+
+and run `docker compose up -d` again. On a NAS, the share must allow uid
+10001 to write (or map it to a user that can). Backups are then a copy of
+that folder, taken while LORE is stopped.
+
 **Why SQLite, not Postgres:** the accounts database is a SQLite file in the
 `lore-data` volume. LORE already keeps each library in SQLite, a graph and a
 vector store on that same volume, so a separate database server would add a
