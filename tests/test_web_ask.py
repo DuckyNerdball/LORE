@@ -163,3 +163,21 @@ def test_the_app_refuses_a_foreign_origin(client):
     r = client.post("/api/ask", json={"question": "who?"},
                     headers={"Origin": "https://evil.example"})
     assert r.status_code == 403
+
+
+async def test_a_silent_stretch_sends_keep_alive_comments(monkeypatch):
+    # 2026-11-27: an answer was cut at exactly 100 s, the time a proxy allows
+    # a stream to stay silent. Silent stretches now send SSE comments.
+    from lore.web import ask
+
+    monkeypatch.setattr(ask, "KEEPALIVE_S", 0.05)
+
+    async def quiet(config, query, models=None, on_event=None):
+        on_event({"type": "parts", "sub_questions": ["q"]})
+        await asyncio.sleep(0.3)  # a long silent step
+        return RESULT
+
+    chunks = await collect(ask_events(None, "q", asyncio.Lock(), search=quiet))
+    assert chunks.count(ask.KEEPALIVE) >= 2
+    real = [c for c in chunks if c != ask.KEEPALIVE]
+    assert [e for e, _ in parse(real)] == ["parts", "answer"]

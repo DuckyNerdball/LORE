@@ -34,6 +34,12 @@ CANCELLED = {"code": "cancelled", "message": "the client went away"}
 # How long a cancelled run may take to unwind (its `finally` blocks: closing
 # model clients) before the stream ends without waiting for it.
 UNWIND_S = 5.0
+# A comment line sent when nothing else has been for this long. Steps can be
+# silent for a minute or more (a long plan or a deep answer's write), and a
+# proxy on the way may drop a stream it sees as idle (2026-11-27: an answer cut
+# at exactly 100 s). SSE comments are ignored by browsers and by the UI.
+KEEPALIVE_S = 15.0
+KEEPALIVE = b": keep-alive\n\n"
 
 
 def sse(event: str, data: dict) -> bytes:
@@ -127,13 +133,19 @@ async def ask_events(config, question: str, lock: asyncio.Lock,
             scope["history"] = history
         task = asyncio.create_task(search(config, question, on_event=queue.put_nowait,
                                           **scope))
+        getter = None
         try:
             while True:
-                getter = asyncio.ensure_future(queue.get())
+                if getter is None:
+                    getter = asyncio.ensure_future(queue.get())
                 waits = {getter, task} if stopper is None else {getter, task, stopper}
-                done, _ = await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+                done, _ = await asyncio.wait(waits, timeout=KEEPALIVE_S,
+                                             return_when=asyncio.FIRST_COMPLETED)
+                if not done:
+                    yield KEEPALIVE
+                    continue
                 if getter in done:
-                    event = getter.result()
+                    event, getter = getter.result(), None
                     yield emit(event.pop("type"), stamp(event))
                     continue
                 getter.cancel()
