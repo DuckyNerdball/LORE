@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 import uuid
 from datetime import timedelta
@@ -404,6 +405,8 @@ def build_selfhost_router(ctx: AuthContext, key_service, *, transport=None) -> A
                 with ctx.sessions() as db:
                     creds = key_service._server_credentials(db)
                 key = None if creds is None or creds.key == "no-key" else creds.key
+        if key is None:
+            key = os.environ.get("LORE_LLM_API_KEY")
         client = OpenAICompatibleTextModel(key, base_url=base_url, model=model,
                                            timeout=TEST_TIMEOUT_S, transport=transport)
         started = time.monotonic()

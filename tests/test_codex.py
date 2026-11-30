@@ -316,6 +316,20 @@ def test_significant_entities_by_kind_threshold_and_cap(tmp_path) -> None:
     k.close()
 
 
+def test_significant_entities_leave_out_alias_stubs(tmp_path) -> None:
+    k = _graph(tmp_path / "g")
+    # "Mira" is a stub of e1, mentioned as often as e1 is.
+    k.execute("CREATE (:Entity {id:'e8', name:'Mira', kind:'Character', aliases:[], books:[$b]})",
+              {"b": BOOK})
+    for cid in (f"{BOOK}:1:0", f"{BOOK}:1:1", f"{BOOK}:2:0"):
+        k.execute("MATCH (c:Chunk {id:$c}), (e:Entity {id:'e8'}) CREATE (c)-[:MENTIONS]->(e)",
+                  {"c": cid})
+    k.execute("MATCH (a:Entity {id:'e8'}), (c:Entity {id:'e1'}) CREATE (a)-[:ALIAS_OF]->(c)")
+    names = [e.name for e in build.significant_entities(k, [BOOK], 10, min_chunks=2)]
+    assert "Mira" not in names and "Mira Voss" in names
+    k.close()
+
+
 # --- the stage --------------------------------------------------------------------
 
 
@@ -944,3 +958,23 @@ def test_with_no_model_the_stage_skips_its_requests_and_finishes(env) -> None:
     assert job.state == jobs.DONE, job.stopped_reason
     assert stage.note == NO_MODEL
     assert store.with_entries(conn, ["e1", "e3", "e4"]) == []
+
+
+def test_a_stub_saved_again_after_its_entry_moved_does_not_collide(tmp_path) -> None:
+    # Reported twice (2026-11-28, Mistborn and Malazan book 2 in a world that
+    # already held book 1): relink moves a stub's rows to its survivor but the
+    # rows keep the ids derived from the stub's entity id. When the stub's own
+    # entry was saved again with the same statements, those ids already
+    # existed under the survivor and the book failed with
+    # "UNIQUE constraint failed: codex_entries.id".
+    conn = _conn(tmp_path)
+    k = KuzuStore(tmp_path / "kuzu")
+    for i, n in [("e1", "Kelsier"), ("e2", "Kelsier the Survivor")]:
+        k.execute("CREATE (:Entity {id:$i, name:$n, kind:'Character', aliases:[], books:['b']})",
+                  {"i": i, "n": n})
+    k.execute("MATCH (a:Entity {id:'e1'}), (c:Entity {id:'e2'}) CREATE (a)-[:ALIAS_OF]->(c)")
+    store.save_entry(conn, _entry("e1", 1, "Kelsier"))
+    assert store.relink(conn, k) == 1                    # e1's rows now belong to e2
+    store.save_entry(conn, _entry("e1", 1, "Kelsier"))   # must not raise
+    assert store.with_entries(conn, ["e1", "e2"]) == ["e1", "e2"]
+    k.close()
