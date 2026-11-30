@@ -316,6 +316,20 @@ def test_significant_entities_by_kind_threshold_and_cap(tmp_path) -> None:
     k.close()
 
 
+def test_significant_entities_leave_out_alias_stubs(tmp_path) -> None:
+    k = _graph(tmp_path / "g")
+    # "Mira" is a stub of e1, mentioned as often as e1 is.
+    k.execute("CREATE (:Entity {id:'e8', name:'Mira', kind:'Character', aliases:[], books:[$b]})",
+              {"b": BOOK})
+    for cid in (f"{BOOK}:1:0", f"{BOOK}:1:1", f"{BOOK}:2:0"):
+        k.execute("MATCH (c:Chunk {id:$c}), (e:Entity {id:'e8'}) CREATE (c)-[:MENTIONS]->(e)",
+                  {"c": cid})
+    k.execute("MATCH (a:Entity {id:'e8'}), (c:Entity {id:'e1'}) CREATE (a)-[:ALIAS_OF]->(c)")
+    names = [e.name for e in build.significant_entities(k, [BOOK], 10, min_chunks=2)]
+    assert "Mira" not in names and "Mira Voss" in names
+    k.close()
+
+
 # --- the stage --------------------------------------------------------------------
 
 

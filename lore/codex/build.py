@@ -179,6 +179,9 @@ def significant_entities(kuzu: _Kuzu, book_ids: Sequence[str], limit: int,
     rows = kuzu.execute(
         "MATCH (c:Chunk)-[:MENTIONS]->(e:Entity)"
         " WHERE c.book_id IN $books AND e.kind IN $kinds"
+        # An alias stub is not an entity in its own right: its entry would be
+        # re-keyed to the survivor's id, which already holds the same rows.
+        " AND NOT EXISTS { MATCH (e)-[:ALIAS_OF]->(:Entity) }"
         " WITH e, count(DISTINCT c) AS n WHERE n >= $min"
         " RETURN e.id, e.name, e.kind, e.aliases, n"
         " ORDER BY n DESC, e.name, e.id LIMIT $limit",
