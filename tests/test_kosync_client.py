@@ -166,3 +166,45 @@ def test_a_refused_address_fails_before_any_request():
     with pytest.raises(AddressRefused):
         KosyncClient(Account("https://inner.example", "a", secret="k"), guard=guard,
                      transport=server({}))
+
+
+def test_self_signed_certificates_are_trusted_only_when_asked_and_never_hosted():
+    # The official koreader-sync-server image serves https with a self-signed
+    # certificate (checked against koreader/kosync, 2026-11-30): unreachable
+    # on a LAN unless the self-host owner opts in.
+    import ssl
+
+    from lore.kosync.guard import AnyAddress, PublicOnly
+    from lore.kosync.service import guard_for
+
+    def verifies(guard) -> bool:
+        transport = guard.transport()
+        return transport._pool._ssl_context.verify_mode == ssl.CERT_REQUIRED
+
+    assert verifies(guard_for(False, False, env={}))                       # local, default
+    assert not verifies(guard_for(False, False, env={"LORE_KOSYNC_TRUST_SELF_SIGNED": "1"}))
+    assert not verifies(guard_for(True, True, env={"LORE_KOSYNC_TRUST_SELF_SIGNED": "true"}))
+    hosted = guard_for(True, False, env={"LORE_KOSYNC_TRUST_SELF_SIGNED": "1"})
+    assert isinstance(hosted, PublicOnly) and not isinstance(hosted, AnyAddress)
+
+
+def test_a_refused_certificate_says_so_with_the_fix_for_the_mode():
+    import ssl
+
+    from lore.kosync.client import Account, KosyncClient, SyncError
+    from lore.kosync.guard import AnyAddress, PublicOnly
+
+    def refuse(request):
+        raise httpx.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED] self-signed certificate",
+                                 request=request) from ssl.SSLCertVerificationError()
+
+    account = Account("https://sync.example.com", "ann", "standard", "binary", "k")
+    local = KosyncClient(account, guard=AnyAddress(), transport=httpx.MockTransport(refuse))
+    with pytest.raises(SyncError) as e:
+        local.check_auth()
+    assert e.value.code == "certificate" and "LORE_KOSYNC_TRUST_SELF_SIGNED" in e.value.message
+    hosted = KosyncClient(account, guard=PublicOnly(lambda h, p: ["93.184.216.34"]),
+                          transport=httpx.MockTransport(refuse))
+    with pytest.raises(SyncError) as e:
+        hosted.check_auth()
+    assert e.value.code == "certificate" and "LORE_KOSYNC" not in e.value.message

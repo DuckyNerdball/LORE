@@ -7,6 +7,7 @@ sync in multi and self-host mode).
 from __future__ import annotations
 
 import logging
+import os
 import time
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
@@ -33,10 +34,18 @@ ASK_BUDGET_S = 2.5
 ASK_FRESH_S = 30.0
 
 
-def guard_for(multi: bool, selfhost: bool, resolve=None) -> AnyAddress | PublicOnly:
+ENV_TRUST_SELF_SIGNED = "LORE_KOSYNC_TRUST_SELF_SIGNED"
+
+
+def guard_for(multi: bool, selfhost: bool, resolve=None, env=None) -> AnyAddress | PublicOnly:
     """The hosted site (multi mode, not self-host) reaches public https
-    servers only; self-host and local mode reach any address."""
-    return PublicOnly(resolve) if multi and not selfhost else AnyAddress()
+    servers only; self-host and local mode reach any address, and accept a
+    self-signed certificate when LORE_KOSYNC_TRUST_SELF_SIGNED is set (never
+    on the hosted site)."""
+    if multi and not selfhost:
+        return PublicOnly(resolve)
+    value = (os.environ if env is None else env).get(ENV_TRUST_SELF_SIGNED, "")
+    return AnyAddress(trust_self_signed=value.strip().lower() in ("1", "true", "yes", "on"))
 
 
 class KosyncService:

@@ -39,6 +39,18 @@ import httpx
 from lore.kosync.guard import AddressRefused, AnyAddress, PublicOnly
 from lore.kosync.hashing import BINARY, valid_document
 
+def _certificate_refused(exc: BaseException) -> bool:
+    """Whether a connection failed on the server's TLS certificate."""
+    import ssl
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if isinstance(exc, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(exc):
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
 STANDARD = "standard"
 CWA = "cwa"
 AUTH_MODES = (STANDARD, CWA)
@@ -134,7 +146,15 @@ class KosyncClient:
             raise SyncError("address_refused", str(exc)) from None
         except httpx.TimeoutException:
             raise SyncError("timeout", "The sync server took too long to answer.") from None
-        except httpx.HTTPError:
+        except httpx.HTTPError as exc:
+            if _certificate_refused(exc):
+                fix = ("The sync server needs a certificate from a real authority"
+                       " (e.g. Let's Encrypt) to be reached from here."
+                       if self._guard.hosted else
+                       "On your own server, set LORE_KOSYNC_TRUST_SELF_SIGNED=1, or put the"
+                       " sync server behind a reverse proxy with a real certificate.")
+                raise SyncError("certificate", "The sync server's certificate isn't trusted"
+                                f" (a self-signed certificate?). {fix}") from None
             raise SyncError("unreachable", "Couldn't reach the sync server. Check the address"
                                            " and that the server is running.") from None
         if response.status_code in (401, 403):
