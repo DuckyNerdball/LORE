@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { isError, kosyncApi } from "../api";
 import { KOSYNC } from "../messages";
+import { KosyncGuide } from "./KosyncGuide";
 import { ago } from "../settings";
 import type { KosyncHash, KosyncMode, KosyncState } from "../types";
 
@@ -71,37 +72,48 @@ export function KosyncSettings({ onSynced }: { onSynced?: () => void }) {
   };
   const saved = state.settings;
   const ready = address.trim() !== "" && user.trim() !== "" && (password !== "" || (!!saved?.has_password && saved.mode === mode));
+  const custom = saved ? saved.mode !== "standard" || saved.hash_method !== "binary" : false;
   return (
     <div className="provider-settings kosync">
       <p className="hint">{KOSYNC.lead}</p>
-      <p className="hint">{KOSYNC.servers}</p>
+      <KosyncGuide open={!state.configured} />
       <form className="key-form" onSubmit={save}>
-        <label>{KOSYNC.addressLabel}
-          <input type="url" name="kosync-address" autoComplete="off" spellCheck={false} required value={address}
-            placeholder={KOSYNC.addressPlaceholder} onChange={(e) => { setAddress(e.target.value); setTested(null); }} />
-        </label>
+        <label htmlFor="kosync-address">{KOSYNC.addressLabel}</label>
+        <div className="kosync-address">
+          <input id="kosync-address" type="url" name="kosync-address" autoComplete="off" spellCheck={false} required
+            value={address} placeholder={KOSYNC.addressPlaceholder}
+            onChange={(e) => { setAddress(e.target.value); setTested(null); }} />
+          {address.trim() === "" && (
+            <button className="tbtn" type="button" onClick={() => { setAddress(KOSYNC.defaultServer); setTested(null); }}>
+              {KOSYNC.useDefault}</button>
+          )}
+        </div>
         <p className="hint">{KOSYNC.addressHint}{state.hosted ? ` ${KOSYNC.addressHosted}` : ""}</p>
         <label>{KOSYNC.userLabel}
           <input type="text" name="kosync-user" autoComplete="off" spellCheck={false} required value={user}
             onChange={(e) => { setUser(e.target.value); setTested(null); }} />
         </label>
-        <p className="hint">{KOSYNC.userHint}</p>
         <label>{KOSYNC.passwordLabel}
           <input type="password" name="kosync-password" autoComplete="off" value={password}
             onChange={(e) => { setPassword(e.target.value); setTested(null); }} />
         </label>
         {saved?.has_password && <p className="hint">{KOSYNC.passwordKept}</p>}
-        <label>{KOSYNC.modeLabel}
-          <select name="kosync-mode" value={mode} onChange={(e) => { setMode(e.target.value as KosyncMode); setTested(null); }}>
-            {MODES.map((m) => <option key={m} value={m}>{KOSYNC.modes[m]}</option>)}
-          </select>
-        </label>
-        <p className="hint">{KOSYNC.modeHint}</p>
-        <label>{KOSYNC.hashLabel}
-          <select name="kosync-hash" value={hash} onChange={(e) => setHash(e.target.value as KosyncHash)}>
-            {HASHES.map((h) => <option key={h} value={h}>{KOSYNC.hashes[h]}</option>)}
-          </select>
-        </label>
+        <details className="kosync-advanced" open={custom}>
+          <summary>{KOSYNC.advanced}</summary>
+          <p className="hint">{KOSYNC.servers}</p>
+          <p className="hint">{KOSYNC.addressOther} {KOSYNC.userHint}</p>
+          <label>{KOSYNC.modeLabel}
+            <select name="kosync-mode" value={mode} onChange={(e) => { setMode(e.target.value as KosyncMode); setTested(null); }}>
+              {MODES.map((m) => <option key={m} value={m}>{KOSYNC.modes[m]}</option>)}
+            </select>
+          </label>
+          <p className="hint">{KOSYNC.modeHint}</p>
+          <label>{KOSYNC.hashLabel}
+            <select name="kosync-hash" value={hash} onChange={(e) => setHash(e.target.value as KosyncHash)}>
+              {HASHES.map((h) => <option key={h} value={h}>{KOSYNC.hashes[h]}</option>)}
+            </select>
+          </label>
+        </details>
         <p className="hint">{KOSYNC.sameFile}</p>
         {tested && (tested.ok
           ? <div className="notice" role="status">{KOSYNC.testOk}</div>

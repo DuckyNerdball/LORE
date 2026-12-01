@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { KOSYNC } from "../messages";
+import { KOSYNC, KOSYNC_GUIDE } from "../messages";
 import { KosyncSettings } from "./KosyncSettings";
 
 // A fake server for /api/kosync (GET, PUT, DELETE), /api/kosync/test and /api/kosync/sync.
@@ -96,4 +96,39 @@ test("the last sync's error is shown", async () => {
     settings: { base_url: "https://s", username: "ann", mode: "standard", hash_method: "binary", has_password: true } } });
   render(<KosyncSettings />);
   expect(await screen.findByRole("alert")).toHaveTextContent(KOSYNC.lastError("Couldn't reach the sync server."));
+});
+
+test("a first-timer gets the KOReader steps open, and one click fills in KOReader's free server", async () => {
+  serve();
+  render(<KosyncSettings />);
+  const guide = (await screen.findByText(KOSYNC_GUIDE.toggle)).closest("details")!;
+  expect(guide.open).toBe(true);
+  const steps = screen.getByRole("list", { name: KOSYNC_GUIDE.stepsLabel });
+  expect(steps.querySelectorAll("li")).toHaveLength(6);
+  expect(screen.getByText(KOSYNC_GUIDE.register)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /The full guide/ })).toHaveAttribute("href", KOSYNC_GUIDE.fullUrl);
+  await userEvent.click(screen.getByRole("button", { name: KOSYNC.useDefault }));
+  expect(screen.getByLabelText(KOSYNC.addressLabel)).toHaveValue("https://sync.koreader.rocks");
+  expect(screen.queryByRole("button", { name: KOSYNC.useDefault })).not.toBeInTheDocument();
+});
+
+test("once sync is set up, the guide is folded away", async () => {
+  serve({ start: { ...empty, configured: true, settings: { base_url: "https://sync.koreader.rocks", username: "ann",
+    mode: "standard", hash_method: "binary", has_password: true } } });
+  render(<KosyncSettings />);
+  const guide = (await screen.findByText(KOSYNC_GUIDE.toggle)).closest("details")!;
+  expect(guide.open).toBe(false);
+});
+
+test("the niche options wait behind a fold, which opens by itself for a saved non-default setup", async () => {
+  serve();
+  const { unmount } = render(<KosyncSettings />);
+  const fold = (await screen.findByText(KOSYNC.advanced)).closest("details")!;
+  expect(fold.open).toBe(false);
+  expect(fold).toContainElement(screen.getByLabelText(KOSYNC.modeLabel));
+  unmount();
+  serve({ start: { ...empty, configured: true, settings: { base_url: "https://cwa.example.com/kosync", username: "ann",
+    mode: "cwa", hash_method: "binary", has_password: true } } });
+  render(<KosyncSettings />);
+  expect((await screen.findByText(KOSYNC.advanced)).closest("details")!.open).toBe(true);
 });

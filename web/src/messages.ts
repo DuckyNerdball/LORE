@@ -1438,16 +1438,51 @@ export const SELFHOST = {
 };
 
 // Reading progress sync from KOReader (Settings → Reading, the Library and the progress list). Pull only.
+// Settings → Reading progress sync: the step-by-step guide for someone who has never set up KOReader sync. Open until
+// sync is set up, then folded away. Menu names are KOReader's own.
+export const KOSYNC_GUIDE = {
+  toggle: "How do I set this up? (step by step)",
+  stepsLabel: "Setting up KOReader progress sync",
+  koreader: "KOReader",
+  koreaderUrl: "https://koreader.rocks",
+  newTab: "(opens in a new tab)",
+  install: "on your e-reader or phone (it\u2019s free; on Android it\u2019s in F-Droid and on its GitHub releases page).",
+  installPre: "Install ",
+  sameFile: "Put the same book file in both places: upload it to LORE, and copy that exact file to your device. Don\u2019t download"
+    + " the book again from somewhere else; KOReader recognises a book by its file, and another copy won\u2019t match.",
+  register: "In KOReader, open the book, tap the top of the screen, then Tools (the wrench) \u2192 Progress sync \u2192"
+    + " Register / Login. Make up a user name and password. KOReader\u2019s free server (sync.koreader.rocks) is used unless"
+    + " you set a Custom sync server.",
+  push: "In the same Progress sync menu, tick Automatically keep documents in sync, or read a little and choose Push"
+    + " progress from this device now.",
+  connect: "Here: enter the same server, user name and password, keep Standard and File contents, then Test connection,"
+    + " Save and Sync now.",
+  check: "The book shows Linked below, and your reading progress follows the chapter you\u2019re on in KOReader.",
+  notFound: "Shows \u201cNot found on the server\u201d? Push progress from KOReader once more, and check it\u2019s the same file.",
+  full: "The full guide",
+  fullUrl: "https://github.com/Jatin-Roopchandani/LORE/blob/main/docs/guide.md#syncing-reading-progress-from-koreader",
+  fullRest: " covers other servers (Booklore, Komga, Kavita, Calibre-Web Automated) and how positions map to chapters.",
+};
+
 export const KOSYNC = {
   title: "Reading progress sync",
-  lead: "Read on KOReader? LORE can follow your progress from your KOSync server, so answers stop where you actually are. LORE only reads your progress: it never changes it on your e-reader or server.",
-  servers: "Works with koreader-sync-server, Booklore, Komga, Kavita and Calibre-Web Automated.",
-  addressLabel: "Sync server address",
-  addressPlaceholder: "https://sync.example.com",
-  addressHint: "The address you gave KOReader, with its path: for example …/kosync (Calibre-Web Automated), …/api/koreader (Booklore) or …/koreader (Komga).",
+  lead: "Read on KOReader? Connect it here and LORE follows where you are in each book by itself, so answers never"
+    + " spoil what\u2019s ahead. LORE only reads your progress; it never changes it.",
+  servers: "Besides KOReader\u2019s free server, this works with your own koreader-sync-server, Booklore, Komga, Kavita"
+    + " and Calibre-Web Automated.",
+  advanced: "Other sync servers and options",
+  addressLabel: "Sync server",
+  addressPlaceholder: "https://sync.koreader.rocks",
+  // KOReader's own free sync server, the one its Progress sync uses unless told otherwise.
+  defaultServer: "https://sync.koreader.rocks",
+  useDefault: "Use KOReader\u2019s free server",
+  addressHint: "The server you signed in to in KOReader (Tools \u2192 Progress sync). Signed up there without changing"
+    + " anything? Use KOReader\u2019s free server.",
+  addressOther: "Another server: use the address you gave KOReader, with its path, e.g. \u2026/api/koreader (Booklore),"
+    + " \u2026/koreader (Komga) or \u2026/kosync (Calibre-Web Automated).",
   addressHosted: "On lore.jrvn.site the address must start with https:// and be on the public internet.",
   userLabel: "User name",
-  userHint: "Komga: your API key goes here.",
+  userHint: "Komga: put your Komga API key in User name.",
   passwordLabel: "Password",
   passwordKept: "A password is saved. Leave this empty to keep it.",
   modeLabel: "Server type",
@@ -1455,7 +1490,8 @@ export const KOSYNC = {
   modeHint: "Standard servers get only a hash of your password, and LORE keeps only that. Calibre-Web Automated signs in with the password itself, so LORE keeps it, encrypted.",
   hashLabel: "Match books by",
   hashes: { binary: "File contents (KOReader's default)", filename: "File name" } as Record<"binary" | "filename", string>,
-  sameFile: "A book links only when the file on your e-reader is byte-for-byte the same file you uploaded to LORE. A copy converted, re-downloaded or edited by a library app (Calibre's metadata, for example) won't match.",
+  sameFile: "A book links only when the file on your e-reader is exactly the file you uploaded to LORE. A copy that was"
+    + " converted, downloaded again or edited by a library app (e.g. Calibre adding metadata) won\u2019t match.",
   test: "Test connection",
   testing: "Testing…",
   testOk: "Connected: the sync server accepted your sign-in.",
