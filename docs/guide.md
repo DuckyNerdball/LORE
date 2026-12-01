@@ -225,6 +225,36 @@ without you setting the chapter by hand. LORE only **reads** your progress: it
 never writes it back, so it can't change your place on the e-reader or the
 server.
 
+### New to KOReader sync? Start here
+
+You don't need to run a server: KOReader has a free one, and LORE can use it.
+The same steps are in the app (**Settings → Reading → Reading progress sync →
+How do I set this up?**).
+
+1. **Install [KOReader](https://koreader.rocks)** on your e-reader or phone
+   (free; on Android it's on F-Droid and on its GitHub releases page).
+2. **Put the same book file in both places:** upload it to LORE, and copy that
+   exact file to your device. Don't download the book again from somewhere
+   else: KOReader recognises a book by its file, and another copy won't match.
+3. **Sign up in KOReader:** open the book, tap the top of the screen, then
+   **Tools** (the wrench) → **Progress sync** → **Register / Login**, and make
+   up a user name and password. KOReader's free server,
+   `https://sync.koreader.rocks`, is used unless you set a **Custom sync
+   server**.
+4. **Send your position:** in the same menu, tick **Automatically keep
+   documents in sync**, or read a little and choose **Push progress from this
+   device now**.
+5. **Connect LORE:** in **Settings → Reading → Reading progress sync**, click
+   **Use KOReader's free server** (or type your own server's address), enter
+   the same user name and password, keep **Standard KOSync** and **File
+   contents**, then **Test connection**, **Save** and **Sync now**.
+6. **Check it:** the book shows **Linked**, and your reading progress follows
+   the chapter you're on in KOReader. "Not found on the server" means KOReader
+   hasn't pushed a position for that file yet, or it's a different copy of the
+   book.
+
+### Your own sync server, or another app
+
 **Set it up** in **Settings → Reading → Reading progress sync**:
 
 1. **Sync server address**: the address you gave KOReader (Tools → Progress
@@ -241,7 +271,8 @@ server.
 
 | Server | Address | Server type |
 |---|---|---|
-| koreader-sync-server (KOReader's own) | `https://host:7200` or the address you run it at | Standard |
+| KOReader's free server | `https://sync.koreader.rocks` | Standard |
+| koreader-sync-server (run your own) | `https://host:7200` or the address you run it at | Standard |
 | Booklore | `https://host/api/koreader` | Standard |
 | Komga | `https://host/koreader` (your Komga API key as the user name) | Standard |
 | Kavita | the KOReader address Kavita shows you (its API key is in the path) | Standard |

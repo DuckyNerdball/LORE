@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { isError, kosyncApi } from "../api";
 import { KOSYNC } from "../messages";
+import { KosyncGuide } from "./KosyncGuide";
 import { ago } from "../settings";
 import type { KosyncHash, KosyncMode, KosyncState } from "../types";
 
@@ -75,11 +76,16 @@ export function KosyncSettings({ onSynced }: { onSynced?: () => void }) {
     <div className="provider-settings kosync">
       <p className="hint">{KOSYNC.lead}</p>
       <p className="hint">{KOSYNC.servers}</p>
+      <KosyncGuide open={!state.configured} />
       <form className="key-form" onSubmit={save}>
         <label>{KOSYNC.addressLabel}
           <input type="url" name="kosync-address" autoComplete="off" spellCheck={false} required value={address}
             placeholder={KOSYNC.addressPlaceholder} onChange={(e) => { setAddress(e.target.value); setTested(null); }} />
         </label>
+        {address.trim() === "" && (
+          <button className="tbtn" type="button" onClick={() => { setAddress(KOSYNC.defaultServer); setTested(null); }}>
+            {KOSYNC.useDefault}</button>
+        )}
         <p className="hint">{KOSYNC.addressHint}{state.hosted ? ` ${KOSYNC.addressHosted}` : ""}</p>
         <label>{KOSYNC.userLabel}
           <input type="text" name="kosync-user" autoComplete="off" spellCheck={false} required value={user}
