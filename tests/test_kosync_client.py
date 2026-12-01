@@ -208,3 +208,46 @@ def test_a_refused_certificate_says_so_with_the_fix_for_the_mode():
     with pytest.raises(SyncError) as e:
         hosted.check_auth()
     assert e.value.code == "certificate" and "LORE_KOSYNC" not in e.value.message
+
+
+def test_kavita_says_who_signed_in_and_400_for_a_book_it_does_not_have():
+    # #42 (Kavita 1.102.4): /users/auth answers {"username": ...} (the API key
+    # in the path signs in), and an unknown document is 400 "file not found",
+    # not koreader-sync-server's empty {}.
+    base = "/api/koreader/KEY123"
+    known = {"document": "abc", "percentage": 0.25, "progress": "/body/DocFragment[4].0",
+             "device": "Kobo", "timestamp": 1700000000}
+    t = server({f"{base}/users/auth": (200, {"username": "admin"}),
+                f"{base}/syncs/progress/abc": (200, known),
+                f"{base}/syncs/progress/def": (400, {"message": "file not found"})})
+    acct = Account(f"https://kavita.example.com{base}", "admin", STANDARD, secret="k")
+    with KosyncClient(acct, transport=t) as c:
+        c.check_auth()                              # no longer "isn't a KOReader sync server"
+        assert c.progress("abc").percentage == 0.25
+        assert c.progress("def") is None            # "not found on the server", not an error
+
+
+def test_an_empty_username_is_still_not_a_sync_server():
+    with KosyncClient(STD, transport=server({"/users/auth": (200, {"username": ""})})) as c:
+        with pytest.raises(SyncError) as err:
+            c.check_auth()
+    assert err.value.code == "not_kosync"
+
+
+def test_a_full_sync_with_a_wrong_address_is_an_error_not_every_book_missing(tmp_path):
+    from lore.kosync.service import KosyncService
+
+    class Store:
+        recorded = []
+
+        def get(self, user_id):
+            from lore.kosync.accounts import Stored
+            return Stored(Account("http://h/wrong", "ann", STANDARD, secret="k"), None, None)
+
+        def record(self, user_id, when, error):
+            Store.recorded.append(error)
+
+    service = KosyncService(Store(), AnyAddress(), transport=server({}))   # 404 everywhere
+    report = service.sync("u", tmp_path / "lore.db")
+    assert report.error and report.error_code == "not_found"
+    assert Store.recorded and Store.recorded[-1] == report.error

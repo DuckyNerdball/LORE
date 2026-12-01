@@ -87,6 +87,12 @@ class KosyncService:
         deadline = time.monotonic() + budget if budget is not None else None
         try:
             with self.client(stored.account, timeout=timeout) as client:
+                if book_ids is None:
+                    # A full pass (Sync now, the 10-minute pass) signs in first:
+                    # a server that answers 400 or 404 for a book it lacks
+                    # (Kavita, #42) would otherwise turn a wrong address into
+                    # "not found" for every book instead of an error.
+                    client.check_auth()
                 report = sync_library(sqlite_path, stored.account, client, now=self._now,
                                       book_ids=book_ids, statuses=statuses,
                                       deadline=deadline, fresh_for=fresh_for)
