@@ -1,6 +1,6 @@
 [project]
 name = "lore"
-version = "0.3.0"
+version = "0.3.1"
 license = { text = "MIT" }
 description = "LORE - Local Orchestration & Relational Extraction: a local-first literary knowledge graph"
 requires-python = ">=3.12"
