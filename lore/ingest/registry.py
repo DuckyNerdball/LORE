@@ -1,9 +1,10 @@
 """Book + chunk registration: one transaction, idempotent by book_id."""
 from __future__ import annotations
 
+import re
 import sqlite3
 
-from lore.ingest.matter import STORY, Classified
+from lore.ingest.matter import SHORT_CHARS, STORY, Classified
 from lore.ingest.models import Chunk
 from lore.query.models import BookInfo
 from lore.worlds import suggest_world
@@ -277,13 +278,37 @@ def non_story_chapters(conn: sqlite3.Connection,
     return out
 
 
+# A section that only announces a part ("VOLUME TWO", "PART III.", "Book One")
+# is a divider, not a chapter: numbered as one, every chapter after it was one
+# too high (Monte Cristo's four volume pages put "Chapter 66" at 68). Shorter
+# than this (matter.SHORT_CHARS), it has no story of its own.
+_DIVIDER = re.compile(r"^(?:volume|vol\.?|part|book)\b", re.IGNORECASE)
+
+
+def _part_dividers(conn: sqlite3.Connection, book_id: str, rows) -> set[int]:
+    """The story sections that are part dividers: a Volume/Part/Book heading
+    over (almost) no text."""
+    candidates = [r.seq for r in rows
+                  if r.matter == STORY and r.heading and _DIVIDER.match(r.heading.strip())]
+    if not candidates:
+        return set()
+    marks = ",".join("?" * len(candidates))
+    sizes = dict(conn.execute(
+        "SELECT chapter_seq, COALESCE(SUM(LENGTH(text)), 0) FROM chunks"
+        f" WHERE book_id = ? AND chapter_seq IN ({marks}) GROUP BY chapter_seq",
+        (book_id, *candidates)).fetchall())
+    return {seq for seq in candidates if sizes.get(seq, 0) < SHORT_CHARS}
+
+
 def story_chapters(conn: sqlite3.Connection, book_id: str) -> list[dict]:
     """The book's story chapters in order: `{seq, number, heading}`, numbered
     from 1. `seq` is the chapter_seq a reading position stores. A book with
     no classification counts every chapter that has chunks, unnamed."""
     rows = section_rows(conn, book_id)
     if rows:
-        story = [(r.seq, r.heading) for r in rows if r.matter == STORY]
+        dividers = _part_dividers(conn, book_id, rows)
+        story = [(r.seq, r.heading) for r in rows
+                 if r.matter == STORY and r.seq not in dividers]
     else:
         story = [(r[0], None) for r in conn.execute(
             "SELECT DISTINCT chapter_seq FROM chunks WHERE book_id = ?"

@@ -148,3 +148,26 @@ def test_an_unclassified_book_counts_every_chapter(tmp_path):
     assert [(c["seq"], c["number"]) for c in story_chapters(conn, "b")] == [(1, 1), (3, 2), (4, 3)]
     assert non_story_chapters(conn) == {}
     conn.close()
+
+
+def test_volume_and_part_dividers_take_no_chapter_number(tmp_path):
+    # Monte Cristo (Gutenberg 1184) has "VOLUME TWO" ... "VOLUME FIVE" pages
+    # between its chapters, each just the heading. Numbered as chapters, they
+    # put "Chapter 66. Matrimonial Projects" at 68 in the reading-progress
+    # picker (a reader on 2026-12-01). A divider leaves the chapter list; a
+    # "Part" that holds a whole chapter's text is a chapter.
+    conn = open_db(tmp_path / "lore.db")
+    conn.execute("INSERT INTO books (id, title, file_path) VALUES ('b', 'B', 'b.epub')")
+    long = "It was a dark night. " * 60
+    plan = [(1, "Chapter 1", long), (2, "Volume Two", "VOLUME TWO"), (3, "Chapter 2", long),
+            (4, "Part III", long), (5, "Chapter 3", long)]
+    for seq, _heading, text in plan:
+        conn.execute("INSERT INTO chunks (id, book_id, chapter_seq, scene_seq, seq, text)"
+                     " VALUES (?, 'b', ?, 0, 0, ?)", (f"b:{seq}:0", seq, text))
+    conn.commit()
+    save_sections(conn, "b", [Classified(seq, STORY, "", heading) for seq, heading, _ in plan])
+    got = [(c["seq"], c["number"], c["heading"]) for c in story_chapters(conn, "b")]
+    assert got == [(1, 1, "Chapter 1"), (3, 2, "Chapter 2"), (4, 3, "Part III"), (5, 4, "Chapter 3")]
+    # A position stored on the divider means "through the chapter before it".
+    assert story_place(story_chapters(conn, "b"), 2)["number"] == 1
+    conn.close()
