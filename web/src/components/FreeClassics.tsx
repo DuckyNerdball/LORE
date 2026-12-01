@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { api, isError } from "../api";
 import { CLASSICS, UPLOAD, WORLDS, uploadError } from "../messages";
-import type { ClassicBook, ClassicsStatus, UploadError, UploadResult, World } from "../types";
+import type { ClassicBook, ClassicFetchState, ClassicsStatus, UploadError, UploadResult, World } from "../types";
 
 const PER_BOOK = "per-book";
 const DEBOUNCE_MS = 350;
+const POLL_MS = 1000;
+const MAX_RESTARTS = 3;    // a fetch that vanished (its server restarted) is asked for again, this often
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const size = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(0, Math.round(bytes / 1024))} KB`
+  : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 // A language code as a name ("fr" -> "French"), or the code itself where the browser has no name for it.
 const names = (() => { try { return new Intl.DisplayNames(["en"], { type: "language" }); } catch { return null; } })();
@@ -27,6 +32,11 @@ export function FreeClassics({ worlds, status, onAdded, onOpenBook }:
   const [note, setNote] = useState("");
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState<number | null>(null);
+  // The book's download from the mirror, while the server fetches it (null: not fetching, or not known yet).
+  const [download, setDownload] = useState<{ received: number; total: number | null } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
   const [failure, setFailure] = useState<{ id: number; error: UploadError } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
@@ -51,12 +61,31 @@ export function FreeClassics({ worlds, status, onAdded, onOpenBook }:
 
   const add = async (book: ClassicBook) => {
     if (adding !== null) return;
-    setAdding(book.id); setFailure(null);
+    setAdding(book.id); setFailure(null); setDownload(null); setChecking(false);
     const target = world === PER_BOOK ? worldForTitle(book.title) : world;
-    const r = await api.addClassic(book.id, target);
-    setAdding(null);
-    if ("error" in r) { setFailure({ id: book.id, error: r as UploadError }); return; }
-    onAdded(r);
+    const fail = (error: UploadError) => { setAdding(null); setDownload(null); setFailure({ id: book.id, error }); };
+    // Not fetched yet: the server answers at once and fetches in the background; poll it, then ask again.
+    for (let restarts = 0; ; restarts++) {
+      const r = await api.addClassic(book.id, target);
+      if (!alive.current) return;
+      if ("error" in r) { fail(r as UploadError); return; }
+      if (!("fetching" in r)) { setAdding(null); setDownload(null); setChecking(false); onAdded(r); return; }
+      setDownload({ received: r.fetching.received, total: r.fetching.total });
+      let state: ClassicFetchState["state"] = "fetching";
+      while (state === "fetching") {
+        await wait(POLL_MS);
+        if (!alive.current) return;
+        const s = await api.classicFetch(book.id);
+        if (!alive.current) return;
+        if ("error" in s && !("state" in s)) { fail(s as UploadError); return; }  // unreachable, signed out
+        const st = s as ClassicFetchState;
+        state = st.state;
+        if (st.state === "fetching") setDownload({ received: st.received, total: st.total });
+        if (st.state === "failed") { fail({ error: st.error }); return; }
+      }
+      if (state === "ready") setChecking(true);
+      else if (restarts >= MAX_RESTARTS) { fail({ error: { code: "mirror_unavailable", message: "" } }); return; }
+    }
   };
 
   const fetchingTitle = results?.find((b) => b.id === adding)?.title;
@@ -116,12 +145,21 @@ export function FreeClassics({ worlds, status, onAdded, onOpenBook }:
           ))}
         </ul>
       )}
-      {fetchingTitle && (
-        <div className="upload-progress" role="status">
-          <div className="lib-bar indeterminate" role="progressbar" aria-label={UPLOAD.progressLabel}><span /></div>
-          <span className="hint">{CLASSICS.fetching(fetchingTitle)}</span>
-        </div>
-      )}
+      {fetchingTitle && (() => {
+        const pct = download?.total ? Math.min(100, Math.round((download.received / download.total) * 100)) : null;
+        return (
+          <div className="upload-progress" role="status">
+            {pct === null || checking
+              ? <div className="lib-bar indeterminate" role="progressbar" aria-label={CLASSICS.fetchLabel}><span /></div>
+              : <div className="lib-bar" role="progressbar" aria-label={CLASSICS.fetchLabel} aria-valuemin={0} aria-valuemax={100}
+                  aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>}
+            <span className="hint">{CLASSICS.fetching(fetchingTitle)}</span>
+            {download && !checking && (
+              <span className="hint">{CLASSICS.received(size(download.received), download.total ? size(download.total) : null)}</span>)}
+            {checking && <span className="hint">{CLASSICS.checking}</span>}
+          </div>
+        );
+      })()}
       <p className="hint">{CLASSICS.note}</p>
     </div>
   );

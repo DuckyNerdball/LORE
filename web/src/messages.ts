@@ -386,6 +386,11 @@ export const CLASSICS = {
   add: "Add", adding: "Adding\u2026",
   addLabel: (title: string) => `Add \u201c${title}\u201d to your library`,
   fetching: (title: string) => `Fetching \u201c${title}\u201d from Project Gutenberg and checking it\u2026`,
+  // A slow mirror can take minutes: the bytes so far, of the total when the mirror says it.
+  received: (received: string, total: string | null) =>
+    total ? `${received} of ${total} received` : `${received} received`,
+  fetchLabel: "Download progress",
+  checking: "Downloaded. Checking the book\u2026",
   source: "Source: Project Gutenberg",
   sourceLabel: (title: string) => `\u201c${title}\u201d on Project Gutenberg (opens in a new tab)`,
   byline: (authors: string[], language: string) => [authors.join(", "), language].filter(Boolean).join(" \u00b7 "),

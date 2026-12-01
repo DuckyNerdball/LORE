@@ -281,6 +281,11 @@ export type ClassicsState = "ready" | "preparing" | "unavailable";
 export interface ClassicBook { id: number; title: string; authors: string[]; languages: string[]; url: string }
 export interface ClassicsStatus { enabled: boolean; state: ClassicsState; books: number; languages: { code: string; count: number }[] }
 export interface ClassicsResults { state: ClassicsState; results: ClassicBook[] }
+// Adding a classic not fetched yet: the server fetches it in the background (POST /api/classics/add answers this at
+// once) and GET /api/classics/fetch/<id> reports it; the page asks to add again once it is "ready".
+export interface ClassicFetching { fetching: { id: number; received: number; total: number | null } }
+export type ClassicFetchState = { id: number; state: "fetching"; received: number; total: number | null }
+  | { id: number; state: "ready" | "idle" } | { id: number; state: "failed"; error: ApiError };
 // An upload refusal; `book_id` comes with already_added (the book that is already in the library).
 export interface UploadError { error: ApiError; book_id?: string }
 

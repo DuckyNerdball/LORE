@@ -144,3 +144,33 @@ test("no results, and a title's subtitle stays out of the new world's name", asy
   expect(worldForTitle("Frankenstein; Or, The Modern Prometheus")).toBe("Frankenstein");
   expect(worldForTitle("The Iliad")).toBe("The Iliad");
 });
+
+test("a book not fetched yet shows the bytes received while the server fetches it, then is added", async () => {
+  const states = [
+    { id: 84, state: "fetching", received: 1048576, total: 4194304 },
+    { id: 84, state: "ready" },
+  ];
+  let posts = 0;
+  routes["/api/classics/add"] = () => (++posts === 1
+    ? { status: 202, body: { fetching: { id: 84, received: 0, total: null } } }
+    : { status: 202, body: added });
+  routes["/api/classics/fetch/84"] = () => ({ body: states.shift() ?? { id: 84, state: "ready" } });
+  const props = await open();
+  await userEvent.type(await toClassics(), "frank");
+  await userEvent.click(await screen.findByRole("button", { name: CLASSICS.addLabel(frank.title) }));
+  expect(await screen.findByText("1.0 MB of 4.0 MB received", {}, { timeout: 3000 })).toBeInTheDocument();
+  expect(screen.getByRole("progressbar", { name: CLASSICS.fetchLabel })).toHaveAttribute("aria-valuenow", "25");
+  expect(await screen.findByText(UPLOAD.started, {}, { timeout: 4000 })).toBeInTheDocument();
+  expect(posts).toBe(2);
+  expect(props.onUploaded).toHaveBeenCalledWith(expect.objectContaining({ book_id: "bk84" }));
+}, 10000);
+
+test("a fetch that fails says why", async () => {
+  routes["/api/classics/add"] = () => ({ status: 202, body: { fetching: { id: 84, received: 0, total: null } } });
+  routes["/api/classics/fetch/84"] = () => ({ body: { id: 84, state: "failed", error: { code: "not_on_mirror", message: "" } } });
+  await open();
+  await userEvent.type(await toClassics(), "frank");
+  await userEvent.click(await screen.findByRole("button", { name: CLASSICS.addLabel(frank.title) }));
+  expect(await screen.findByRole("alert", {}, { timeout: 3000 })).toHaveTextContent("That book has no EPUB edition to add.");
+  expect(screen.getByRole("button", { name: CLASSICS.addLabel(frank.title) })).toBeEnabled();
+}, 10000);
