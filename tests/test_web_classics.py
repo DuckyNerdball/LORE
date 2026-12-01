@@ -50,6 +50,24 @@ def books_of(cfg: LoreConfig) -> list[dict]:
         conn.close()
 
 
+def add(client, payload: dict):
+    """POST add as the page does: while the book is fetched in the background,
+    poll its progress; when it is ready, ask again. The last response."""
+    r = client.post(ADD, json=payload)
+    for _ in range(3):
+        if r.status_code != 202 or "fetching" not in r.json():
+            return r
+        for _ in range(500):
+            r = client.get(f"/api/classics/fetch/{payload['id']}")
+            if r.json()["state"] not in ("fetching", "idle"):
+                break
+            time.sleep(0.01)
+        if r.json()["state"] != "ready":
+            return r
+        r = client.post(ADD, json=payload)
+    raise AssertionError("never added")
+
+
 def wait_done(cfg: LoreConfig, book: str):
     for _ in range(300):
         conn = open_db(cfg.sqlite_path)
@@ -105,7 +123,7 @@ def test_search_lists_title_authors_language_and_the_landing_page(local):
 
 def test_adding_a_classic_registers_it_like_an_upload_with_the_catalogue_metadata(local, mirror):
     client, cfg, ran = local
-    r = client.post(ADD, json={"id": 84, "world": "Gothic"})
+    r = add(client, {"id": 84, "world": "Gothic"})
     assert r.status_code == 202, r.text
     body = r.json()
     assert body["title"] == "Frankenstein; Or, The Modern Prometheus"
@@ -127,9 +145,9 @@ def test_adding_a_classic_registers_it_like_an_upload_with_the_catalogue_metadat
 
 def test_a_second_add_is_already_added_and_uses_the_cache(local, mirror):
     client, cfg, _ = local
-    first = client.post(ADD, json={"id": 84}).json()
+    first = add(client, {"id": 84}).json()
     wait_done(cfg, first["book_id"])
-    r = client.post(ADD, json={"id": 84})
+    r = add(client, {"id": 84})
     assert r.status_code == 409 and r.json()["error"]["code"] == "already_added"
     assert r.json()["book_id"] == first["book_id"]
     assert mirror.paths == [epub_path(84)]
@@ -138,7 +156,7 @@ def test_a_second_add_is_already_added_and_uses_the_cache(local, mirror):
 
 def test_the_older_epub_name_is_used_when_needed(local, mirror):
     client, cfg, _ = local
-    r = client.post(ADD, json={"id": 1342})
+    r = add(client, {"id": 1342})
     assert r.status_code == 202, r.text
     assert books_of(cfg)[0]["author"] == "Jane Austen"
 
@@ -161,21 +179,44 @@ def test_a_number_not_in_the_catalogue_is_never_fetched(local, mirror):
     assert mirror.requests == []
 
 
-def test_no_epub_and_a_down_mirror(local, mirror):
+def test_no_epub_and_a_down_mirror(local, mirror, monkeypatch):
+    monkeypatch.setattr("lore.gutenberg.net._pause", lambda s: None)
     client, cfg, _ = local
-    r = client.post(ADD, json={"id": 1661})   # catalogued, no file on the mirror
-    assert r.status_code == 404 and r.json()["error"]["code"] == "not_on_mirror"
+    r = add(client, {"id": 1661})   # catalogued, no file on the mirror
+    assert r.json()["state"] == "failed" and r.json()["error"]["code"] == "not_on_mirror"
     mirror.fail[epub_path(2)] = [503, 503, 503]
-    r = client.post(ADD, json={"id": 2})
-    assert r.status_code == 502 and r.json()["error"]["code"] == "mirror_unavailable"
+    r = add(client, {"id": 2})
+    assert r.json()["state"] == "failed" and r.json()["error"]["code"] == "mirror_unavailable"
     assert books_of(cfg) == []
     assert not cfg.inbox_dir.exists() or not any(cfg.inbox_dir.iterdir())
+    # a new Add tries again
+    mirror.files[epub_path(2)] = mirror.files[epub_path(84)]
+    assert add(client, {"id": 2}).status_code == 202
+
+
+def test_add_answers_at_once_and_the_fetch_reports_its_progress(local, mirror):
+    client, cfg, _ = local
+    r = client.post(ADD, json={"id": 84})
+    assert r.status_code == 202
+    assert r.json() == {"fetching": {"id": 84, "received": 0, "total": None}}
+    for _ in range(500):
+        status = client.get("/api/classics/fetch/84").json()
+        if status["state"] == "ready":
+            break
+        assert status["state"] in ("fetching", "idle")
+        time.sleep(0.01)
+    assert status == {"id": 84, "state": "ready"}
+    assert books_of(cfg) == []                       # added only when asked again
+    assert client.post(ADD, json={"id": 84}).status_code == 202
+    assert len(books_of(cfg)) == 1
+    assert client.get("/api/classics/fetch/0").status_code == 422
+    assert client.get("/api/classics/fetch/abc").status_code == 422
 
 
 def test_a_mirror_file_that_is_not_a_book_is_refused_and_nothing_kept(local, mirror, tmp_path):
     client, cfg, _ = local
     mirror.files[epub_path(6130)] = b"PK\x03\x04 not really a zip"
-    r = client.post(ADD, json={"id": 6130})
+    r = add(client, {"id": 6130})
     assert r.status_code == 400, r.text
     assert books_of(cfg) == []
     assert not (books.cache_dir(cfg.data_dir) / "6130.epub").exists()   # fetched afresh next time
@@ -269,12 +310,12 @@ def test_multi_mode_adds_to_the_readers_own_library_and_shares_the_cache(multi, 
     base, sessions, build = multi
     app = build()
     alice, bob = sign_in(app, sessions, "alice"), sign_in(app, sessions, "bob")
-    r = alice.post(ADD, json={"id": 84})
+    r = add(alice, {"id": 84})
     assert r.status_code == 202, r.text
     assert r.json()["processing"]["state"] == "queued"
     assert [b["source"] for b in books_of(config_for(base, "alice"))] == ["gutenberg:84"]
     assert bob.get("/api/books").json()["books"] == []
-    assert bob.post(ADD, json={"id": 84}).status_code == 202
+    assert add(bob, {"id": 84}).status_code == 202
     assert mirror.paths == [epub_path(84)]                # fetched once for both
     assert (books.cache_dir(base.data_dir) / "84.epub").is_file()
     assert not (config_for(base, "alice").data_dir / "gutenberg").exists()
@@ -298,13 +339,13 @@ def test_multi_mode_signed_out_csrf_and_key(multi, mirror):
 def test_multi_mode_classics_count_as_uploads(multi, tmp_path):
     base, sessions, build = multi
     alice = sign_in(build(per_day=2), sessions, "alice")
-    assert alice.post(ADD, json={"id": 84}).status_code == 202
+    assert add(alice, {"id": 84}).status_code == 202
     from tests.test_web_upload import epub_bytes, send
     assert send(alice, epub_bytes(tmp_path, "Mine")).status_code == 202
-    r = alice.post(ADD, json={"id": 1342})
+    r = add(alice, {"id": 1342})
     assert r.status_code == 429 and r.json()["error"]["code"] == "daily_limit"
     bob = sign_in(build(max_books=1), sessions, "bob")
-    assert bob.post(ADD, json={"id": 84}).status_code == 202
+    assert add(bob, {"id": 84}).status_code == 202
     r = bob.post(ADD, json={"id": 1342})
     assert r.status_code == 409 and r.json()["error"]["code"] == "too_many_books"
 

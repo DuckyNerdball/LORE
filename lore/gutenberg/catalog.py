@@ -4,11 +4,20 @@ The source is `pg_catalog.csv`, the catalogue file Gutenberg regenerates
 every week and grants to the public domain (columns, as published:
 Text#, Type, Issued, Title, Language, Authors, Subjects, LoCC, Bookshelves;
 there is no download count, so results are listed by book number, which
-puts the long-standing classics first). It is fetched at most once a week,
-with If-Modified-Since, from the configured catalogue address (by default
-the mirror's copy: lore.gutenberg.net), and turned into a small SQLite
-index at `<data root>/gutenberg/catalog.sqlite`, shared by every reader: it
-is public metadata.
+puts the long-standing classics first). It is public metadata, kept as a
+small SQLite index at `<data root>/gutenberg/catalog.sqlite` shared by every
+reader, and refreshed at most once a week from one of two sources:
+
+1. The PREBUILT catalogue (`catalog.jsonl.gz`, about 2 MB): what
+   `export_jsonl_gz` makes of pg_catalog.csv, published every week by LORE's
+   own GitHub workflow (.github/workflows/gutenberg-catalog.yml) on the
+   repository's `gutenberg-catalog` branch. Tried first, with If-None-Match:
+   Gutenberg's mirrors can send a few KB a second to far-away servers, and
+   the CSV is 21 MB. It must say its format and its row count, hold exactly
+   that many well-formed rows, and at least MIN_PREBUILT_ROWS of them.
+2. Gutenberg's own pg_catalog.csv, from the configured catalogue address
+   (by default the mirror's copy: lore.gutenberg.net), with
+   If-Modified-Since, when the prebuilt one cannot be had.
 
 Only what the search and the new book need is kept: the number, title,
 authors, languages and subjects of each Text entry (audio books and the
@@ -22,6 +31,7 @@ from __future__ import annotations
 
 import csv
 import fcntl
+import gzip
 import io
 import json
 import logging
@@ -44,6 +54,13 @@ CATALOG_FILE = "pg_catalog.csv"
 REFRESH_EVERY = timedelta(days=7)
 RETRY_AFTER = timedelta(hours=6)
 MAX_CATALOG_BYTES = 256 * 1024 * 1024
+PREBUILT_FORMAT = 1
+MAX_PREBUILT_BYTES = 64 * 1024 * 1024        # compressed
+_MAX_PREBUILT_LINE = 64 * 1024
+# The real catalogue lists about 75,000 Text entries; a much shorter one is
+# a broken build, never swapped in.
+MIN_PREBUILT_ROWS = 40_000
+_MAX_PREBUILT_ROWS = 2_000_000
 MAX_RESULTS = 50
 _MAX_TITLE = 300
 _MAX_SUBJECTS = 8
@@ -143,6 +160,84 @@ def parse_csv(stream: Iterable[str]) -> Iterator[Entry]:
             downloads = int(row["Downloads"].strip())
         yield Entry(int(raw_id), title, _authors(row.get("Authors") or ""),
                     languages, subjects, downloads)
+
+
+# --- the prebuilt catalogue ----------------------------------------------------
+
+def export_jsonl_gz(entries: Iterable[Entry], dest: Path, *, source: str = CATALOG_FILE,
+                    min_rows: int = 1) -> int:
+    """Write the entries as the prebuilt catalogue: gzip of a JSON header line
+    ({"format", "rows", "source"}) and one JSON array per book
+    ([id, title, authors, languages, subjects, downloads]). Deterministic
+    (no timestamp), so an unchanged catalogue is an unchanged file.
+    CatalogError below `min_rows`."""
+    seen: set[int] = set()
+    rows = []
+    for e in entries:
+        if e.id not in seen:
+            seen.add(e.id)
+            rows.append([e.id, e.title, list(e.authors), list(e.languages),
+                         list(e.subjects), e.downloads])
+    if len(rows) < min_rows:
+        raise CatalogError(f"only {len(rows)} books in the catalogue (at least {min_rows} expected)")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    temp = dest.with_name(f".{dest.name}.{os.getpid()}.tmp")
+    try:
+        with open(temp, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0,
+                                                    filename="") as out:
+            header = {"format": PREBUILT_FORMAT, "rows": len(rows), "source": source}
+            out.write((json.dumps(header) + "\n").encode())
+            for row in rows:
+                out.write((json.dumps(row, ensure_ascii=False) + "\n").encode())
+        os.replace(temp, dest)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+    return len(rows)
+
+
+def _strs(value, limit: int) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise CatalogError("a row's list is not a list of text")
+    return tuple(v[:_MAX_TITLE] for v in value[:limit])
+
+
+def read_jsonl_gz(path: Path, *, min_rows: int | None = None) -> list[Entry]:
+    """The prebuilt catalogue's books, every row checked. CatalogError for a
+    wrong format, a malformed row, a count that is not the header's, or
+    fewer than `min_rows` (default MIN_PREBUILT_ROWS)."""
+    min_rows = MIN_PREBUILT_ROWS if min_rows is None else min_rows
+    entries: list[Entry] = []
+    try:
+        with gzip.open(path, "rb") as stream:
+            header = json.loads(stream.readline(_MAX_PREBUILT_LINE))
+            if not isinstance(header, dict) or header.get("format") != PREBUILT_FORMAT:
+                raise CatalogError("the prebuilt catalogue's format is not one LORE reads")
+            expected = header.get("rows")
+            if not isinstance(expected, int) or not min_rows <= expected <= _MAX_PREBUILT_ROWS:
+                raise CatalogError(f"the prebuilt catalogue lists {expected} books"
+                                   f" (at least {min_rows} expected)")
+            while line := stream.readline(_MAX_PREBUILT_LINE):
+                if not line.endswith(b"\n"):
+                    raise CatalogError("a row of the prebuilt catalogue is too long or cut off")
+                row = json.loads(line)
+                if (not isinstance(row, list) or len(row) != 6
+                        or not isinstance(row[0], int) or isinstance(row[0], bool) or row[0] <= 0
+                        or not isinstance(row[1], str) or not row[1].strip()
+                        or not (row[5] is None or (isinstance(row[5], int) and row[5] >= 0))):
+                    raise CatalogError("a row of the prebuilt catalogue is malformed")
+                langs = tuple(c for c in _strs(row[3], 8) if _LANG.match(c))
+                entries.append(Entry(row[0], clean_title(row[1]), _strs(row[2], 20), langs,
+                                     _strs(row[4], _MAX_SUBJECTS), row[5]))
+                if len(entries) > expected:
+                    break
+    except (OSError, EOFError, ValueError, gzip.BadGzipFile) as exc:
+        if isinstance(exc, CatalogError):
+            raise
+        raise CatalogError(f"the prebuilt catalogue could not be read: {exc}") from None
+    if len(entries) != expected:
+        raise CatalogError(f"the prebuilt catalogue holds {len(entries)} books, not {expected}")
+    return entries
 
 
 # --- the index -----------------------------------------------------------------
@@ -343,44 +438,87 @@ def refresh(root: Path, fetcher: Fetcher, *, now: datetime, force: bool = False)
         os.close(fd)
 
 
-def _refresh_locked(root: Path, fetcher: Fetcher, now: datetime) -> str:
-    state = read_state(root)
-    have = index_path(root).is_file()
-    download = catalog_dir(root) / f"{CATALOG_FILE}.download"
+def _install(root: Path, entries: Iterable[Entry], now: datetime, state: dict,
+             **source) -> int:
+    """Build the index from `entries` beside the current one and swap it in,
+    unless it is empty or under half the current one's size."""
+    before = _count(root)
+    # Built under a temp name: a bad file never replaces a good index.
+    staged = index_path(root).with_name(".catalog.sqlite.staged")
+    rows = build_index(entries, staged)
+    if rows == 0 or rows < before // 2:
+        staged.unlink(missing_ok=True)
+        raise CatalogError(f"the new catalogue has {rows} books (the current one {before})")
+    os.replace(staged, index_path(root))
+    fs.fsync_dir(catalog_dir(root))
+    state.update(checked_at=now.isoformat(), built_at=now.isoformat(), rows=rows,
+                 failed_at=None, error=None, **source)
+    _write_state(root, state)
+    log.info("free classics: the catalogue now lists %d books (%s)", rows, source.get("source"))
+    return rows
+
+
+_FAILURES = (FetchError, CatalogError, csv.Error, UnicodeDecodeError, sqlite3.Error, OSError)
+
+
+def _from_prebuilt(root: Path, fetcher: Fetcher, now: datetime, state: dict, have: bool) -> str:
+    download = catalog_dir(root) / "catalog.jsonl.gz.download"
     try:
-        got = fetcher.download(fetcher.catalog_url(CATALOG_FILE), download,
-                               max_bytes=MAX_CATALOG_BYTES,
-                               if_modified_since=state.get("last_modified") if have else None)
+        same = have and state.get("source") == "prebuilt"
+        got = fetcher.download(fetcher.settings.index_url, download, max_bytes=MAX_PREBUILT_BYTES,
+                               if_none_match=state.get("index_etag") if same else None)
         if got.status == 304:
             state.update(checked_at=now.isoformat(), failed_at=None, error=None)
             _write_state(root, state)
             return "unchanged"
-        before = _count(root)
-        with download.open(encoding="utf-8-sig", newline="") as handle:
-            # Built under a temp name: a bad file never replaces a good index.
-            staged = index_path(root).with_name(".catalog.sqlite.staged")
-            rows = build_index(parse_csv(handle), staged)
-        if rows == 0 or rows < before // 2:
-            staged.unlink(missing_ok=True)
-            raise CatalogError(f"the new catalogue has {rows} books (the current one {before})")
-        os.replace(staged, index_path(root))
-        fs.fsync_dir(catalog_dir(root))
-        state.update(checked_at=now.isoformat(), built_at=now.isoformat(),
-                     last_modified=got.last_modified, rows=rows, failed_at=None, error=None)
-        _write_state(root, state)
-        log.info("free classics: the catalogue now lists %d books", rows)
+        _install(root, read_jsonl_gz(download), now, state, source="prebuilt",
+                 index_etag=got.etag, last_modified=None)
         return "updated"
-    except (FetchError, CatalogError, csv.Error, UnicodeDecodeError, sqlite3.Error,
-            OSError) as exc:
-        log.warning("free classics: the catalogue refresh failed: %s", exc)
-        state.update(failed_at=now.isoformat(), error=str(exc)[:300])
-        try:
-            _write_state(root, state)
-        except OSError:
-            pass
-        return "failed"
     finally:
         download.unlink(missing_ok=True)
+
+
+def _from_csv(root: Path, fetcher: Fetcher, now: datetime, state: dict, have: bool) -> str:
+    download = catalog_dir(root) / f"{CATALOG_FILE}.download"
+    try:
+        same = have and state.get("source", "csv") == "csv"
+        got = fetcher.download(fetcher.catalog_url(CATALOG_FILE), download,
+                               max_bytes=MAX_CATALOG_BYTES,
+                               if_modified_since=state.get("last_modified") if same else None)
+        if got.status == 304:
+            state.update(checked_at=now.isoformat(), failed_at=None, error=None)
+            _write_state(root, state)
+            return "unchanged"
+        with download.open(encoding="utf-8-sig", newline="") as handle:
+            _install(root, parse_csv(handle), now, state, source="csv",
+                     last_modified=got.last_modified, index_etag=None)
+        return "updated"
+    finally:
+        download.unlink(missing_ok=True)
+
+
+def _refresh_locked(root: Path, fetcher: Fetcher, now: datetime) -> str:
+    state = read_state(root)
+    have = index_path(root).is_file()
+    errors = []
+    if fetcher.settings.index_url:
+        try:
+            return _from_prebuilt(root, fetcher, now, state, have)
+        except _FAILURES as exc:
+            log.warning("free classics: the prebuilt catalogue failed (%s); trying the CSV", exc)
+            errors.append(f"prebuilt: {exc}")
+            state = read_state(root)
+    try:
+        return _from_csv(root, fetcher, now, state, have)
+    except _FAILURES as exc:
+        log.warning("free classics: the catalogue refresh failed: %s", exc)
+        errors.append(f"csv: {exc}")
+    state.update(failed_at=now.isoformat(), error="; ".join(errors)[:500])
+    try:
+        _write_state(root, state)
+    except OSError:
+        pass
+    return "failed"
 
 
 _running: set[Path] = set()

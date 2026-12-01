@@ -260,15 +260,20 @@ class ClassicsConfig(BaseModel):
     """Free classics (lore.gutenberg): public-domain books from Project
     Gutenberg. `mirror`: the Gutenberg mirror books are fetched from (one
     EPUB per reader's click); `catalog`: the directory holding Gutenberg's
-    pg_catalog.csv, empty for the mirror's cache/epub/feeds/. The
-    environment overrides both (LORE_GUTENBERG_MIRROR,
-    LORE_GUTENBERG_CATALOG; LORE_FREE_CLASSICS=0 turns it off). Never
+    pg_catalog.csv, empty for the mirror's cache/epub/feeds/; `index_url`:
+    LORE's own prebuilt catalogue, tried first. The environment overrides
+    them (LORE_GUTENBERG_MIRROR, LORE_GUTENBERG_CATALOG,
+    LORE_GUTENBERG_INDEX_URL; LORE_FREE_CLASSICS=0 turns it off). Never
     www.gutenberg.org itself: its site is for people, not programs."""
 
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool = True
     mirror: str = "https://gutenberg.pglaf.org/"
+    # The prebuilt search catalogue (lore.gutenberg.net); "" builds it from
+    # the mirror's pg_catalog.csv instead.
+    index_url: str = ("https://raw.githubusercontent.com/Jatin-Roopchandani/LORE/"
+                      "gutenberg-catalog/catalog.jsonl.gz")
     catalog: str = ""
 
 

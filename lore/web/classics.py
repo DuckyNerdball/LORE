@@ -3,8 +3,13 @@ a book (lore.gutenberg).
 
 * GET /api/classics: is it on, is the catalogue ready, its languages.
 * GET /api/classics/search?q=&lang=: up to 20 books from our own index.
-* POST /api/classics/add {"id": <book number>, "world": <id or name>}: the
-  book's EPUB from the mirror (cached), then exactly what an upload does
+* POST /api/classics/add {"id": <book number>, "world": <id or name>}: when
+  the book's EPUB is not cached yet, its fetch from the mirror starts in the
+  background and the answer is 202 {"fetching": {id, received, total}} at
+  once; GET /api/classics/fetch/<n> then reports the bytes so far, and the
+  page asks to add again when it is ready (a far-away mirror can take
+  minutes; no proxy waits that long). With the file cached: exactly what an
+  upload does
   (lore.web.upload): the same gate (key, one add at a time, the library
   lock, the hourly rate, the daily quota, the library size; it counts as an
   upload), the same checks in the sandbox, the same processing start. The
@@ -25,9 +30,9 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path as FsPath
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Path, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -37,6 +42,11 @@ from lore.ingest.upload_check import sniff
 from lore.web.upload import UploadDeps, UploadGate, _error, add_received, new_part
 
 SOURCE_PREFIX = "gutenberg:"
+_FETCH_FAILED = {
+    "not_on_mirror": "this book has no EPUB edition to add",
+    "too_large": "this book is larger than the upload limit",
+    "mirror_unavailable": "Project Gutenberg's mirror did not answer; try again later",
+}
 _MAX_QUERY = 200
 
 
@@ -58,24 +68,18 @@ def gutenberg_ref(source: str | None) -> dict | None:
 @dataclass
 class ClassicsService:
     settings: ClassicsSettings
-    root: Path                       # the data root: the shared catalogue and cache
+    root: FsPath                     # the data root: the shared catalogue and cache
     transport: object | None = None  # an httpx transport: a seam for tests
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
-
-    def __post_init__(self) -> None:
-        self._fetcher: Fetcher | None = None
 
     def new_fetcher(self) -> Fetcher:
         return Fetcher(self.settings, self.transport)
 
-    @property
-    def fetcher(self) -> Fetcher:
-        if self._fetcher is None:
-            self._fetcher = self.new_fetcher()
-        return self._fetcher
-
     def refresh_soon(self):
         return catalog.refresh_soon(self.root, self.new_fetcher, self.now)
+
+    def start_fetch(self, book: int, max_bytes: int):
+        return books.start_fetch(self.root, self.new_fetcher, book, max_bytes=max_bytes)
 
 
 class AddClassic(BaseModel):
@@ -89,7 +93,7 @@ def _book_out(entry: dict) -> dict:
             "languages": entry["languages"], "url": landing_page(entry["id"])}
 
 
-def _copy_hashing(source: Path, dest: Path, max_bytes: int) -> tuple[str, bytes, int]:
+def _copy_hashing(source: FsPath, dest: FsPath, max_bytes: int) -> tuple[str, bytes, int]:
     """Copy the cached EPUB into the library's inbox (mode 0600), byte for byte."""
     digest = hashlib.sha256()
     head, size = b"", 0
@@ -139,6 +143,19 @@ def build_classics_router(deps: UploadDeps, gate: UploadGate,
             return {"state": catalog.status(root, service.now())["state"], "results": []}
         return {"state": "ready", "results": [_book_out(b) for b in found]}
 
+    @router.get("/api/classics/fetch/{book}")
+    def classics_fetch(request: Request, book: int = Path(ge=1, le=10_000_000)):
+        """A book's fetch from the mirror: fetching (bytes so far, of the
+        total), ready, failed (with the refusal's code) or idle."""
+        deps.current_user(request)
+        if (refused := off()) is not None:
+            return refused
+        out = {"id": book, **books.fetch_status(root, book)}
+        if out["state"] == "failed":
+            code = out.pop("code")
+            out["error"] = {"code": code, "message": _FETCH_FAILED.get(code, code)}
+        return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
     @router.post("/api/classics/add")
     async def classics_add(request: Request, body: AddClassic):
         user = deps.current_user(request)
@@ -156,17 +173,20 @@ def build_classics_router(deps: UploadDeps, gate: UploadGate,
                               "the free classics catalogue is still being prepared")
             return _error(404, "not_in_catalogue", f"no free classic numbered {body.id}")
         max_bytes = deps.settings.max_file_bytes
-        try:
-            cached = await asyncio.to_thread(
-                books.fetch_epub, root, service.fetcher, body.id, max_bytes=max_bytes)
-        except books.NotOnMirror:
-            return _error(404, "not_on_mirror", "this book has no EPUB edition to add")
-        except books.BookTooBig:
-            return _error(413, "too_large",
-                          f"a book can be at most {max_bytes // (1024 * 1024)} MB")
-        except books.MirrorUnavailable:
-            return _error(502, "mirror_unavailable",
-                          "Project Gutenberg's mirror did not answer; try again later")
+        cached = books.cached_path(root, body.id)
+        if cached is None:
+            # Not here yet: fetch it in the background and say so at once (a
+            # far-away mirror can take minutes, longer than a proxy waits for
+            # an answer). The page polls GET /api/classics/fetch/<n> and asks
+            # again when it is ready.
+            now = await asyncio.to_thread(books.fetch_status, root, body.id)
+            if now["state"] != "fetching":
+                service.start_fetch(body.id, max_bytes)
+                now = {"state": "fetching", "received": 0, "total": None}
+            return JSONResponse({"fetching": {"id": body.id, "received": now["received"],
+                                              "total": now["total"]}},
+                                status_code=202, headers={"Cache-Control": "no-store"})
+        os.utime(cached)  # recently used
         part = new_part(cfg)
         if isinstance(part, JSONResponse):
             return part

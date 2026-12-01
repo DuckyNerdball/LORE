@@ -35,9 +35,14 @@ ROWS = (
 CSV = HEADER + ROWS
 
 
-def settings(mirror: str = "https://mirror.test/gutenberg/", catalog: str = "") -> ClassicsSettings:
+INDEX_URL = "https://raw.example/LORE/gutenberg-catalog/catalog.jsonl.gz"
+
+
+def settings(mirror: str = "https://mirror.test/gutenberg/", catalog: str = "",
+             index_url: str = "") -> ClassicsSettings:
+    """No prebuilt catalogue unless asked for (INDEX_URL, served by FakeMirror)."""
     return ClassicsSettings(enabled=True, mirror=mirror,
-                            catalog=catalog or mirror + "cache/epub/feeds/")
+                            catalog=catalog or mirror + "cache/epub/feeds/", index_url=index_url)
 
 
 class FakeMirror:
@@ -61,10 +66,11 @@ class FakeMirror:
         if path not in self.files:
             return httpx.Response(404)
         since = request.headers.get("if-modified-since")
-        if since and since == self.last_modified:
+        etag = f'"{hash(self.files[path]) & 0xffffffff:x}"'
+        if (since and since == self.last_modified) or request.headers.get("if-none-match") == etag:
             return httpx.Response(304)
         return httpx.Response(200, content=self.files[path],
-                              headers={"Last-Modified": self.last_modified})
+                              headers={"Last-Modified": self.last_modified, "ETag": etag})
 
     def fetcher(self, s: ClassicsSettings | None = None) -> Fetcher:
         return Fetcher(s or settings(), httpx.MockTransport(self.handler), sleep=lambda _: None)
@@ -78,7 +84,8 @@ def catalog_path(prefix: str = "/gutenberg/") -> str:
     return prefix + "cache/epub/feeds/pg_catalog.csv"
 
 
-def epub_path(n: int, kind: str = "-images-3", prefix: str = "/gutenberg/") -> str:
+def epub_path(n: int, kind: str = "", prefix: str = "/gutenberg/") -> str:
+    """kind "": the text-only pg<n>.epub LORE asks for first; "-images-3", "-images"."""
     return f"{prefix}cache/epub/{n}/pg{n}{kind}.epub"
 
 
@@ -91,3 +98,14 @@ def gutenberg_epub(tmp: Path, title: str = "Frankenstein") -> bytes:
     path = make_epub(tmp / f"{title}-pg.epub", title + " (file title)", "Shelley, Mary",
                      [("Letter 1", body), ("Chapter 1", body.replace("sentence", "line"))])
     return path.read_bytes()
+
+
+INDEX_PATH = "/LORE/gutenberg-catalog/catalog.jsonl.gz"
+
+
+def prebuilt_bytes(tmp: Path, csv_text: str = CSV) -> bytes:
+    """The prebuilt catalogue the workflow would publish for `csv_text`."""
+    from lore.gutenberg import catalog
+    out = tmp / "prebuilt" / "catalog.jsonl.gz"
+    catalog.export_jsonl_gz(catalog.parse_csv_text(csv_text), out)
+    return out.read_bytes()

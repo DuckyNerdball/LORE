@@ -652,6 +652,26 @@ classics_app = typer.Typer(help="Free classics: Project Gutenberg's catalogue.",
 app.add_typer(classics_app, name="classics")
 
 
+@classics_app.command("export")
+def classics_export(
+    csv_path: Path = typer.Option(..., "--csv", help="Gutenberg's pg_catalog.csv"),
+    out: Path = typer.Option(..., "--out", help="the prebuilt catalogue to write (.jsonl.gz)"),
+    min_rows: int = typer.Option(40_000, "--min-rows", help="refuse a shorter catalogue"),
+) -> None:
+    """Make the prebuilt catalogue LORE downloads first (catalog.jsonl.gz)
+    from pg_catalog.csv: what the gutenberg-catalog GitHub workflow runs."""
+    from lore.gutenberg import catalog
+
+    try:
+        with csv_path.open(encoding="utf-8-sig", newline="") as handle:
+            rows = catalog.export_jsonl_gz(catalog.parse_csv(handle), out, min_rows=min_rows)
+        catalog.read_jsonl_gz(out, min_rows=min_rows)  # reads back as LORE will
+    except catalog.CatalogError as exc:
+        typer.echo(f"not exported: {exc}")
+        raise typer.Exit(1)
+    typer.echo(f"{out}: {rows} books, {out.stat().st_size} bytes")
+
+
 @classics_app.command("refresh")
 def classics_refresh(
     force: bool = typer.Option(False, "--force", help="refresh even if this week's is in"),

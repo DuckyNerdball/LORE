@@ -185,13 +185,18 @@ No DRM-free ebooks of your own? The **Add book** dialog's **Free classics** tab
 searches Project Gutenberg's public-domain books by title or author (with a
 language filter). Press **Add** on one and LORE fetches its EPUB from a
 Gutenberg mirror and processes it exactly like an upload, into the world you
-pick. The book keeps Gutenberg's own header and licence, gets the catalogue's
-title and author, and links to its page on gutenberg.org ("Source: Project
-Gutenberg") in the results and in the Books panel.
+pick. Mirrors can be slow from far away, so the book downloads in the
+background while the dialog shows how much has arrived. LORE takes the
+text-only EPUB when there is one (it reads only the text, and that file is
+smaller). The book keeps Gutenberg's own header and licence, gets the
+catalogue's title and author, and links to its page on gutenberg.org
+("Source: Project Gutenberg") in the results and in the Books panel.
 
 The search runs on LORE's own copy of Gutenberg's catalogue, kept under the
-data directory (`gutenberg/catalog.sqlite`) and refreshed at most once a week;
-the first search after installing may say it is still being prepared for a
+data directory (`gutenberg/catalog.sqlite`) and refreshed at most once a
+week. LORE downloads it prebuilt (about 2 MB) from its GitHub repository and
+falls back to Gutenberg's 21 MB `pg_catalog.csv` on the mirror. The first
+search after installing may say the catalogue is still being prepared for a
 minute. `lore classics refresh` fetches it on demand. The mirror and the
 catalogue address are set in `lore.toml` (see
 [self-hosting](self-hosting.md#free-classics-project-gutenberg)):
