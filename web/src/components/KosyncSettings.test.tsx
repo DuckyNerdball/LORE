@@ -119,3 +119,16 @@ test("once sync is set up, the guide is folded away", async () => {
   const guide = (await screen.findByText(KOSYNC_GUIDE.toggle)).closest("details")!;
   expect(guide.open).toBe(false);
 });
+
+test("the niche options wait behind a fold, which opens by itself for a saved non-default setup", async () => {
+  serve();
+  const { unmount } = render(<KosyncSettings />);
+  const fold = (await screen.findByText(KOSYNC.advanced)).closest("details")!;
+  expect(fold.open).toBe(false);
+  expect(fold).toContainElement(screen.getByLabelText(KOSYNC.modeLabel));
+  unmount();
+  serve({ start: { ...empty, configured: true, settings: { base_url: "https://cwa.example.com/kosync", username: "ann",
+    mode: "cwa", hash_method: "binary", has_password: true } } });
+  render(<KosyncSettings />);
+  expect((await screen.findByText(KOSYNC.advanced)).closest("details")!.open).toBe(true);
+});
