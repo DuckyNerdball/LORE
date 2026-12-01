@@ -42,6 +42,13 @@ x-lore-env: &lore-env
   LORE_KEY_ENCRYPTION_KEY: ${LORE_KEY_ENCRYPTION_KEY:-}
   # Empty: a random one-time code, printed in the log until the admin exists.
   LORE_SETUP_CODE: ${LORE_SETUP_CODE:-}
+  # Free classics (Project Gutenberg): the mirror books come from, the
+  # prebuilt search index (empty: LORE's own, on GitHub), where the catalogue
+  # comes from if that fails (empty: the mirror's), and 0 to switch it off.
+  LORE_GUTENBERG_MIRROR: ${LORE_GUTENBERG_MIRROR:-}
+  LORE_GUTENBERG_INDEX_URL: ${LORE_GUTENBERG_INDEX_URL:-}
+  LORE_GUTENBERG_CATALOG: ${LORE_GUTENBERG_CATALOG:-}
+  LORE_FREE_CLASSICS: ${LORE_FREE_CLASSICS:-}
   # KOReader sync: accept a self-signed certificate (the official
   # koreader/kosync image has one). See docs/self-hosting.md.
   LORE_KOSYNC_TRUST_SELF_SIGNED: ${LORE_KOSYNC_TRUST_SELF_SIGNED:-}

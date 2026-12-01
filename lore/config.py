@@ -256,6 +256,27 @@ class AnswersConfig(BaseModel):
     viewpoint: Path | None = None
 
 
+class ClassicsConfig(BaseModel):
+    """Free classics (lore.gutenberg): public-domain books from Project
+    Gutenberg. `mirror`: the Gutenberg mirror books are fetched from (one
+    EPUB per reader's click); `catalog`: the directory holding Gutenberg's
+    pg_catalog.csv, empty for the mirror's cache/epub/feeds/; `index_url`:
+    LORE's own prebuilt catalogue, tried first. The environment overrides
+    them (LORE_GUTENBERG_MIRROR, LORE_GUTENBERG_CATALOG,
+    LORE_GUTENBERG_INDEX_URL; LORE_FREE_CLASSICS=0 turns it off). Never
+    www.gutenberg.org itself: its site is for people, not programs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    mirror: str = "https://gutenberg.pglaf.org/"
+    # The prebuilt search catalogue (lore.gutenberg.net); "" builds it from
+    # the mirror's pg_catalog.csv instead.
+    index_url: str = ("https://raw.githubusercontent.com/Jatin-Roopchandani/LORE/"
+                      "gutenberg-catalog/catalog.jsonl.gz")
+    catalog: str = ""
+
+
 class LoreConfig(BaseModel):
     data_dir: Path = Path("data")
     # "ollama" (the default, like every other step's): fully local, zero
@@ -280,6 +301,7 @@ class LoreConfig(BaseModel):
     answers: AnswersConfig = Field(default_factory=AnswersConfig)
     codex: CodexConfig = Field(default_factory=CodexConfig)
     llm: LlmConfig = Field(default_factory=LlmConfig)
+    classics: ClassicsConfig = Field(default_factory=ClassicsConfig)
     # The configuration as lore.toml gave it, when a local model saved in the
     # web app overrides it (see `with_saved_llm`); None otherwise.
     _unsaved: "LoreConfig | None" = PrivateAttr(default=None)

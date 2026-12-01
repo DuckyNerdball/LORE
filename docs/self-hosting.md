@@ -356,6 +356,51 @@ All optional; see [`.env.example`](../.env.example) for the full list.
 | `LORE_SETUP_CODE` | a random code, in the log | Your own setup code, for an unattended install. |
 | `LORE_SESSION_SECRET`, `LORE_CSRF_SECRET`, `LORE_KEY_ENCRYPTION_KEY` | made on first start | Kept in `/data/secrets.env`; set them only to manage them yourself. |
 
+### Free classics (Project Gutenberg)
+
+The Add book dialog has a **Free classics** tab: public-domain books from
+[Project Gutenberg](https://www.gutenberg.org), searched by title or author
+and added like an upload (the same limits). Only these reach the internet:
+
+* **The catalogue.** At most once a week (the first time someone opens the
+  dialog after a week has passed) LORE downloads its own prebuilt copy of
+  Gutenberg's public-domain catalogue, `catalog.jsonl.gz` (about 2 MB), from
+  this repository's `gutenberg-catalog` branch on GitHub. A weekly GitHub
+  workflow (`.github/workflows/gutenberg-catalog.yml`) builds it from
+  Gutenberg's `pg_catalog.csv`. If that download fails or the file doesn't
+  pass LORE's checks, LORE falls back to the 21 MB `pg_catalog.csv` from the
+  mirror, which can be very slow from far away. Either way it becomes a small
+  search index in `/data/gutenberg/catalog.sqlite`, shared by everyone. If
+  everything fails (Gutenberg has maintenance windows), the current index
+  stays and LORE tries again after six hours. `docker compose exec lore lore
+  classics refresh --force` fetches it now.
+* **The books.** Each "Add" fetches one EPUB from a Gutenberg **mirror**,
+  never from www.gutenberg.org itself (its site is for people; automated
+  clients get blocked). LORE asks for the text-only EPUB first: it reads only
+  the text, and that file is often several times smaller than the editions
+  with images. The download runs in the background, and the dialog shows how
+  much has arrived. The file is kept unmodified, licence included, and cached
+  in `/data/gutenberg/epub/`, so a book several people add is fetched once.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `LORE_GUTENBERG_MIRROR` | `https://gutenberg.pglaf.org/` | The mirror books come from: any that serves `cache/epub/<number>/` ([MIRRORS.ALL](https://www.gutenberg.org/MIRRORS.ALL) lists them), or your own. |
+| `LORE_GUTENBERG_INDEX_URL` | LORE's `catalog.jsonl.gz` on GitHub | The prebuilt catalogue; empty to always build from `pg_catalog.csv`. |
+| `LORE_GUTENBERG_CATALOG` | the mirror's `cache/epub/feeds/` | Where the fallback `pg_catalog.csv` comes from, e.g. `https://www.gutenberg.org/cache/epub/feeds/`. |
+| `LORE_FREE_CLASSICS` | `1` | `0` hides the tab. |
+
+The server only ever contacts those addresses (the prebuilt catalogue's host
+for that one file only), with a User-Agent naming LORE. Outside Docker the
+same settings live in `lore.toml`:
+
+```toml
+[lore.classics]
+mirror = "https://gutenberg.pglaf.org/"
+index_url = "https://raw.githubusercontent.com/Jatin-Roopchandani/LORE/gutenberg-catalog/catalog.jsonl.gz"
+catalog = ""        # empty: the mirror's cache/epub/feeds/
+enabled = true
+```
+
 ### Your own Ollama for embeddings
 
 Already running Ollama (on this computer or another box)? Skip the bundled one

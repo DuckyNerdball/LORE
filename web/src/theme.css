@@ -652,3 +652,16 @@ a.tbtn.primary{color:var(--panel)}
   .settings-panel{padding:16px 16px 28px}
   .theme-cards{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
 }
+/* The Add book dialog's "Free classics" tab */
+.add-tabs{margin-bottom:10px}
+.classics{display:flex;flex-direction:column;gap:8px}
+.classics-search{display:flex;flex-direction:column;gap:6px}
+.classics-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.classics-row input[type="search"]{flex:1 1 200px;min-width:0}
+.classics-results{list-style:none;margin:0;padding:0;max-height:min(46vh,360px);overflow-y:auto;border:1px solid var(--line);border-radius:8px}
+.classics-item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line)}
+.classics-item:last-child{border-bottom:0}
+.classics-text{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.classics-text .meta,.lib-source{font:11px var(--f-mono);color:var(--muted)}
+.classics-source,.lib-source{font-size:11px;color:var(--accent)}
+.classics-item .tbtn{flex:none}

@@ -77,7 +77,10 @@ function Row({ book, now, busy, processing = false, error, focus = false, onGo, 
           <span className={`tag kosync-${book.sync.status}`} title={KOSYNC.statusHints[book.sync.status] ?? KOSYNC.sameFile}>
             {KOSYNC.libraryTag[book.sync.status]}</span>
         )}
-        {meta && <span className="meta">{meta}</span>}</div>
+        {meta && <span className="meta">{meta}</span>}
+        {book.gutenberg && (
+          <a className="meta lib-source" href={book.gutenberg.url} target="_blank" rel="noopener noreferrer"
+            aria-label={LIBRARY.gutenbergSourceLabel(book.title)}>{LIBRARY.gutenbergSource}</a>)}</div>
       <div className="lib-body">
         {body}
         <button className="tbtn" type="button" disabled={busy || job?.state === "running"} aria-label={WORLDS.moveOpenLabel(book.title)} onClick={onMove}>{WORLDS.moveOpen}</button>

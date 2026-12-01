@@ -270,9 +270,12 @@ class Registered:
 
 def _register(cfg: LoreConfig, part: Path, display: str, kind: str, book_id: str,
               world_ref: str | None, limits: Limits,
-              sandbox: "SandboxLimits | None" = None) -> Registered:
+              sandbox: "SandboxLimits | None" = None, *, title: str | None = None,
+              author: str | None = None, source: str = "upload") -> Registered:
     """Check, parse, chunk and register the book; the file ends at
-    `inbox/<random>.<kind>`. Raises Refused or _Duplicate (nothing kept)."""
+    `inbox/<random>.<kind>`. Raises Refused or _Duplicate (nothing kept).
+    `title` and `author`, when given, replace the file's own (a free
+    classic's come from the catalogue); `source` is the books row's."""
     from lore.ingest.registry import ingest_book
     from lore.ingest.sandbox import parse_untrusted
     from lore.worlds import WorldError, create_world, delete_world, get_world
@@ -293,7 +296,9 @@ def _register(cfg: LoreConfig, part: Path, display: str, kind: str, book_id: str
             parsed = parse_untrusted(stored, kind, book_id, limits, sandbox)
         except Refused as exc:
             raise Refused(exc.code, exc.message.replace(stored.name, display)) from None
-        if parsed.title == stored.stem:  # no title in the file: its own name
+        if title:
+            parsed = replace(parsed, title=title, author=author or parsed.author)
+        elif parsed.title == stored.stem:  # no title in the file: its own name
             parsed = replace(parsed, title=display.rsplit(".", 1)[0] or display)
         chunks, sections = parsed.chunks, parsed.sections
         if not chunks:
@@ -317,7 +322,7 @@ def _register(cfg: LoreConfig, part: Path, display: str, kind: str, book_id: str
                 world_id = found.id
             fresh = ingest_book(
                 conn, book_id=book_id, title=parsed.title, author=parsed.author,
-                source="upload", file_path=str(stored), chunks=chunks,
+                source=source, file_path=str(stored), chunks=chunks,
                 series=parsed.series, series_index=parsed.series_index,
                 world_id=world_id, sections=sections, anchors=parsed.anchors)
             if not fresh:  # another upload or `lore ingest` won the race
@@ -410,10 +415,89 @@ def _sweep(inbox: Path) -> None:
             pass
 
 
-def build_upload_router(deps: UploadDeps) -> APIRouter:
+class UploadGate:
+    """What every way of adding a book goes through, in this order: in multi
+    mode a Gemini key (409 key_required); one add at a time per user (409
+    busy), the library's shared lock (409 busy while a book is deleted); in
+    multi mode the attempt rate, the daily quota and the library size. The
+    upload and the free classics (lore.web.classics) share one gate, so they
+    also wait for each other."""
+
+    def __init__(self, deps: UploadDeps) -> None:
+        self.deps = deps
+        self._locks: dict[str, threading.Lock] = {}
+        self._guard = threading.Lock()
+
+    async def run(self, user: CurrentUser, cfg: LoreConfig, body):
+        """`body()` (a coroutine function) runs when every check passed."""
+        deps = self.deps
+        if deps.multi and (refused := deps.needs_key(user)) is not None:
+            return refused
+        with self._guard:
+            lock = self._locks.setdefault(user.id, threading.Lock())
+        if not lock.acquire(blocking=False):
+            return _error(409, "busy", "another upload is still in progress")
+        try:
+            # Shared for the whole add, across processes: a book's delete
+            # (lore.book_delete) never runs while a book is being added.
+            with library_lock.hold(cfg.data_dir, exclusive=False):
+                if deps.multi:
+                    refused = await asyncio.to_thread(_quota_refusal, deps, user, cfg)
+                    if refused is not None:
+                        return refused
+                return await body()
+        except library_lock.LibraryBusy:
+            return _error(409, "busy", "a book is being deleted; try again in a moment")
+        finally:
+            lock.release()
+
+
+def new_part(cfg: LoreConfig) -> Path | JSONResponse:
+    """A fresh, server-named `.part` file's path in the library's inbox."""
+    inbox = cfg.inbox_dir
+    inbox.mkdir(parents=True, exist_ok=True)
+    if not inbox.resolve().is_relative_to(cfg.data_dir.resolve()):
+        return _error(500, "server_error", "the library's inbox is misplaced")
+    _sweep(inbox)
+    return inbox / f".upload-{uuid.uuid4().hex}.part"
+
+
+async def add_received(deps: UploadDeps, user: CurrentUser, cfg: LoreConfig, part: Path,
+                       display: str, kind: str, book_id: str, world: str | None,
+                       *, extra: dict | None = None, **meta) -> JSONResponse:
+    """A book's file is in `part`: check, register and start it (step 3 on).
+    `meta`: _register's title, author and source; `extra`: more of the 202
+    reply. The caller deletes `part` afterwards (gone already when the book
+    was registered)."""
+    parse_slot = None
+    if deps.throttle is not None:
+        parse_slot = await asyncio.to_thread(deps.throttle.start_parse)
+        if isinstance(parse_slot, JSONResponse):
+            return parse_slot
+    try:
+        done = await asyncio.to_thread(
+            _register, cfg, part, display, kind, book_id, world,
+            deps.settings.checks, deps.settings.sandbox, **meta)
+    except _Duplicate as dup:
+        return _error(409, "already_added", "this book is already in your library",
+                      book_id=dup.book_id)
+    except Refused as exc:
+        return _error(400, exc.code, exc.message)
+    finally:
+        if parse_slot is not None:
+            await asyncio.to_thread(deps.throttle.end_parse, parse_slot)
+    if deps.multi:
+        await asyncio.to_thread(_record_added, deps, user)
+    processing = await asyncio.to_thread(deps.start, user, cfg, done.book_id)
+    return JSONResponse(
+        {"book_id": done.book_id, "title": done.title, "world": done.world,
+         "filename": done.filename, "processing": processing, **(extra or {})},
+        status_code=202, headers={"Cache-Control": "no-store"})
+
+
+def build_upload_router(deps: UploadDeps, gate: UploadGate | None = None) -> APIRouter:
     router = APIRouter()
-    locks: dict[str, threading.Lock] = {}
-    locks_guard = threading.Lock()
+    gate = gate or UploadGate(deps)
 
     @router.post(UPLOAD_PATH)
     async def upload(request: Request):
@@ -423,36 +507,14 @@ def build_upload_router(deps: UploadDeps) -> APIRouter:
         boundary = options.get(b"boundary")
         if kind_header != b"multipart/form-data" or not boundary or len(boundary) > 200:
             return _error(400, "bad_upload", "send the book as multipart/form-data")
-        if deps.multi and (refused := deps.needs_key(user)) is not None:
-            return refused
-        with locks_guard:
-            lock = locks.setdefault(user.id, threading.Lock())
-        if not lock.acquire(blocking=False):
-            return _error(409, "busy", "another upload is still in progress")
-        try:
-            # Shared for the whole upload, across processes: a book's delete
-            # (lore.book_delete) never runs while a book is being added.
-            with library_lock.hold(cfg.data_dir, exclusive=False):
-                if deps.multi:
-                    refused = await asyncio.to_thread(_quota_refusal, deps, user, cfg)
-                    if refused is not None:
-                        return refused
-                return await _receive(request, user, cfg, boundary)
-        except library_lock.LibraryBusy:
-            return _error(409, "busy", "a book is being deleted; try again in a moment")
-        finally:
-            lock.release()
+        return await gate.run(user, cfg, lambda: _receive(request, user, cfg, boundary))
 
     async def _receive(request: Request, user: CurrentUser, cfg: LoreConfig,
                        boundary: bytes):
-        inbox = cfg.inbox_dir
-        inbox.mkdir(parents=True, exist_ok=True)
-        if not inbox.resolve().is_relative_to(cfg.data_dir.resolve()):
-            return _error(500, "server_error", "the library's inbox is misplaced")
-        _sweep(inbox)
-        part = inbox / f".upload-{uuid.uuid4().hex}.part"
+        part = new_part(cfg)
+        if isinstance(part, JSONResponse):
+            return part
         form = _Form(boundary, part, deps.settings.max_file_bytes)
-        keep = False
         try:
             try:
                 async for chunk in request.stream():
@@ -474,35 +536,9 @@ def build_upload_router(deps: UploadDeps) -> APIRouter:
                 return _error(400, "not_a_book", "only EPUB and PDF books can be added")
             if form.size == 0:
                 return _error(400, "not_a_book", "the file is empty")
-            book_id = form.hash.hexdigest()[:16]
-            parse_slot = None
-            if deps.throttle is not None:
-                parse_slot = await asyncio.to_thread(deps.throttle.start_parse)
-                if isinstance(parse_slot, JSONResponse):
-                    return parse_slot
-            try:
-                done = await asyncio.to_thread(
-                    _register, cfg, part, display, kind, book_id, form.world,
-                    deps.settings.checks, deps.settings.sandbox)
-            except _Duplicate as dup:
-                return _error(409, "already_added", "this book is already in your library",
-                              book_id=dup.book_id)
-            except Refused as exc:
-                status = 400
-                return _error(status, exc.code, exc.message)
-            finally:
-                if parse_slot is not None:
-                    await asyncio.to_thread(deps.throttle.end_parse, parse_slot)
-            keep = True  # _register moved it to its stored name
-            if deps.multi:
-                await asyncio.to_thread(_record_added, deps, user)
-            processing = await asyncio.to_thread(deps.start, user, cfg, done.book_id)
-            return JSONResponse(
-                {"book_id": done.book_id, "title": done.title, "world": done.world,
-                 "filename": done.filename, "processing": processing},
-                status_code=202, headers={"Cache-Control": "no-store"})
+            return await add_received(deps, user, cfg, part, display, kind,
+                                      form.hash.hexdigest()[:16], form.world)
         finally:
-            if not keep:
-                part.unlink(missing_ok=True)
+            part.unlink(missing_ok=True)  # registered: renamed already
 
     return router

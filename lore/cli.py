@@ -647,6 +647,63 @@ def sample_make(
         typer.echo(f"  {line}")
 
 
+classics_app = typer.Typer(help="Free classics: Project Gutenberg's catalogue.",
+                           no_args_is_help=True)
+app.add_typer(classics_app, name="classics")
+
+
+@classics_app.command("export")
+def classics_export(
+    csv_path: Path = typer.Option(..., "--csv", help="Gutenberg's pg_catalog.csv"),
+    out: Path = typer.Option(..., "--out", help="the prebuilt catalogue to write (.jsonl.gz)"),
+    min_rows: int = typer.Option(40_000, "--min-rows", help="refuse a shorter catalogue"),
+) -> None:
+    """Make the prebuilt catalogue LORE downloads first (catalog.jsonl.gz)
+    from pg_catalog.csv: what the gutenberg-catalog GitHub workflow runs."""
+    from lore.gutenberg import catalog
+
+    try:
+        with csv_path.open(encoding="utf-8-sig", newline="") as handle:
+            rows = catalog.export_jsonl_gz(catalog.parse_csv(handle), out, min_rows=min_rows)
+        catalog.read_jsonl_gz(out, min_rows=min_rows)  # reads back as LORE will
+    except catalog.CatalogError as exc:
+        typer.echo(f"not exported: {exc}")
+        raise typer.Exit(1)
+    typer.echo(f"{out}: {rows} books, {out.stat().st_size} bytes")
+
+
+@classics_app.command("refresh")
+def classics_refresh(
+    force: bool = typer.Option(False, "--force", help="refresh even if this week's is in"),
+) -> None:
+    """Fetch Gutenberg's catalogue (pg_catalog.csv) from the configured
+    address and rebuild the search index under the data root. The web app
+    does this on its own at most weekly; a failure keeps the current index."""
+    from datetime import datetime, timezone
+
+    from lore.gutenberg import catalog
+    from lore.gutenberg.net import ClassicsSettings, Fetcher
+
+    config = LoreConfig.load()
+    settings = ClassicsSettings.from_config(config)
+    fetcher = Fetcher(settings)
+    try:
+        outcome = catalog.refresh(config.data_dir, fetcher,
+                                  now=datetime.now(timezone.utc), force=force)
+    finally:
+        fetcher.close()
+    state = catalog.read_state(config.data_dir)
+    typer.echo({
+        "fresh": "the catalogue is up to date (checked this week; --force to fetch anyway)",
+        "busy": "another refresh is running",
+        "unchanged": "the catalogue has not changed since the last fetch",
+        "updated": f"the catalogue now lists {state.get('rows', 0)} books",
+        "failed": f"the refresh failed, the current index is kept: {state.get('error')}",
+    }[outcome])
+    if outcome == "failed":
+        raise typer.Exit(1)
+
+
 repair_app = typer.Typer(help="Repairs to an existing library that ask no model.",
                          no_args_is_help=True)
 app.add_typer(repair_app, name="repair")

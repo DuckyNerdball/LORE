@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { api, isError } from "../api";
-import { ESTIMATE, UI, UPLOAD, WORLDS, uploadError } from "../messages";
+import { CLASSICS, ESTIMATE, UI, UPLOAD, WORLDS, uploadError } from "../messages";
 import { shellQuote } from "../shell";
-import type { UploadError, UploadResult, World } from "../types";
+import type { ClassicsStatus, UploadError, UploadResult, World } from "../types";
 import { MAX_UPLOAD_BYTES, uploadBook, type UploadProgress } from "../upload";
 import { suggestWorld } from "../worlds";
 import { bigBookNote } from "../freeTier";
 import { Snip } from "./Snip";
+import { FreeClassics } from "./FreeClassics";
+
+type Tab = "file" | "classics";
+const TABS: Tab[] = ["file", "classics"];
 
 const NEW_WORLD = "new";
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 
 // Add a book: pick or drop the file, choose its world (the suggestion first), upload it with a progress bar, then
-// processing starts on the server. `multi`: the multi-user app, which has no terminal to offer. `onUploaded`: a book
+// processing starts on the server. Or, on the "Free classics" tab (when the server offers it), pick a public-domain
+// book from Project Gutenberg's catalogue, which the server fetches and adds the same way. `multi`: the multi-user app, which has no terminal to offer. `onUploaded`: a book
 // was added (the page refetches its books and worlds). `onOpenBook`: open the Library at that book.
 export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUploaded, onOpenBook }:
   { open: boolean; onClose: () => void; worlds?: World[]; multi?: boolean; onUploaded?: (r: UploadResult) => void;
@@ -31,6 +36,17 @@ export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUpl
   const zone = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const [tab, setTab] = useState<Tab>("file");
+  const [classics, setClassics] = useState<ClassicsStatus | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    // Asking also starts the catalogue's weekly refresh on the server when one is due.
+    // A failed read only leaves the tab out: the dialog never depends on it.
+    void Promise.resolve().then(() => api.classics())
+      .then((r) => { if (live && !isError(r) && r.enabled) setClassics(r); }).catch(() => {});
+    return () => { live = false; };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     opener.current = document.activeElement as HTMLElement | null;
@@ -40,7 +56,7 @@ export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUpl
   // A paid provider's estimate was above the threshold: processing starts only when the user confirms (Continue).
   const [confirmed, setConfirmed] = useState<"no" | "starting" | "started" | "failed">("no");
   const reset = () => { setFile(null); setMsg(""); setProgress(null); setSending(false); setDone(null); setFailure(null); setConfirmed("no"); };
-  useEffect(() => { if (!open) { abort.current?.abort(); abort.current = null; reset(); } }, [open]);
+  useEffect(() => { if (!open) { abort.current?.abort(); abort.current = null; reset(); setTab("file"); } }, [open]);
   useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
     if (!open) return;
@@ -95,6 +111,14 @@ export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUpl
     setConfirmed(isError(r) ? "failed" : "started");
   };
   const openBook = (id: string) => onOpenBook?.(id);
+  const added = (r: UploadResult) => { setDone(r); onUploaded?.(r); };
+  const moveTab = (e: React.KeyboardEvent, i: number) => {
+    const next = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i + TABS.length - 1) % TABS.length : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    setTab(TABS[next]);
+    document.getElementById(`add-tab-${TABS[next]}`)?.focus();
+  };
   return (
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !sending) onClose(); }}>
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="add-title">
@@ -104,6 +128,9 @@ export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUpl
             <strong>{done.processing.state === "waiting" || (done.processing.state === "needs_confirm" && confirmed !== "started")
               ? UPLOAD.waitingTitle : UPLOAD.started}</strong>
             <p className="hint">{UPLOAD.addedTo(done.title, done.world?.name ?? null)}</p>
+            {done.gutenberg && (
+              <p className="hint"><a href={done.gutenberg.url} target="_blank" rel="noopener noreferrer"
+                aria-label={CLASSICS.sourceLabel(done.title)}>{CLASSICS.source}</a></p>)}
             <p className="hint">{confirmed === "started" ? UPLOAD.next.queued : nextText(done)}</p>
             {"big_book" in done.processing && done.processing.big_book && (
               <p className="hint upload-big" role="note">{bigBookNote(done.processing.big_book, Date.now())}</p>)}
@@ -117,6 +144,24 @@ export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUpl
             </div>
           </div>
         ) : (<>
+          {classics && (
+            <div className="tabs add-tabs" role="tablist" aria-label={CLASSICS.tabsLabel}>
+              {TABS.map((t, i) => (
+                <button key={t} id={`add-tab-${t}`} role="tab" type="button" aria-selected={tab === t} aria-controls="add-panel"
+                  tabIndex={tab === t ? 0 : -1} disabled={sending} onClick={() => setTab(t)} onKeyDown={(e) => moveTab(e, i)}>
+                  {t === "file" ? CLASSICS.tabFile : CLASSICS.tabClassics}</button>
+              ))}
+            </div>
+          )}
+          {classics && tab === "classics" ? (
+            <div id="add-panel" role="tabpanel" aria-labelledby="add-tab-classics">
+              <FreeClassics worlds={worlds} status={classics} onAdded={added} onOpenBook={openBook} />
+              <div className="row-end">
+                <button className="tbtn" type="button" onClick={onClose}>{UPLOAD.close}</button>
+              </div>
+            </div>
+          ) : (
+          <div id="add-panel" role={classics ? "tabpanel" : undefined} aria-labelledby={classics ? "add-tab-file" : undefined}>
           <button ref={zone} type="button" className={`drop${over ? " over" : ""}`} disabled={sending} onClick={() => input.current?.click()}
             onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); setOver(false); if (!sending) pick(e.dataTransfer.files[0]); }}>
@@ -169,6 +214,8 @@ export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUpl
               : <button className="tbtn" type="button" onClick={onClose}>{UPLOAD.close}</button>}
             {file && <button className="tbtn primary" type="button" disabled={sending || !worldName} onClick={send}>{sending ? UPLOAD.uploading : UPLOAD.upload}</button>}
           </div>
+          </div>
+          )}
         </>)}
       </div>
     </div>

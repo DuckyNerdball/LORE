@@ -1,0 +1,71 @@
+name: Gutenberg catalogue
+
+# Builds the free classics' prebuilt search catalogue (lore.gutenberg.catalog)
+# from Project Gutenberg's public-domain pg_catalog.csv, and publishes it as
+# the only file on the orphan branch `gutenberg-catalog`, where LORE downloads
+# it first: https://raw.githubusercontent.com/Jatin-Roopchandani/LORE/
+# gutenberg-catalog/catalog.jsonl.gz (about 2 MB instead of the CSV's 21 MB,
+# which Gutenberg's mirrors send very slowly to far-away servers). Weekly,
+# like Gutenberg's own CSV, or by hand. Every action is pinned to a commit SHA.
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"     # Mondays 04:17 UTC (the CSV is regenerated weekly)
+  workflow_dispatch:
+
+concurrency:
+  group: gutenberg-catalog
+  cancel-in-progress: false
+
+# Nothing by default; the job asks for what it needs.
+permissions: {}
+
+jobs:
+  publish:
+    name: Build and publish catalog.jsonl.gz
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write          # force-pushes the gutenberg-catalog branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          version: "0.12.21"
+      - run: uv python install 3.12
+      - run: uv sync --frozen
+      - name: Download pg_catalog.csv (a mirror first, then gutenberg.org's feed)
+        run: |
+          ua="LORE/catalog-builder (+https://github.com/${GITHUB_REPOSITORY})"
+          for url in \
+            https://gutenberg.pglaf.org/cache/epub/feeds/pg_catalog.csv \
+            https://aleph.pglaf.org/cache/epub/feeds/pg_catalog.csv \
+            https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv; do
+            if curl --fail --silent --show-error --location --retry 3 --retry-delay 20 \
+                 --max-time 900 -A "$ua" -o pg_catalog.csv "$url"; then
+              echo "fetched $url ($(stat -c %s pg_catalog.csv) bytes)"
+              exit 0
+            fi
+            echo "::warning::could not fetch $url"
+          done
+          echo "::error::no source served pg_catalog.csv"
+          exit 1
+      - name: Build the catalogue (refuses a short or malformed one)
+        run: |
+          mkdir -p out
+          uv run lore classics export --csv pg_catalog.csv --out out/catalog.jsonl.gz
+      - name: Force-push it as the only file on gutenberg-catalog
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd out
+          git init -q -b gutenberg-catalog
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalog.jsonl.gz
+          git commit -q -m "Gutenberg catalogue, built $(date -u +%F) from pg_catalog.csv"
+          git push --force --quiet \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/gutenberg-catalog

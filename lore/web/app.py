@@ -67,7 +67,9 @@ from lore.web.ask import ask_events
 from lore.web.headers import SecurityHeaders
 from lore.web.throttle import RateSettings, Throttle
 from lore.web.limits import BodyLimit
-from lore.web.upload import UploadDeps, UploadSettings, build_upload_router
+from lore.gutenberg.net import ClassicsSettings
+from lore.web.classics import ClassicsService, build_classics_router, gutenberg_ref
+from lore.web.upload import UploadDeps, UploadGate, UploadSettings, build_upload_router
 from lore.web.request_id import RequestId
 from lore.web.history import build_history_router, history_turns, record_answer
 from lore.worlds import (
@@ -361,6 +363,8 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                local_model_transport=None,
                selfhost: bool | None = None,
                auto_resume: bool = False,
+               classics_settings: "ClassicsSettings | None" = None,
+               classics_transport=None,
                kosync_transport=None,
                kosync_resolver=None,
                kosync_every: float | None = None):
@@ -395,7 +399,10 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     `lore worker` to run, and answer 202 at once.
 
     Books are uploaded through POST /api/books/upload (lore.web.upload), with
-    `upload_settings` (default: from the environment) for its quotas.
+    `upload_settings` (default: from the environment) for its quotas. Free
+    classics (lore.web.classics) go through the same gate and quotas;
+    `classics_settings` (default: lore.toml's [lore.classics] and the
+    environment) and `classics_transport` (an httpx transport) are seams.
 
     Multi mode limits questions, entity intros, reports and parses per user
     and overall (lore.web.throttle), with `rate_settings` (default: from the
@@ -793,6 +800,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             by_book = {j.book_id: j for j in jobs.list_jobs(conn)}
             used = jobs.providers_of(conn)
             rows = list_books(conn)
+            sources = dict(conn.execute("SELECT id, source FROM books"))
             gemini = _gemini_use(conn, config, now)
             steps = step_lists(user, config, conn, by_book, used, now)
             from lore.web.kosync import book_statuses
@@ -807,6 +815,8 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             {"id": b["id"], "title": b["title"], "author": b["author"],
              "status": b["status"], "world": b["world"], "series": b["series"],
              "series_index": b["series_index"], "is_sample": b["id"] in sample_ids,
+             # A free classic: where it came from (lore.web.classics).
+             "gutenberg": gutenberg_ref(sources.get(b["id"])),
              "job": _job_out(by_book.get(b["id"]), now, used.get(b["id"]),
                              steps.get(b["id"]), resumes=multi or auto_resume),
              # Running, or queued for the worker: no delete until it is over.
@@ -1232,11 +1242,18 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                 runner_slot.release()
         return {"state": "processing"}
 
-    api.include_router(build_upload_router(UploadDeps(
+    upload_deps = UploadDeps(
         multi=multi, current_user=current_user, library_of=library_of,
         needs_key=needs_key, central=lambda: sessions[0], start=start_processing,
         now=auth_ctx.now if auth_ctx is not None else (lambda: datetime.now(timezone.utc)),
-        settings=upload_settings or UploadSettings.from_env(), throttle=throttle)))
+        settings=upload_settings or UploadSettings.from_env(), throttle=throttle)
+    # One gate for every way of adding a book: an upload and a free classic
+    # wait for each other and share the quotas.
+    add_gate = UploadGate(upload_deps)
+    api.include_router(build_upload_router(upload_deps, add_gate))
+    api.include_router(build_classics_router(upload_deps, add_gate, ClassicsService(
+        classics_settings or ClassicsSettings.from_config(base), base.data_dir,
+        classics_transport)))
 
     @api.get("/api/worlds")
     def worlds(config: LoreConfig = Depends(user_config)):

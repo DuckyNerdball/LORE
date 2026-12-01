@@ -500,6 +500,16 @@ test("the sample book carries a Sample tag; other books don't", async () => {
   expect(tags[0]).toHaveAttribute("title", LIBRARY.sampleTagHint);
 });
 
+test("a free classic links to its page on Project Gutenberg; other books don't", async () => {
+  status = { gemini, books: [{ ...book("g", null), gutenberg: { id: 84, url: "https://www.gutenberg.org/ebooks/84" } }, book("a", null)] };
+  await open();
+  const links = screen.getAllByRole("link", { name: /on Project Gutenberg/ });
+  expect(links).toHaveLength(1);
+  expect(links[0]).toHaveAttribute("href", "https://www.gutenberg.org/ebooks/84");
+  expect(links[0]).toHaveTextContent(LIBRARY.gutenbergSource);
+  expect(links[0]).toHaveAccessibleName(LIBRARY.gutenbergSourceLabel("Book g"));
+});
+
 test("a book is deleted only after a confirmation that names it and says it can't be undone", async () => {
   status = { gemini, books: [book("a", job({ state: "done" })), book("b", null)] };
   const changed = vi.fn();
