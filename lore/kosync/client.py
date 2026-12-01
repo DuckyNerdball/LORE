@@ -139,7 +139,9 @@ class KosyncClient:
             headers["x-auth-key"] = self.account.secret
         return headers
 
-    def _get(self, path: str) -> httpx.Response:
+    def _get(self, path: str, *, missing: tuple[int, ...] = ()) -> httpx.Response | None:
+        """The server's answer to GET `path`; None for a status in `missing`
+        (how a server says it has nothing there)."""
         try:
             response = self._http.get(self._base + path, headers=self._headers())
         except AddressRefused as exc:
@@ -163,6 +165,8 @@ class KosyncClient:
         if 300 <= response.status_code < 400:
             raise SyncError("redirect", "The sync server sent LORE somewhere else. Use the"
                                         " address it moved to, including its path.")
+        if response.status_code in missing:
+            return None
         if response.status_code == 404:
             raise SyncError("not_found", "No sync server answered at that address. Check its"
                                          " path (for example /kosync or /api/koreader).")
@@ -178,7 +182,14 @@ class KosyncClient:
             body = response.json()
         except ValueError:
             body = None
-        if not isinstance(body, dict) or str(body.get("authorized", "")).upper() != "OK":
+        # {"authorized": "OK"}: koreader-sync-server, Booklore, Komga. Kavita
+        # (#42) signs in with the API key in the path and answers with who
+        # that is, {"username": "admin"}; a 200 there already means the key
+        # is good.
+        signed_in = isinstance(body, dict) and (
+            str(body.get("authorized", "")).upper() == "OK"
+            or (isinstance(body.get("username"), str) and body["username"].strip() != ""))
+        if not signed_in:
             raise SyncError("not_kosync", "Something answered at that address, but it isn't"
                                           " a KOReader sync server.")
 
@@ -186,7 +197,12 @@ class KosyncClient:
         """The server's progress for `document`, or None when it has none."""
         if not valid_document(document):
             raise SyncError("bad_document", "That book's id can't be sent to the server.")
-        response = self._get("/syncs/progress/" + quote(document, safe=""))
+        # A book the server doesn't have: {} (koreader-sync-server), or 400
+        # "file not found" (Kavita, #42) or 404. The address itself was
+        # checked by Test connection, so a 404 here means the document.
+        response = self._get("/syncs/progress/" + quote(document, safe=""), missing=(400, 404))
+        if response is None:
+            return None
         try:
             body = response.json()
         except ValueError:
