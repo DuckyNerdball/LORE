@@ -686,6 +686,23 @@ wheels = [
 ]
 
 [[package]]
+name = "lancedb-compat"
+version = "0.37.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "deprecation" },
+    { name = "lance-namespace" },
+    { name = "numpy" },
+    { name = "packaging" },
+    { name = "pyarrow" },
+    { name = "pydantic" },
+    { name = "tqdm" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2e/30/fd48e01c3b3c3a37fa33eb0b2495e43e528bca17767ccbbbd965bd089d2f/lancedb_compat-0.37.1-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:8551473dc47dc0a5f21f6a23a285aea144d5f776c64ddc01dace59077835a749", size = 64641635, upload-time = "2026-08-10T10:42:00.397Z" },
+]
+
+[[package]]
 name = "lore"
 version = "0.3.1"
 source = { editable = "." }
@@ -700,7 +717,8 @@ dependencies = [
     { name = "httpx" },
     { name = "itsdangerous" },
     { name = "kuzu" },
-    { name = "lancedb" },
+    { name = "lancedb", marker = "platform_machine != 'x86_64' or sys_platform != 'linux'" },
+    { name = "lancedb-compat", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "mcp" },
     { name = "openai" },
     { name = "psycopg", extra = ["binary"] },
@@ -731,7 +749,8 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "itsdangerous", specifier = ">=2.2.0" },
     { name = "kuzu", specifier = ">=0.6" },
-    { name = "lancedb", specifier = ">=0.13" },
+    { name = "lancedb", marker = "platform_machine != 'x86_64' or sys_platform != 'linux'", specifier = ">=0.13" },
+    { name = "lancedb-compat", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", specifier = ">=0.37.1" },
     { name = "mcp", specifier = ">=2.2" },
     { name = "openai", specifier = ">=3.46.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.7" },
