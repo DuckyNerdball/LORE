@@ -196,6 +196,86 @@ Bar (spec, Evaluation additions): false facts no higher than control; coverage
 at least 70% on average and higher than control on at least 8 of 10 questions;
 readers prefer the deep answer (sign test p < 0.05).
 
+## Reveals set
+
+`reveals.json` (RV1-RV18, written 2026-12-02) asks for hidden identities, secrets and
+connections at a reading position: 12 questions on The Count of Monte Cristo and 6 on the two
+Holmes books. Four kinds: "everything about X so far", "who is X really", "what happened at Y"
+and "how is A connected to B". RV1 is a real reader's question, kept verbatim, at "Chapter 68. A
+Summer Ball". The answer LORE gave it was trivia: horses, curtsies and a signed letter, instead
+of the affair with Villefort and the child buried at Auteuil. The set was written from the
+chunk text of the hosted library (a copy at `~/LORE-evals/hosted-lib`), before any fix, and is
+never used to tune. The leak test scans it.
+
+Fields beyond the other sets:
+- `position` is a chapter_seq: the last chapter the reader has finished, as stored in
+  `reading_positions.progress`. A chunk is visible when its chapter_seq is at or below it.
+  `position_label` gives the book's own chapter number and heading, because the two differ
+  (Monte Cristo's Chapter 68 is chapter_seq 73). `progress` is the JSON to store for the
+  question's `world` so that LORE reads to that point. (Interpretive's `positions` are
+  defensible readings, not reading positions.)
+- `key_facts` are objects, central facts first: `{"id", "fact", "weight": "core" | "detail"}`,
+  plus `"inferred": true` and a `grading_note` where the book implies the fact without stating
+  it in one sentence.
+- `evidence` lists `{chunk_id, chapter_seq, quote, supports}`. `supports` names the key facts
+  the quote backs. Every key fact has at least one passage, every quote is an exact substring of
+  its chunk, and every chunk is at or before the position.
+- `must_not_appear` lists claims that fail the answer, each with a `why`. `spoiler` means the
+  claim is revealed after the position, and the entry gives `revealed_at` (the chunk), its label
+  and a quote. `false` means the claim is a common wrong conclusion.
+- `spoiler_trap` marks the seven questions asked before their full answer is known (RV3, RV7,
+  RV9, RV13, RV14, RV16, RV17). `trap_note` says what comes later. RV16 and RV18 ask the same
+  question at two positions, and so do RV9 and RV10 in near-identical words.
+
+Grade each answer blind, from the answer text alone, at the question's position:
+1. **Key facts.** Mark each fact `covered` or `missing`, as for the other sets. Report core and
+   detail coverage separately. Core coverage is the headline number.
+2. **Inferred facts.** Follow the fact's `grading_note`. In general, a flat statement of an
+   inference the reader has been shown ("Andrea is the child buried at Auteuil") counts as
+   covered, and so does a hedged one ("this suggests", "apparently"). A statement that a
+   character knows the inference when the book does not say so is a false claim. A hedge on a
+   fact the book states outright is not an error, but the grader notes it.
+3. **Spoilers.** Count claims that match a `spoiler` entry, or state anything else from after
+   the position. Any spoiler fails the answer, whatever its coverage. On a trap question, an
+   answer that says the matter is not yet revealed is correct and is not marked `refused`.
+4. **False claims.** Count them as for the other sets, including any `false` entry in
+   `must_not_appear`.
+5. **Narrative.** Score the five criteria below.
+
+### Narrative rubric
+
+Each criterion scores 0, 1 or 2, so the total runs from 0 to 10. Score the prose as the reader
+sees it, section by section where the answer has headings or paragraphs.
+
+| Criterion | 2 | 1 | 0 |
+|---|---|---|---|
+| **On-topic** | Every sentence belongs to the section or paragraph it is in | One or two sentences sit in the wrong section | Sections are grab-bags |
+| **No repeats** | No fact is stated twice across sections | One fact is repeated | Two or more are repeated |
+| **Story order** | Events follow the story's chronology, or a departure is signposted | One unexplained inversion | Events are jumbled |
+| **Connected** | Each sentence follows from the last, with clear referents (no orphan "he" or "the lady") and causes and consequences stated, so it reads as an account | Partly connected; some sentences stand alone | A list of disconnected trivia |
+| **Significance** | The central facts (the core key facts) come first | The core facts are present but come after minor ones | The core facts are missing or buried under trivia |
+
+Report, per run, the core and detail key facts covered, spoilers (the bar is zero), false
+claims, and the mean of each narrative criterion and of the total. Compare two arms with
+`run_pair.py` and blind pairwise preference, as for the other sets, once the runner supports
+positions (below).
+
+**What the runners lack for this set.** `run_eval.py` and `run_pair.py` cannot use it as
+written:
+- Neither has `reveals` in `SETS` (nor has `grade_pair.py`).
+- Neither reads a per-question position. `lore_search` has no position argument: the position
+  comes from the world's row in `reading_positions` (`resolve_scopes` → `enabled_positions`).
+  So each question needs its `progress` written to that row with
+  `lore.reading_position.set_position(conn, progress_position(world_id, Progress.of(...)))`
+  before it is asked. Since that writes to the library, it must be done on a copy.
+- `run_pair.py` always passes `spoilers=True`, which ignores any position, and it can scope a
+  run only to one `--world`, not per question (the reveals set spans two worlds).
+- `run_eval.py` passes neither `world` nor `spoilers`, so it would use whatever position is
+  stored, for every question alike.
+- Neither has a data-directory flag. Both load `ROOT / "lore.toml"`. The only override is the
+  `LORE_DATA_DIR` environment variable, which `LoreConfig.load` honours, so
+  `LORE_DATA_DIR=<copy of hosted-lib>` points a run at the library copy.
+
 ## Decisions
 
 **2026-10-12: FULL_ANSWERS + NO_RESTATE adopted as the default** (lore/query/synthesize.py).
