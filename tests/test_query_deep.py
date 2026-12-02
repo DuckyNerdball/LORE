@@ -1020,3 +1020,44 @@ async def test_a_section_writer_citing_an_earlier_sections_claim_is_cut_back_to_
     assert all(second.claims_start <= k <= second.claims_end for s in second.prose for k in s.claims)
     assert "Repeats an earlier fact." not in second.text
 
+
+
+def test_a_section_about_the_subject_under_another_name_is_not_offtopic():
+    # 2026-12-02, "what are all of monte cristo's different identities and
+    # personas": the subject seed was "M. de Monte Cristo", and sections the
+    # planner made for his other names ("Edmond Dantès, the original sailor",
+    # "Sinbad the Sailor") were dropped as off-topic: their claims, checked and
+    # supported, never say "Monte Cristo".
+    from lore.query.deep import Candidate, bears_on, heading_names
+    from lore.query.models import Claim, SeedEntity
+
+    subject = [SeedEntity("e1", "M. de Monte Cristo", "Character", ("b",), 1.0)]
+
+    def claim(text):
+        return Claim(text=text, passage=1, quote=text)
+
+    dantes = [claim("Before his imprisonment, Edmond Dantès was mate on board the Pharaon.")]
+    others = [Candidate("e1", "M. de Monte Cristo", "Character", ("e1",)),
+              Candidate("e2", "Pharaon", "Object", ("e2",)),
+              Candidate("e3", "Captain Morrel", "Character", ("e3",))]
+    assert not bears_on(dantes, subject)                     # the old test alone
+    also = heading_names("Edmond Dantès, the original sailor", others, subject)
+    assert also == {"edmond", "dantès"}
+    assert bears_on(dantes, subject, also=also)
+    sinbad = [claim("The owner of the yacht gives his name as Sinbad the Sailor.")]
+    assert bears_on(sinbad, subject, also=heading_names(
+        "Sinbad the Sailor", [Candidate("e4", "Franz d'Épinay", "Character", ("e4",))], subject))
+
+
+def test_a_heading_naming_another_character_still_leaves_facts_about_him_out():
+    # The filter's job stays: "Marriage to Danglars" in an answer about Hermine
+    # names a section entity, so facts only about Danglars are still off-topic.
+    from lore.query.deep import Candidate, bears_on, heading_names
+    from lore.query.models import Claim, SeedEntity
+
+    subject = [SeedEntity("h", "Baronne Danglars, née Hermine de Servieux", "Character", ("b",), 1.0)]
+    cands = [Candidate("d", "M. Danglars", "Character", ("d",))]
+    also = heading_names("Marriage to Danglars", cands, subject)
+    assert "danglars" not in also
+    about_him = [Claim(text="He worked as a cashier in a Spanish bank.", passage=1, quote="cashier in a Spanish bank")]
+    assert not bears_on(about_him, subject, also=also)
