@@ -564,12 +564,31 @@ def _name_words(name: str) -> set[str]:
     return {w for w in re.findall(r"\w+", name.casefold()) if len(w) >= 3 and w not in _NAME_STOP}
 
 
-def bears_on(claims: Sequence[Claim], subject: Sequence[SeedEntity]) -> bool:
+def heading_names(heading: str, candidates: Sequence["Candidate"],
+                  subject: Sequence[SeedEntity]) -> set[str]:
+    """The names a section's heading calls its subject by: capitalised words
+    that are not a word of the section's other entities. The planner often
+    heads a section with the subject's other name ("Edmond Dantès, the original
+    sailor", "Sinbad the Sailor" for M. de Monte Cristo), and the graph does not
+    know they are one person; such a section's claims name that, not the seed
+    (2026-12-02: three such sections were dropped as off-topic)."""
+    subject_ids = {s.id for s in subject}
+    others = set().union(*(_name_words(c.name) for c in candidates
+                           if not set(c.entity_ids) & subject_ids and c.id not in subject_ids)) \
+        if candidates else set()
+    capitalised = {w.casefold() for w in re.findall(r"\b[^\W\d_][\w'’]*", heading) if w[0].isupper()}
+    return {w for w in capitalised if len(w) >= 3 and w not in _NAME_STOP and w not in others}
+
+
+def bears_on(claims: Sequence[Claim], subject: Sequence[SeedEntity],
+             also: set[str] | frozenset[str] = frozenset()) -> bool:
     """True when some claim's text or quote names one of the `subject` entities
-    (its name, or any distinctive word of it)."""
+    (its name, or any distinctive word of it), or one of `also`, the names the
+    section's heading gives the subject (heading_names)."""
     words = set().union(*(_name_words(s.name) for s in subject)) if subject else set()
     if not words:
         return True  # nothing to check against
+    words |= set(also)
     return any(words & set(re.findall(r"\w+", f"{c.text} {c.quote}".casefold())) for c in claims)
 
 
@@ -688,7 +707,8 @@ async def run_section(index: int, section: PlannedSection, vector: list[float], 
     # the subject: facts about someone else leave it out (a section of the subject's
     # own aspects is about it by construction).
     if subject and set(section.entity_ids) - {s.id for s in subject} \
-            and not bears_on(answer.claims, subject):
+            and not bears_on(answer.claims, subject,
+                             also=heading_names(section.heading, section.candidates, subject)):
         return SectionResult(None, [], [], list(evidence.edges), seeds, offtopic=True)
     local = {p.n: p for p in evidence.passages}
     claims, offset, added = registry.add(answer.claims, local)
