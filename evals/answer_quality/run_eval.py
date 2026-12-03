@@ -39,6 +39,11 @@ SETS = {"dev": HERE / "questions.json", "heldout": HERE / "heldout.json",
         # (Monte Cristo and the two Holmes books); graded on key facts and the
         # narrative rubric (GRADING.md).
         "reveals": HERE / "reveals.json",
+        # Every kind of question (pinpoint, relationship, motive, event,
+        # everything-so-far, who-really, timeline, comparison, interpretive)
+        # over Monte Cristo, the Holmes books and The Eye of the World, each at
+        # a reading position; same format and grading as reveals (GRADING.md).
+        "mixed": HERE / "mixed.json",
         "arc": HERE / "arc.json",
         "interpretive": HERE / "interpretive.json",
         "deep": HERE / "deep.json",
