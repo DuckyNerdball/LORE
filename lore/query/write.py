@@ -182,7 +182,8 @@ def gentle_fallback_on() -> bool:
 # section, a gist (deep or recap), and a whole answer with no interpretive shape
 # (whose prose opens with its short answer instead). A recap section opens with
 # its first event.
-OPENER_LENGTHS = ("section", "lens", "short", "recap_short", "arc", "lead")
+OPENER_LENGTHS = ("section", "lens", "short", "recap_short", "arc", "lead", "lead_fact",
+                  "lead_relation")
 
 
 def opener_on(length: str | None, shape: "interpret.Shape | None" = None) -> bool:
@@ -195,7 +196,8 @@ def intro_wanted(length: str | None, shape: "interpret.Shape | None" = None) -> 
     opening is still rejected: a deep or lens section, a deep answer's gist, and
     a whole answer with no interpretive shape. A recap section opens with its
     first event, and a recap's gist is not an introduction."""
-    return intro_repair_on() and (length in ("section", "lens", "short", "arc", "lead")
+    return intro_repair_on() and (length in ("section", "lens", "short", "arc", "lead",
+                                             "lead_fact", "lead_relation")
                                   or (length is None and shape is None))
 
 
@@ -401,25 +403,48 @@ ARC_LENGTH_RULE = """- Length: this is one section of a detailed answer, and its
   unless a fact itself is uncertain, and no preamble such as "On balance".
 - Tell each fact once. Never retell what the earlier sections listed below
   already told, even in other words or from another passage.
+- At most six sentences. Compress a back-and-forth of dialogue into what it
+  establishes, in one sentence, instead of telling each remark. Keep only
+  sentences that serve the question; drop a detail that does not.
 """
-# The short answer of a story-map answer: the answer itself, in a few sentences,
-# never a summary of the sections that follow it.
+# The short answer of a story-map answer (lore/query/storymap.py), by what the
+# question asks. A broad question gets the gist of the whole arc, never a scene's
+# detail (the sections that follow are the detail); a question for one fact gets
+# that fact first; a question about how two people are connected gets the
+# relationship named first.
+_LEAD_COMMON = """  Do not summarise the sections or retell their details: the reader reads them
+  next. No preamble ("On balance", "In short", "A strong case can be made"), and
+  no "appears to" or "seems" where the facts state a thing plainly. List every
+  fact a sentence rests on in `claims`. Make no claim the facts do not support.
+"""
 LEAD_LENGTH_RULE = """- Length: this is the short answer that opens a longer answer whose sections
-  follow it. Write two to four sentences in all. The first sentence gives the
-  answer itself, plainly: for a question about a fact, that fact; for a
-  question about an event, what happened and how it ended; for a question
-  about a person, who they are and what matters most about them. Then add only
-  the one or two facts most central to the answer. Do not summarise the
-  sections or go through their details: the reader reads them next. No
-  preamble ("On balance", "In short", "A strong case can be made"), and no
-  "appears to" or "seems" where the facts state a thing plainly. List every
-  fact a sentence rests on in `claims`. Make no claim the facts do not
-  support.
-"""
+  follow it, and it gives the gist. Write one or two sentences that answer the
+  question at the level of the whole story: what happened overall and how it
+  ended, or who someone is and what matters most about them. Leave out every
+  scene-level detail: no single remark, no who-said-what, no one moment told
+  on its own.
+""" + _LEAD_COMMON
+LEAD_FACT_RULE = """- Length: this is the short answer that opens a longer answer, and the question
+  asks for one fact. The first sentence IS that fact, stated plainly and
+  directly with the name, place, time or thing asked for, as in "The
+  ferryman's sister was named Tessa Marlow." Then add at most two sentences
+  of the context a reader needs to place it.
+""" + _LEAD_COMMON
+LEAD_RELATION_RULE = """- Length: this is the short answer that opens a longer answer, and the question
+  asks how people (or things) are connected. The first sentence names the
+  relationship itself: spouse, lover, parent, child, sibling, friend,
+  benefactor, rival, enemy, employer, servant, former betrothed, and so on, as
+  in "Edwin Tarr is Mara Hale's former employer and her benefactor." State it
+  plainly when the facts state it, and as an inference ("appears to be") only
+  when they only imply it. Then add at most two sentences on how the
+  connection came about or what it means now.
+""" + _LEAD_COMMON
+LEAD_LENGTHS = ("lead", "lead_fact", "lead_relation")
 LENGTH_RULES = {None: _LENGTH_RULE, "section": SECTION_LENGTH_RULE,
                 "short": SHORT_LENGTH_RULE, "lens": LENS_LENGTH_RULE,
                 "recap": RECAP_LENGTH_RULE, "recap_short": RECAP_SHORT_RULE,
-                "arc": ARC_LENGTH_RULE, "lead": LEAD_LENGTH_RULE}
+                "arc": ARC_LENGTH_RULE, "lead": LEAD_LENGTH_RULE,
+                "lead_fact": LEAD_FACT_RULE, "lead_relation": LEAD_RELATION_RULE}
 
 # READER_PROSE: how a section (or lens) opens. The rule it replaces asked for a
 # sentence saying "how these facts answer" the aspect, and the writer took that
@@ -467,7 +492,8 @@ READER_DEPTH_RULE = """- Prefer depth to brevity: give every fact its due, grace
 
 def reader_rule(length: str | None) -> str:
     return READER_RULE.format(
-        depth="" if length in ("short", "recap_short", "lead") else READER_DEPTH_RULE)
+        depth="" if length in ("short", "recap_short", "lead", "lead_fact", "lead_relation")
+        else READER_DEPTH_RULE)
 
 
 def length_rule(length: str | None) -> str:
@@ -756,6 +782,8 @@ Facts:
 INTRO_UNITS = {"section": "a section of a longer answer", "lens": "a section of a longer answer",
                "arc": "a section of a longer answer",
                "lead": "the short answer that opens a longer answer",
+               "lead_fact": "the short answer that opens a longer answer",
+               "lead_relation": "the short answer that opens a longer answer",
                "short": "the short answer that opens a longer answer", None: "an answer"}
 MAX_INTRO_SENTENCES = 2
 
