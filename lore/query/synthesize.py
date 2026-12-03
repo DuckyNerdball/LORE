@@ -1674,7 +1674,7 @@ async def _finish(question, sub_questions, kept, evidence, check, write, book_ti
     prose: tuple[ProseSentence, ...] = ()
     # COVERAGE: every kept claim the check did not cut reaches the shown prose.
     # A short answer summarises the sections after it, so it is exempt.
-    enforce = write_module.coverage_on() and length not in ("short", "recap_short")
+    enforce = write_module.coverage_on() and length not in ("short", "recap_short", "lead")
     # FACT_FIDELITY: a fact sentence stating an interpretation is repaired, or not shown.
     fix_facts = write_module.fidelity_on()
 

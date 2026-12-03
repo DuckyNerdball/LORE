@@ -182,7 +182,7 @@ def gentle_fallback_on() -> bool:
 # section, a gist (deep or recap), and a whole answer with no interpretive shape
 # (whose prose opens with its short answer instead). A recap section opens with
 # its first event.
-OPENER_LENGTHS = ("section", "lens", "short", "recap_short", "arc")
+OPENER_LENGTHS = ("section", "lens", "short", "recap_short", "arc", "lead")
 
 
 def opener_on(length: str | None, shape: "interpret.Shape | None" = None) -> bool:
@@ -195,7 +195,7 @@ def intro_wanted(length: str | None, shape: "interpret.Shape | None" = None) -> 
     opening is still rejected: a deep or lens section, a deep answer's gist, and
     a whole answer with no interpretive shape. A recap section opens with its
     first event, and a recap's gist is not an introduction."""
-    return intro_repair_on() and (length in ("section", "lens", "short", "arc")
+    return intro_repair_on() and (length in ("section", "lens", "short", "arc", "lead")
                                   or (length is None and shape is None))
 
 
@@ -397,11 +397,29 @@ ARC_LENGTH_RULE = """- Length: this is one section of a detailed answer, and its
   and where it stands in the story, built only from the facts given; list
   every fact it draws on in `claims`. If no fact can open that way, begin with
   the first fact, naming who or what it is about.
+- State plainly what the facts state: no "appears to", "seems" or "suggests"
+  unless a fact itself is uncertain, and no preamble such as "On balance".
+- Tell each fact once. Never retell what the earlier sections listed below
+  already told, even in other words or from another passage.
+"""
+# The short answer of a story-map answer: the answer itself, in a few sentences,
+# never a summary of the sections that follow it.
+LEAD_LENGTH_RULE = """- Length: this is the short answer that opens a longer answer whose sections
+  follow it. Write two to four sentences in all. The first sentence gives the
+  answer itself, plainly: for a question about a fact, that fact; for a
+  question about an event, what happened and how it ended; for a question
+  about a person, who they are and what matters most about them. Then add only
+  the one or two facts most central to the answer. Do not summarise the
+  sections or go through their details: the reader reads them next. No
+  preamble ("On balance", "In short", "A strong case can be made"), and no
+  "appears to" or "seems" where the facts state a thing plainly. List every
+  fact a sentence rests on in `claims`. Make no claim the facts do not
+  support.
 """
 LENGTH_RULES = {None: _LENGTH_RULE, "section": SECTION_LENGTH_RULE,
                 "short": SHORT_LENGTH_RULE, "lens": LENS_LENGTH_RULE,
                 "recap": RECAP_LENGTH_RULE, "recap_short": RECAP_SHORT_RULE,
-                "arc": ARC_LENGTH_RULE}
+                "arc": ARC_LENGTH_RULE, "lead": LEAD_LENGTH_RULE}
 
 # READER_PROSE: how a section (or lens) opens. The rule it replaces asked for a
 # sentence saying "how these facts answer" the aspect, and the writer took that
@@ -449,7 +467,7 @@ READER_DEPTH_RULE = """- Prefer depth to brevity: give every fact its due, grace
 
 def reader_rule(length: str | None) -> str:
     return READER_RULE.format(
-        depth="" if length in ("short", "recap_short") else READER_DEPTH_RULE)
+        depth="" if length in ("short", "recap_short", "lead") else READER_DEPTH_RULE)
 
 
 def length_rule(length: str | None) -> str:
@@ -737,6 +755,7 @@ Facts:
 """
 INTRO_UNITS = {"section": "a section of a longer answer", "lens": "a section of a longer answer",
                "arc": "a section of a longer answer",
+               "lead": "the short answer that opens a longer answer",
                "short": "the short answer that opens a longer answer", None: "an answer"}
 MAX_INTRO_SENTENCES = 2
 
