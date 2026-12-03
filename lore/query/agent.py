@@ -19,6 +19,7 @@ from lore.inference.ollama import OllamaProvider
 from lore.ingest.registry import book_rows, list_books
 from lore.query import deep as deep_module
 from lore.query import recap as recap_module
+from lore.query import storymap as storymap_module
 from lore.query import scene as scene_module
 from lore.query import visible as visible_module
 from lore.query import processing as processing_module
@@ -661,6 +662,24 @@ async def _deep(conn, kuzu, lance, question, models, vector, plan, scopes, neare
         on_event=on_event)
 
 
+async def _storymap(conn, kuzu, lance, question, models, vector, scopes, nearest, titles,
+                    books, on_event) -> Answer | None:
+    """The story-map answer (storymap.py), or None when it does not apply: the
+    question is about more than one world (or none near it), or the story map
+    path found nothing to write. The caller then answers in the ordinary way."""
+    live = [si for si in range(len(scopes))
+            if max((_cosine(row) for row in nearest[(si, tuple(vector))]),
+                   default=float("-inf")) >= RELEVANCE_FLOOR]
+    if len(live) != 1:
+        return None
+    scope = scopes[live[0]]
+    ctx = _scope_context(scope, kuzu, question, titles)
+    named = books_named(question, ctx.titles)
+    return await storymap_module.answer_storymap(
+        conn, kuzu, lance, question, models, scope=scope, titles=ctx.titles, books=books,
+        named_ids=ctx.named_in_question, book_ids=named or None, on_event=on_event)
+
+
 async def _recap(conn, kuzu, lance, question, models, vector, recap, scopes, nearest, titles,
                  books, on_event) -> Answer | None:
     """The recap answer (recap.py), or None when it does not apply: no one world
@@ -873,6 +892,13 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
                                 scopes, nearest, titles, books, on_event)
         if recapped is not None:
             return recapped
+    if storymap_module.STORY_MAP and not shaped_plan:
+        # The whole visible story, read once, then written up as the arcs that
+        # answer the question; plain models: it announces its own steps.
+        mapped = await _storymap(conn, kuzu, lance, question, plain_models, vector, scopes,
+                                 nearest, titles, books, on_event)
+        if mapped is not None:
+            return mapped
     if decompose_module.DEEP and depth == "deep" and not shaped_plan:
         deeper = await _deep(conn, kuzu, lance, question, plain_models, vector, plan,
                              scopes, nearest, titles, books, on_event)

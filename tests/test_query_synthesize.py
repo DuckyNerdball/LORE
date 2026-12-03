@@ -1070,7 +1070,13 @@ def _new_prompt_texts() -> str:
                       synthesize_module._ATTRIBUTION_CLAIMS_RULE,
                       synthesize_module._CLAIM_FIELDS_FIRST, synthesize_module._ITEM_FIELDS_FIRST,
                       synthesize_module._INTRO_FIELDS_FIRST, synthesize_module.REASK_LEAD,
-                      decompose._POSITION_BLOCK))
+                      decompose._POSITION_BLOCK, write_module.ARC_LENGTH_RULE,
+                      synthesize_module.ARC_CONTEXT, synthesize_module._ARC_TIMELINE_BLOCK,
+                      __import__('lore.query.storymap', fromlist=['x']).SELECTION_PROMPT,
+                      __import__('lore.query.storymap', fromlist=['x']).THINNED_NOTE,
+                      __import__('lore.query.storymap', fromlist=['x']).SHORT_LEAD,
+                      __import__('lore.query.storymap', fromlist=['x']).PIECE_HEADING,
+                      __import__('lore.query.storymap', fromlist=['x']).PIECE_TITLE))
 
 
 def test_the_prompt_leaks_nothing_from_the_eval_set() -> None:
