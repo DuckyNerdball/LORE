@@ -695,6 +695,27 @@ RECAP_CONTEXT = ("This is one section of a recap, told in story order, that answ
                  "places or people. State each event once, even when several passages tell it. "
                  "Give as many claims as the passages support; the other stretches are written "
                  "separately.\n")
+# A section of a story-map answer (lore/query/storymap.py): one thread of the story
+# that answers the question; its central facts matter, incidental detail does not.
+ARC_CONTEXT = ("This is one section of a detailed answer to the question: {part_of}\n"
+               "This section tells one thread of the story: {focus}\n"
+               "Give the facts of this thread that bear on the question: what the people "
+               "in it do, learn, hide, reveal and feel toward each other, who they are to "
+               "each other, and how one event leads to the next. The central facts come "
+               "first in importance: identities, secrets, relationships and turning points. "
+               "Skip incidental detail that does not serve the question, however vivid. "
+               "State each fact once, even when several passages tell it. Give as many "
+               "claims as the passages support; the other sections are written separately.\n")
+# The beats shown with a story-map section: the moments its thread rests on.
+_ARC_TIMELINE_BLOCK = """
+Story beats: short notes on the moments of the story this section rests on, in
+story order. Each line gives the number of the passage that holds the moment,
+where it falls in the story and who it is about. The beats are a map, not
+evidence. Use them to find the facts in those numbered passages. A claim still
+needs a quote copied word for word from a numbered passage; never quote a beat
+line, and never make a claim from a beat line alone.
+{lines}
+"""
 # Added to a section's claims rule when the larger question is about named entities:
 # a fact about someone or something else is off the question, however well it fits the aspect.
 SUBJECT_RULE = ("Every fact kept must also bear on {subject}, whom or which the larger question is "
@@ -760,6 +781,8 @@ def _build_prompt(
         context = interpret.BEYOND_CONTEXT.format(part_of=part_of)
     elif section is not None and section.length == "recap":
         context = RECAP_CONTEXT.format(part_of=section.part_of, focus=section.focus)
+    elif section is not None and section.length == "arc":
+        context = ARC_CONTEXT.format(part_of=section.part_of, focus=section.focus)
     elif section is not None:
         context = (_SECTION_FOCUS_CONTEXT.format(part_of=section.part_of, focus=section.focus)
                    if section.focus else _SECTION_CONTEXT.format(part_of=section.part_of))
@@ -779,7 +802,9 @@ def _build_prompt(
                           relations=(relations + _timeline_block(
                               evidence, book_titles, books,
                               _RECAP_TIMELINE_BLOCK if section is not None
-                              and section.length == "recap" else _TIMELINE_BLOCK)
+                              and section.length == "recap"
+                              else _ARC_TIMELINE_BLOCK if section is not None
+                              and section.length == "arc" else _TIMELINE_BLOCK)
                                      + _codex_block(evidence, book_titles, books)),
                           passages=passages,
                           truncation=truncation)
@@ -1694,7 +1719,7 @@ async def _finish(question, sub_questions, kept, evidence, check, write, book_ti
         rejected = ([s.text for s, ok in zip(sentences, outcome.sentence_ok or [])
                      if not ok and getattr(s, "kind", "fact") == "fact"]
                     if sentences and len(outcome.sentence_ok or []) == len(sentences) else [])
-        if built is None and length in ("section", "recap") and outcome.ran and rejected:
+        if built is None and length in ("section", "recap", "arc") and outcome.ran and rejected:
             # A deep (or recap) section gets one rewrite before it falls back to its claim
             # list: the writer is told which sentences the check rejected.
             again = await write_answer(question, sub_questions, kept, evidence.passages, write,
@@ -1887,7 +1912,7 @@ async def _repair(question, sub_questions, kept, evidence, check, write, book_ti
 # written again (an introduction). A short answer, a recap section (which opens
 # with its first event) and an interpretive answer (whose opening is its
 # readings) are left as they are; their orphans are still repaired.
-INTRO_LENGTHS = (None, "section", "lens")
+INTRO_LENGTHS = (None, "section", "lens", "arc")
 
 
 async def _orphan_repair(question, sub_questions, kept, passages, check, write, book_titles,

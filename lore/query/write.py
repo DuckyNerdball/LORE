@@ -158,7 +158,7 @@ GENTLE_FALLBACK = True
 STORY_ORDER_PROSE = True
 # The parts of an answer it applies to (see above): the whole answer, a deep
 # section, a recap section.
-ORDER_LENGTHS = (None, "section", "recap")
+ORDER_LENGTHS = (None, "section", "recap", "arc")
 
 
 def story_order_prose_on(length: str | None = None,
@@ -182,7 +182,7 @@ def gentle_fallback_on() -> bool:
 # section, a gist (deep or recap), and a whole answer with no interpretive shape
 # (whose prose opens with its short answer instead). A recap section opens with
 # its first event.
-OPENER_LENGTHS = ("section", "lens", "short", "recap_short")
+OPENER_LENGTHS = ("section", "lens", "short", "recap_short", "arc")
 
 
 def opener_on(length: str | None, shape: "interpret.Shape | None" = None) -> bool:
@@ -195,7 +195,7 @@ def intro_wanted(length: str | None, shape: "interpret.Shape | None" = None) -> 
     opening is still rejected: a deep or lens section, a deep answer's gist, and
     a whole answer with no interpretive shape. A recap section opens with its
     first event, and a recap's gist is not an introduction."""
-    return intro_repair_on() and (length in ("section", "lens", "short")
+    return intro_repair_on() and (length in ("section", "lens", "short", "arc")
                                   or (length is None and shape is None))
 
 
@@ -382,9 +382,26 @@ RECAP_SHORT_RULE = """- Length: this is the short answer that opens a recap, and
   things stand at its end. Do not list the events one by one. List every fact a
   sentence rests on in `claims`. Make no claim the facts do not support.
 """
+# A story-map answer (lore/query/storymap.py): each section is one thread of the
+# story that answers the question, told in story order as a connected account.
+ARC_LENGTH_RULE = """- Length: this is one section of a detailed answer, and its question names the
+  thread of the story it tells. Tell that thread as one connected account in
+  story order: follow the facts in the order they are listed, which is story
+  order, and tie each sentence to the one before it with a clear referent (name
+  the person, place or event it builds on) and with transitions the facts
+  support. Never write a list of separate facts. Use every fact that serves the
+  question; leave out a detail that does not. There is no word limit. Start a
+  new paragraph for each turn of the thread: mark its first sentence with
+  new_paragraph.
+- Open with a plain topic sentence that names who or what the thread is about
+  and where it stands in the story, built only from the facts given; list
+  every fact it draws on in `claims`. If no fact can open that way, begin with
+  the first fact, naming who or what it is about.
+"""
 LENGTH_RULES = {None: _LENGTH_RULE, "section": SECTION_LENGTH_RULE,
                 "short": SHORT_LENGTH_RULE, "lens": LENS_LENGTH_RULE,
-                "recap": RECAP_LENGTH_RULE, "recap_short": RECAP_SHORT_RULE}
+                "recap": RECAP_LENGTH_RULE, "recap_short": RECAP_SHORT_RULE,
+                "arc": ARC_LENGTH_RULE}
 
 # READER_PROSE: how a section (or lens) opens. The rule it replaces asked for a
 # sentence saying "how these facts answer" the aspect, and the writer took that
@@ -719,6 +736,7 @@ Facts:
 {facts}
 """
 INTRO_UNITS = {"section": "a section of a longer answer", "lens": "a section of a longer answer",
+               "arc": "a section of a longer answer",
                "short": "the short answer that opens a longer answer", None: "an answer"}
 MAX_INTRO_SENTENCES = 2
 
