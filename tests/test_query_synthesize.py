@@ -1081,6 +1081,8 @@ def _new_prompt_texts() -> str:
                       __import__('lore.query.storymap', fromlist=['x']).WEIGH_TITLE,
                       __import__('lore.query.storymap', fromlist=['x']).FACTS_FOR_JUDGEMENT,
                       write_module.LEAD_LENGTH_RULE,
+                      write_module.LEAD_FACT_RULE, write_module.LEAD_RELATION_RULE,
+                      __import__('lore.query.storymap', fromlist=['x']).PINPOINT_RULE,
                       __import__('lore.query.storymap', fromlist=['x']).PIECE_HEADING,
                       __import__('lore.query.storymap', fromlist=['x']).PIECE_TITLE))
 

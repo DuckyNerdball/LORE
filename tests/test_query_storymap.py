@@ -364,7 +364,7 @@ def two_arcs(prompt, ids):
                              beats=second)],
         connections=[MapConnection(conclusion="Mira Cole appears to trust the man she met.",
                                    beats=[first[0], second[1]])],
-        unsettled=["where Mira was born", "what happened before her birth", "the inn's ale"])
+        unsettled=["where Mira was born", "what happened before her birth", "the mill's ale"])
 
 
 async def ask(config, scripted, question=QUESTION, **kw):
@@ -554,7 +554,8 @@ def _ps(text, claims=(1,), kind="fact", new_paragraph=False):
 
 
 def test_a_sentence_that_retells_an_earlier_one_is_dropped_whatever_passage_it_cites() -> None:
-    earlier = ["Mira Cole married the miller Dorn Vale in the spring at the hollow gate."]
+    earlier = [_ps("Mira Cole married the miller Dorn Vale in the spring at the hollow gate.",
+                   claims=(1,))]
     prose = (_ps("In the spring Mira Cole married Dorn Vale, the miller, at the hollow gate.",
                  claims=(7,), new_paragraph=True),
              _ps("Dorn Vale later left the valley to fight in the northern war.", claims=(8,)),
@@ -619,10 +620,11 @@ async def test_sections_and_the_short_answer_do_not_retell_each_other(config, st
             if p.kind == "fact":
                 assert not retells(p.text, seen), p.text
             seen.append(p.text)
-    # The short answer is a few sentences, and only its first may echo the body.
-    assert len([s for s in answer.short_answer if s.kind != "limit"]) <= storymap.LEAD_SENTENCES
-    assert not any(retells(s.text, body, storymap.COPY_SHARE) for s in answer.short_answer[1:]
-                   if s.kind == "fact")
+    # The short answer (a broad question: the gist) shares no fact with the body.
+    assert len([s for s in answer.short_answer if s.kind != "limit"]) <= storymap.LEAD_SENTENCES[
+        storymap.BROAD]
+    assert not any(storymap.overlap_share(s.text, b) >= storymap.GIST_SHARE
+                   for s in answer.short_answer if s.kind == "fact" for b in body)
     # A later section's writer is shown what the earlier ones told.
     later = scripted.prompts("write")[1]
     assert "Already covered in earlier sections:" in later
@@ -635,18 +637,21 @@ async def test_the_short_answer_is_asked_for_the_answer_itself_not_a_summary(
     await ask(config, scripted)
     lead = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
     flat = " ".join(lead[0].split())
-    assert "Write two to four sentences in all" in flat
+    assert "it gives the gist" in flat and "Write one or two sentences" in flat
+    assert "no single remark, no who-said-what" in flat
     assert "Do not summarise the sections" in flat
+    # Written with the sections' headings in view.
+    assert "The sections that follow, in order: A meeting at the hollow gate" in flat
     assert 'No preamble ("On balance"' in flat
 
 
 # --- round 2: what is said to be unsettled ----------------------------------------------------
 
 def test_an_open_question_the_answer_speaks_to_is_not_shown() -> None:
-    claims = [Claim(text="The inn is the Hollow Arms, kept by Dorn Vale.", passage=1,
-                    quote="the Hollow Arms")]
-    q = "What is the name of the inn, and who keeps it?"
-    assert open_questions(["the inn's name", "who keeps the inn"], claims, q, True) == []
+    claims = [Claim(text="The mill is the Old Wheel, run by Dorn Vale.", passage=1,
+                    quote="the Old Wheel")]
+    q = "What is the name of the mill, and who runs it?"
+    assert open_questions(["the mill's name", "who runs the mill"], claims, q, True) == []
     # Answerable: a phrase about no part of the question is a sub-detail, never shown.
     assert open_questions(["the colour of the sign"], claims, q, True) == []
     # Not answerable: a phrase no claim speaks to is shown.
@@ -787,15 +792,21 @@ class FailingLeadModels(MapModels):
         return await super().generate(prompt, schema)
 
 
-async def test_with_no_short_answer_the_opening_moves_up_and_is_told_once(
-        config, story_map_on) -> None:
+async def test_with_no_gist_the_headings_give_it(config, story_map_on) -> None:
     scripted = FailingLeadModels(two_arcs, reject=("better man",))
     answer, _ = await ask(config, scripted)
-    assert answer.short_answer and answer.short_answer[0].kind == "fact"
-    short = {s.text for s in answer.short_answer}
+    assert [s.text for s in answer.short_answer][:1] == [
+        "In story order: A meeting at the hollow gate; The long road together."]
+
+
+async def test_a_pinpoint_answer_with_no_short_answer_promotes_the_body_s_answer(
+        config, story_map_on) -> None:
+    scripted = FailingLeadModels(two_arcs, reject=("better man",))
+    answer, _ = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
+    first = answer.short_answer[0]
+    assert first.kind == "fact" and "gate" in first.text and "Mira Cole" in first.text
     body = [p.text for s in answer.sections for p in s.prose]
-    assert not short & set(body)
-    assert answer.sections[0].prose and answer.sections[0].prose[0].new_paragraph
+    assert first.text not in body  # promoted: told once
 
 
 async def test_a_judgement_s_short_answer_writer_is_asked_for_facts_only(
@@ -804,3 +815,146 @@ async def test_a_judgement_s_short_answer_writer_is_asked_for_facts_only(
     await ask(config, scripted, question="Is Ren Ashby a good man?")
     lead = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
     assert storymap.FACTS_FOR_JUDGEMENT.strip() in lead[0]
+
+
+# --- round 3: paraphrased retelling, story order, section length, the short answer's form ----
+
+from dataclasses import replace  # noqa: E402
+
+from lore.query.storymap import (  # noqa: E402
+    BROAD, PINPOINT, RELATION, answer_form, capped_prose, retells_sentence,
+)
+
+
+def test_a_paraphrase_of_an_earlier_sentence_is_a_retelling() -> None:
+    told = _ps("Mr. Pell said Garrow had been obliged to go to town on business the day before.",
+               claims=(1,))
+    again = _ps("Mr. Pell told the group that Garrow had gone to town on business the day before.",
+                claims=(5,))
+    assert retells_sentence(again, [told])
+    # Citing the same passage, less overlap is enough...
+    near = ProseSentence(text="Garrow vanished from the ballroom early, unnoticed.", claims=(6,),
+                         passages=(1,))
+    far = replace(near, passages=(9,))
+    earlier = ProseSentence(text="Garrow left the ballroom before supper.", claims=(1,),
+                            passages=(1,))
+    assert retells_sentence(near, [earlier]) and not retells_sentence(far, [earlier])
+    # ...but different facts about the same people are not retellings.
+    other = _ps("Mr. Pell danced twice with Lucy Arden and then left early.", claims=(7,))
+    assert not retells_sentence(other, [told])
+
+
+def test_the_answer_form_comes_from_the_question() -> None:
+    assert answer_form("What was the ferryman's sister called?") == PINPOINT
+    assert answer_form("Who was Tessa Marlow?") == PINPOINT
+    assert answer_form("Where did Ann Vole hide the letter?") == PINPOINT
+    assert answer_form("Which ship did Ann sail on, and who owned it?") == PINPOINT
+    assert answer_form("How is Edwin Tarr connected to Mara Hale?") == RELATION
+    assert answer_form("What is Edwin Tarr to Mara Hale?") == RELATION
+    assert answer_form("What is the relationship between Ann and Tessa?") == RELATION
+    assert answer_form("What happened at the harvest fair?") == BROAD
+    assert answer_form("Tell me everything about Ann so far.") == BROAD
+    assert answer_form("Why does Ann distrust Edwin?") == BROAD
+    assert answer_form("How did Ann escape the tower?") == BROAD
+    assert answer_form("Who is the better leader?", "comparison") == BROAD
+
+
+def test_a_section_is_cut_to_six_sentences_keeping_what_serves_the_question() -> None:
+    texts = ["Ann Vole reached the harvest fair at noon.",          # the opening: stays
+             "The weather was fine and the stalls were busy.",
+             "Ann Vole saw the stolen ring on Edwin's hand.",
+             "Children were playing near the well.",
+             "He hid it in his sleeve.",                            # leans on the one before
+             "A fiddler played three jigs.",
+             "Ann Vole told the bailiff about the stolen ring.",
+             "Bread was sold by the baker's wife.",
+             "Ann Vole went home before dusk."]
+    prose = tuple(_ps(t, claims=(i + 1,), new_paragraph=i == 0) for i, t in enumerate(texts))
+    cut = capped_prose(prose, storymap.content_words("What did Ann Vole do about the stolen ring?", 3))
+    kept = [s.text for s in cut]
+    assert len(kept) == 6 and kept[0] == texts[0]
+    assert texts[2] in kept and texts[6] in kept and texts[8] in kept
+    assert kept == [t for t in texts if t in kept]  # order kept
+
+
+def later_first(prompt, ids):
+    got = two_arcs(prompt, ids)
+    got.sections.reverse()
+    return got
+
+
+async def test_narrative_sections_are_told_in_story_order(config, story_map_on) -> None:
+    answer, _ = await ask(config, MapModels(later_first))
+    assert [s.heading for s in answer.sections][:2] == [
+        "A meeting at the hollow gate", "The long road together"]
+
+
+async def test_a_comparison_keeps_its_sides_in_the_planned_order(config, story_map_on) -> None:
+    def sides(prompt, ids):
+        got = judged(prompt, ids)
+        got.sections.reverse()
+        return got
+    answer, _ = await ask(config, JudgingModels(sides), question="Compare Ren Ashby and Mira Cole.")
+    assert [s.heading for s in answer.sections][:2] == [
+        "The long road together", "A meeting at the hollow gate"]
+
+
+async def test_a_question_for_one_fact_plans_at_most_two_sections_and_leads_with_the_fact(
+        config, story_map_on) -> None:
+    def three(prompt, ids):
+        got = two_arcs(prompt, ids)
+        got.sections.append(MapSection(heading="An extra arc", focus="More.",
+                                       beats=[_beat_line(prompt, "EARLYBEAT")]))
+        return got
+    scripted = MapModels(three)
+    answer, _ = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
+    assert "This question asks for one fact" in scripted.prompts("selection")[0]
+    assert len([s for s in answer.sections if s.title != storymap.PIECE_TITLE]) <= 2
+    lead = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
+    assert "The first sentence IS that fact" in " ".join(lead[0].split())
+
+
+class OffPointLeadModels(MapModels):
+    """The short answer's writer opens with a sentence the check passes but that
+    names nothing the question asks about."""
+
+    async def generate(self, prompt, schema):
+        if "sentences" in getattr(schema, "model_fields", {}) and \
+                "this is the short answer that opens" in prompt:
+            self.calls.append(("lead", prompt))
+            return Prose(sentences=[Sentence(text="It was a long time ago.", claims=[1])])
+        return await super().generate(prompt, schema)
+
+
+async def test_a_pinpoint_short_answer_that_misses_the_question_gives_way_to_the_body_s_answer(
+        config, story_map_on) -> None:
+    answer, _ = await ask(config, OffPointLeadModels(two_arcs),
+                          question="Where did Old Tam meet Mira Cole?")
+    first = answer.short_answer[0].text
+    assert first != "It was a long time ago." and "Mira Cole" in first
+
+
+async def test_a_relationship_question_names_the_relationship_first(config, story_map_on) -> None:
+    scripted = MapModels(two_arcs)
+    await ask(config, scripted, question="How is Old Tam connected to Mira Cole?")
+    lead = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
+    flat = " ".join(lead[0].split())
+    assert "The first sentence names the relationship itself" in flat
+    assert "State it plainly when the facts state it" in flat
+
+
+class ParaphrasingLeadModels(MapModels):
+    """The short answer's writer paraphrases a body sentence."""
+
+    async def generate(self, prompt, schema):
+        if "sentences" in getattr(schema, "model_fields", {}) and \
+                "this is the short answer that opens" in prompt:
+            self.calls.append(("lead", prompt))
+            return Prose(sentences=[Sentence(text="Mira Cole and Old Tam walked the long road.",
+                                             claims=[2])])
+        return await super().generate(prompt, schema)
+
+
+async def test_a_gist_that_paraphrases_the_body_is_replaced(config, story_map_on) -> None:
+    answer, _ = await ask(config, ParaphrasingLeadModels(two_arcs))
+    assert answer.short_answer[0].text.startswith("In story order:")

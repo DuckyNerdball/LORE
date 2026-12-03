@@ -28,7 +28,8 @@ So this path reads the story, not a neighbourhood:
    neighbouring passage when a beat's quote is not in its own), numbered in story
    order. Rare or capitalised words of the question are also looked up by keyword
    (lore/query/keyword.py), so a person no beat names is still found.
-4. Writing: each section through the verified machinery (synthesize with an "arc"
+4. Writing (sections in story order for a narrative question; at most
+   ARC_MAX_SENTENCES each): each section through the verified machinery (synthesize with an "arc"
    section): quoted claims, the faithfulness check, and a writer told to tell the
    thread in story order as one connected account, plainly, with no preamble.
    Nothing is told twice (graded 2026-12-03: the first version repeated itself
@@ -38,8 +39,11 @@ So this path reads the story, not a neighbourhood:
    together" then states the pieced-together conclusions the sections have not
    told, as hedged readings; each must rest on checked claims from at least two
    passages and pass the check's reading test, or it is dropped.
-5. The short answer is the answer itself in two to four sentences, never a
-   summary of the sections (write.LEAD_LENGTH_RULE). "The story so far doesn't
+5. The short answer opens by the question's form (`answer_form`): a question for
+   one fact gets that fact as its first sentence (and at most two sections); a
+   question about how people are connected gets the relationship named first;
+   anything broader gets one or two sentences of gist, never a scene's detail,
+   and no sentence sharing a fact with the body. "The story so far doesn't
    settle ..." names only a main part of the question that no claim of the answer
    speaks to (`open_questions`); when in doubt, nothing.
 6. A judgement or a comparison (`question_kind`) is planned as the grounds on
@@ -106,7 +110,7 @@ CHARS_PER_TOKEN = 4
 THIN_STEP = 0.85
 # Sections the selection may plan, and what one section may keep and read.
 MAX_SECTIONS = 6
-SECTION_CLAIMS = 12
+SECTION_CLAIMS = 8
 SECTION_CHARS = 18_000
 # Keyword hits for the question's rare or capitalised words: how many, and the share
 # of the books' passages a word may be in and still count as rare (a name, not a
@@ -431,9 +435,18 @@ KIND_RULES = {
 
 def selection_prompt(question: str, story: StoryMap, max_sections: int = MAX_SECTIONS,
                      kind: str = FACTUAL) -> str:
+    rule = KIND_RULES.get(kind, "")
+    if max_sections <= PINPOINT_SECTIONS:
+        rule += PINPOINT_RULE.format(most=max_sections)
     return SELECTION_PROMPT.format(thinned=THINNED_NOTE if story.thinned else "", map=story.text,
                                    question=question, max_sections=max_sections,
-                                   kind_rule=KIND_RULES.get(kind, ""))
+                                   kind_rule=rule)
+
+
+# A question for one fact: the section that gives it, and only the context it needs.
+PINPOINT_RULE = ("- This question asks for one fact. Plan one section, at most {most}: the "
+                 "beats that give the fact, and only the context a reader needs to place it.\n")
+PINPOINT_SECTIONS = 2
 
 
 @dataclass(frozen=True)
@@ -584,7 +597,21 @@ def open_questions(unsettled: Sequence[str], claims: Sequence[Claim], question: 
     return out
 
 
-def retells(text: str, earlier: Sequence[str], share: float = 0.6) -> bool:
+# A sentence whose content words are this share of one earlier sentence's retells it;
+# with a passage in common (the two cite the same text), a lower share is enough.
+# Half the words is where two sentences stop telling different facts about the same
+# people; a shared passage removes the doubt that the overlap is chance.
+RETELL_SHARE = 0.5
+SAME_PASSAGE_SHARE = 0.4
+
+
+def overlap_share(text: str, other: str) -> float:
+    """The share of `text`'s content words that are also in `other`."""
+    mine = content_words(text)
+    return len(mine & content_words(other)) / len(mine) if mine else 0.0
+
+
+def retells(text: str, earlier: Sequence[str], share: float = RETELL_SHARE) -> bool:
     """Whether `text` tells again what one earlier sentence told: at least `share`
     of its content words (and at least three) are in that sentence."""
     mine = content_words(text)
@@ -593,23 +620,62 @@ def retells(text: str, earlier: Sequence[str], share: float = 0.6) -> bool:
     return any(len(mine & content_words(e)) >= max(3, share * len(mine)) for e in earlier)
 
 
-def drop_retold(prose: Sequence[ProseSentence], earlier: Sequence[str],
-                share: float = 0.6) -> tuple[ProseSentence, ...]:
+def retells_sentence(sentence: ProseSentence, earlier: Sequence[ProseSentence]) -> bool:
+    """`retells` for written sentences: also when one earlier sentence cites a
+    passage this one cites and shares SAME_PASSAGE_SHARE of its content words."""
+    mine = content_words(sentence.text)
+    if len(mine) < 3:
+        return False
+    cited = set(sentence.passages)
+    for e in earlier:
+        shared = len(mine & content_words(e.text))
+        if shared >= max(3, RETELL_SHARE * len(mine)):
+            return True
+        if cited & set(e.passages) and shared >= max(2, SAME_PASSAGE_SHARE * len(mine)):
+            return True
+    return False
+
+
+def drop_retold(prose: Sequence[ProseSentence],
+                earlier: Sequence[ProseSentence]) -> tuple[ProseSentence, ...]:
     """`prose` without the fact sentences that retell an earlier sentence: one of
-    `earlier` (the sections before it) or one before it in `prose` itself. A
-    dropped first sentence of a paragraph passes the paragraph mark on. Code's
-    own sentences (no claims) and readings stay."""
+    `earlier` (the sections before it) or one before it in `prose` itself
+    (`retells_sentence`). A dropped first sentence of a paragraph passes the
+    paragraph mark on. Code's own sentences (no claims) and readings stay."""
     out: list[ProseSentence] = []
     told = list(earlier)
     carry = False
     for s in prose:
-        if s.kind == "fact" and s.claims and retells(s.text, told, share):
+        if s.kind == "fact" and s.claims and retells_sentence(s, told):
             carry = carry or s.new_paragraph
             continue
         if carry:
             s, carry = replace(s, new_paragraph=True), False
         out.append(s)
-        told.append(s.text)
+        told.append(s)
+    return tuple(out)
+
+
+# An arc section tells at most this many sentences: what serves the question.
+ARC_MAX_SENTENCES = 6
+
+
+def capped_prose(prose: Sequence[ProseSentence], terms: set[str],
+                 most: int = ARC_MAX_SENTENCES) -> tuple[ProseSentence, ...]:
+    """`prose` cut to `most` sentences by dropping, one at a time, the sentence
+    that serves the question least: the fewest of `terms` (the question's and the
+    section's own words), the later of two that tie. The opening stays, and so
+    does any sentence the next one leans on ("He ...", "Then ...")."""
+    out = list(prose)
+    while len(out) > most:
+        candidates = [i for i in range(1, len(out))
+                      if not (i + 1 < len(out) and write_module.leans_back(out[i + 1].text))]
+        if not candidates:
+            break
+        worst = min(candidates, key=lambda i: (len(content_words(out[i].text) & terms), -i))
+        gone = out.pop(worst)
+        if gone.new_paragraph and worst < len(out):
+            out[worst] = replace(out[worst], new_paragraph=True)
     return tuple(out)
 
 
@@ -883,8 +949,6 @@ class _Written:
 # Two claims whose content words overlap this much (Jaccard) tell one fact, whatever
 # passage each cites: a later section leaves its copy out.
 SAME_CLAIM_OVERLAP = 0.5
-# A sentence whose content words are this share of one earlier sentence's retells it.
-RETELL_SHARE = 0.6
 # How much of each earlier section a later section's writer is shown.
 TOLD_CHARS = 700
 
@@ -921,17 +985,23 @@ def _sentences(sections: Sequence[AnswerSection]) -> list[str]:
     return [p.text for s in sections for p in s.prose]
 
 
+def _prose(sections: Sequence[AnswerSection]) -> list[ProseSentence]:
+    return [p for s in sections for p in s.prose]
+
+
 async def write_arc(arc: Arc, *, question: str, conn, scope: Scope, models,
                     titles: Mapping[str, str], books: Mapping[str, BookInfo],
-                    registry: deep_module.Registry, done: Sequence[AnswerSection] = ()
-                    ) -> _Written:
+                    registry: deep_module.Registry, done: Sequence[AnswerSection] = (),
+                    asked: str = "") -> _Written:
     """One section, written from its own passages with the verified machinery, in
     the answer's numbering. Its writer is told the thread in story order as one
     connected account (write.ARC_LENGTH_RULE) and shown what the earlier sections
     (`done`) told; a claim restating an earlier one, from any passage, is dropped
     (`_unseen_anywhere`), and so is a written sentence that retells an earlier
-    sentence (`drop_retold`). What the passages do not answer is not said here:
-    only the selection may say the story does not settle something."""
+    sentence (`drop_retold`). The section is cut to ARC_MAX_SENTENCES, keeping
+    the sentences that serve the question (`asked`) and the section's focus most
+    (`capped_prose`). What the passages do not answer is not said here: only the
+    selection may say the story does not settle something."""
     evidence = arc_evidence(conn, arc.beats, scope=scope, books=books,
                             max_chars=min(models.evidence_chars, SECTION_CHARS), extra=arc.extra)
     if not evidence.passages:
@@ -950,7 +1020,8 @@ async def write_arc(arc: Arc, *, question: str, conn, scope: Scope, models,
     prose = deep_module.remap_prose(answer.prose, offset, registry.claims) if answer.prose else ()
     if prose:
         prose = deep_module.keep_own(prose, offset + 1, offset + len(claims), registry.claims)
-        prose = unpreambled(drop_retold(prose, _sentences(done), RETELL_SHARE))
+        prose = unpreambled(drop_retold(prose, _prose(done)))
+        prose = capped_prose(prose, content_words(f"{asked} {arc.heading} {arc.focus}", 3))
     text, style = (compose_text(prose), "prose") if prose else (_compose(claims), "claims")
     section = AnswerSection(heading=arc.heading, prose=prose, text=text, claims_start=offset + 1,
                             claims_end=offset + len(claims), style=style, note=answer.note,
@@ -958,11 +1029,44 @@ async def write_arc(arc: Arc, *, question: str, conn, scope: Scope, models,
     return _Written(section, claims, added)
 
 
+# What the short answer gives first, by the question's form (`answer_form`): the
+# gist of the whole arc, the one fact asked for, or the relationship asked about.
+BROAD, PINPOINT, RELATION = "broad", "pinpoint", "relation"
+_LEADS = {BROAD: "lead", PINPOINT: "lead_fact", RELATION: "lead_relation"}
+_RELATION_FORM = re.compile(
+    r"\b(?:connect(?:s|ed|ion|ions)?|relat(?:ed|ion|ions|ionship|ionships)|linked)\b"
+    r"|\bwhat (?:is|was|are|were) [\w'’ .-]+? to [\w'’ .-]+\??\s*$", re.I)
+_BROAD_FORM = re.compile(
+    r"\b(?:everything|all (?:about|we know|you know)|tell me|happen(?:ed|s|ing)?|events?"
+    r"|story of|so far|summar\w*|describe|explain|why|how (?:did|does|do|was|is|has|had))\b",
+    re.I)
+_PINPOINT_FORM = re.compile(
+    r"^\W*(?:what|which|where|when|who|whose|whom|how (?:many|much|old|long))\b", re.I)
+
+
+def answer_form(question: str, kind: str = FACTUAL) -> str:
+    """How the short answer opens: a question about how people are connected
+    (RELATION), a question for one fact, asked with what, which, where, when or
+    who (PINPOINT), or anything broader (BROAD: an event, a whole story, a
+    reason, a judgement or a comparison), whose short answer is the gist."""
+    if kind in (INTERPRETIVE, COMPARISON):
+        return BROAD
+    if _RELATION_FORM.search(question):
+        return RELATION
+    if _BROAD_FORM.search(question):
+        return BROAD
+    return PINPOINT if _PINPOINT_FORM.search(question) else BROAD
+
+
 # The short answer: at most this many sentences, from at most this many claims.
-LEAD_SENTENCES = 4
+LEAD_SENTENCES = {BROAD: 2, PINPOINT: 3, RELATION: 3}
 LEAD_CLAIMS = 30
-# A short-answer sentence that copies this much of one body sentence is a copy.
-COPY_SHARE = 0.8
+# A short-answer sentence sharing this share of its content words with one body
+# sentence tells the same fact: the gist and the body never carry the same one.
+GIST_SHARE = 0.4
+# Words of a question that say what kind of answer it wants, not what it is about.
+_ASKING = frozenset("""name named called kind sort type place time year person people
+thing happen happened really""".split())
 
 
 # Added to a judgement's or comparison's question for the short answer's writer, which
@@ -971,67 +1075,106 @@ FACTS_FOR_JUDGEMENT = (" (Give plainly the facts that bear most on this; the jud
                        "is given separately, so make none.)")
 
 
-def _moved(sections: Sequence[AnswerSection], opening: Sequence[ProseSentence]
-           ) -> list[AnswerSection] | None:
-    """`sections` with `opening` (sentences that open the first prose section, now
-    the short answer) taken out of it, so they are not told twice; None when what
-    would be left opens on a sentence that leans on them, or nothing would be left."""
-    texts = {s.text for s in opening}
+def key_terms(question: str) -> set[str]:
+    """The words of the question that name what it is about."""
+    return content_words(question, 3) - _ASKING
+
+
+def _take(sections: Sequence[AnswerSection], sentence: ProseSentence) -> list[AnswerSection] | None:
+    """`sections` with `sentence` taken out of the one that tells it (it moves to the
+    short answer, so it is told once); None when the sentence after it leans on it,
+    or it is a section's only sentence."""
     out = list(sections)
     for i, section in enumerate(out):
-        if section.style != "prose" or not section.prose or section.prose[0].text not in texts:
+        if sentence not in section.prose:
             continue
-        rest = [p for p in section.prose if p.text not in texts]
-        if not rest or write_module.leans_back(rest[0].text):
+        at = section.prose.index(sentence)
+        rest = list(section.prose[:at] + section.prose[at + 1:])
+        if not rest or (at < len(rest) and write_module.leans_back(rest[at].text)):
             return None
-        rest[0] = replace(rest[0], new_paragraph=True)
+        if at < len(rest) and (sentence.new_paragraph or at == 0):
+            rest[at] = replace(rest[at], new_paragraph=True)
         out[i] = replace(section, prose=tuple(rest), text=compose_text(rest))
         return out
     return None
 
 
+def _arcs_only(sections: Sequence[AnswerSection]) -> list[AnswerSection]:
+    """The arcs' sections, without the readings' (conclusions, the case against)."""
+    return [s for s in sections if s.kind == "section" and s.title not in (PIECE_TITLE, WEIGH_TITLE)]
+
+
+def headings_gist(sections: Sequence[AnswerSection]) -> ProseSentence:
+    """A gist from the section headings, written by code when no sentence stands."""
+    heads = [s.heading for s in _arcs_only(sections)]
+    return ProseSentence(text="In story order: " + "; ".join(heads) + ".", claims=(),
+                         passages=(), new_paragraph=True, kind="limit", short=True)
+
+
 async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: Sequence[Claim],
                       passages: Sequence[Passage], models, *, position: ProseSentence | None = None,
-                      kind: str = FACTUAL, book_titles: Mapping[str, str] | None = None,
+                      kind: str = FACTUAL, form: str = BROAD,
+                      book_titles: Mapping[str, str] | None = None,
                       books: Mapping[str, BookInfo] | None = None
                       ) -> tuple[tuple[ProseSentence, ...], list[AnswerSection]]:
-    """(short answer, sections): two to four checked sentences that give the answer
-    itself (write.LEAD_LENGTH_RULE), never a summary of the sections. A sentence
-    that copies a body sentence is left out. For a question that takes a position,
-    the checked position opens it, and the writer is asked for facts only. When
-    no sentence stands, the first section's opening becomes the short answer and
-    leaves the section (`_moved`), so it is still told once; the sections come
-    back as they are otherwise."""
-    body = [s for s in sections if s.kind == "section"]
+    """(short answer, sections). The short answer is checked prose whose opening
+    depends on the question's `form` (write.LEAD_LENGTH_RULE and its kin):
+    - BROAD: one or two sentences of gist, written with the sections' headings and
+      foci in view. A sentence sharing GIST_SHARE of its words with a body sentence
+      is dropped (the body is the detail; the gist never carries the same fact).
+      With none left, the headings make it (`headings_gist`).
+    - PINPOINT: the first sentence is the fact asked for; RELATION: the
+      relationship itself. That first sentence must name what the question is
+      about (`key_terms`); if it does not, the body sentence that does most is
+      promoted to the short answer (and leaves the body when it can). Later
+      sentences that repeat the body are dropped.
+    For a question that takes a position, the checked position opens it, and the
+    writer is asked for facts only."""
+    body = _arcs_only(sections)
     picked = deep_module._spread(body, LEAD_CLAIMS)
     numbers = [k for _, k in picked]
+    outline = "; ".join(f"{s.heading} ({s.title})" if s.title else s.heading for s in body)
     ask = question + (FACTS_FOR_JUDGEMENT if kind in (INTERPRETIVE, COMPARISON) else "")
+    written_for = (f"{ask} (The sections that follow, in order: {outline}.)"
+                   if form == BROAD and outline else ask)
     got = None
     if numbers:
         try:
             got, _opened = await deep_module.cited_prose_opened(
-                ask, [ask], [claims[k - 1] for k in numbers], passages, models,
-                length="lead", book_titles=dict(book_titles or {}), books=dict(books or {}))
+                written_for, [written_for], [claims[k - 1] for k in numbers], passages, models,
+                length=_LEADS[form], book_titles=dict(book_titles or {}), books=dict(books or {}))
         except Exception:  # noqa: BLE001 -- the sections are written; the short answer is an extra
             log.exception("the story-map short answer failed")
     facts = [replace(s, claims=tuple(numbers[k - 1] for k in s.claims))
              for s in got or () if s.kind == "fact"]
     facts = list(unpreambled(facts))
-    sentences = _sentences(sections)
-    facts = [s for s in facts if not retells(s.text, sentences, COPY_SHARE)]
-    chosen = ([position] if position is not None else []) + facts
-    chosen = chosen[:LEAD_SENTENCES]
+    told = _sentences(sections)
     sections = list(sections)
-    if not chosen and write_module.intro_repair_on():
-        opening = deep_module.section_opening(sections, 2)
-        moved = _moved(sections, opening) if opening else None
-        if moved is not None:
-            chosen, sections = opening, moved
-        else:
-            chosen = opening
-    if not chosen:
-        return (ProseSentence(text=deep_module.NO_SUMMARY_LINE, claims=(), passages=(),
-                              new_paragraph=True, kind="limit", short=True),), sections
+
+    def worst(s: ProseSentence) -> float:
+        return max((overlap_share(s.text, t) for t in told), default=0.0)
+
+    if form == BROAD:
+        fresh = [s for s in facts if worst(s) < GIST_SHARE]
+        chosen = ([position] if position is not None else []) + fresh
+        chosen = chosen[:LEAD_SENTENCES[form] + (1 if position is not None else 0)]
+        if not chosen:
+            chosen = [headings_gist(sections)]
+    else:
+        terms = key_terms(question)
+        if facts and not content_words(facts[0].text, 3) & terms:
+            facts = []  # it does not name what was asked about: the body's answer comes first
+        if not facts:
+            best = max(_prose(body), key=lambda p: (len(content_words(p.text, 3) & terms),
+                                                     -_prose(body).index(p)), default=None)
+            if best is not None and content_words(best.text, 3) & terms:
+                moved = _take(sections, best)
+                facts, sections = [best], (moved if moved is not None else sections)
+        head, rest = facts[:1], [s for s in facts[1:] if worst(s) < GIST_SHARE]
+        chosen = ([position] if position is not None else []) + head + rest
+        chosen = chosen[:LEAD_SENTENCES[form]]
+        if not chosen:
+            chosen = [headings_gist(sections)]
     return tuple(replace(s, new_paragraph=i == 0, short=True, label="")
                  for i, s in enumerate(chosen)), sections
 
@@ -1081,10 +1224,13 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
          detail=f"{story.chapters} chapter{'s' if story.chapters != 1 else ''} · "
                 f"{len(story.beats)} beats" + (f" of {story.total}" if story.thinned else ""))
     emit(on_event, "step", name="plan", state="start", part=None, detail=None)
+    form = answer_form(question, kind)
+    most_sections = PINPOINT_SECTIONS if form == PINPOINT else MAX_SECTIONS
     selection = None
     try:
-        raw = await models.synthesize(selection_prompt(question, story, kind=kind), MapSelection)
-        selection = validate_selection(raw, story)
+        raw = await models.synthesize(selection_prompt(question, story, most_sections, kind=kind),
+                                      MapSelection)
+        selection = validate_selection(raw, story, most_sections)
         if selection is None:
             log.warning("the story-map selection was unusable: %r", raw)
     except Exception:  # noqa: BLE001 -- a failed selection costs this path, not the answer
@@ -1095,6 +1241,12 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     visible = visible_module.restrict(scope.books, sorted({b.book_id for b in story.beats}))
     hits, words = keyword_candidates(conn, question, visible)
     arcs = list(selection.arcs)
+    if kind == FACTUAL:
+        # Narrative arcs are told in story order, whatever order they were planned
+        # in: by each one's earliest moment. (A judgement's grounds and a
+        # comparison's sides keep the planned order.)
+        at = {b.id: i for i, b in enumerate(story.beats)}
+        arcs.sort(key=lambda a: min((at[b.id] for b in a.beats), default=len(at)))
     unsettled = selection.unsettled
     if not arcs and hits:
         # Nothing in the map, but the books name the question's words: those passages.
@@ -1147,7 +1299,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
         try:
             written = await write_arc(arc, question=question, conn=conn, scope=scope,
                                       models=models, titles=titles, books=books,
-                                      registry=registry, done=done)
+                                      registry=registry, done=done, asked=question)
         except Exception as err:  # noqa: BLE001 -- one section failing leaves the others
             log.exception("story-map section %r failed", arc.heading)
             failures.append(err)
@@ -1226,7 +1378,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     short, done = await lead_answer(
         question, done, claims, passages,
         replace(models, spend_ok=deep_module.repair_budget(spend, day_ok, 0)),
-        position=position, kind=kind, book_titles=titles, books=books)
+        position=position, kind=kind, form=form, book_titles=titles, books=books)
     shown = open_questions(unsettled, claims, question, selection.answerable)
     if shown:
         short = (*short, ProseSentence(text=f"{UNSETTLED_LEAD} {'; '.join(shown)}.",
