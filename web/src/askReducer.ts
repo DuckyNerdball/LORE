@@ -1,10 +1,10 @@
-import { STEP_ORDER, type ApiError, type AskEvent, type Claim, type Edge, type Passage, type PlanSection, type ProseSentence, type SearchResult, type Seed, type SectionEvent, type StepName } from "./types";
+import { STEP_ORDER, type ApiError, type AskEvent, type Claim, type DeepStepName, type Edge, type Passage, type PlanSection, type ProseSentence, type SearchResult, type Seed, type SectionEvent, type StepName } from "./types";
 
 // `failed`: a section that could not be written; `skipped`: one not written (nothing found, or the budget).
 export type StepState = "pending" | "running" | "done" | "skipped" | "failed";
 export interface StepView { name: StepName; state: StepState; detail: string | null; startedAt: number | null; doneAt: number | null }
 // The planner row and one row per section of a deep answer, in the order they arrived.
-export interface DeepStepView { kind: "plan" | "recap" | "section"; part: number | null; state: StepState; detail: string | null; startedAt: number | null; doneAt: number | null }
+export interface DeepStepView { kind: DeepStepName; part: number | null; state: StepState; detail: string | null; startedAt: number | null; doneAt: number | null }
 export interface PlanView { scope: string; candidates: number; sections: PlanSection[] }
 // One section of a sectioned answer as it streams in: writing, then done, skipped (budget) or failed.
 export interface SectionView { index: number; kind: "section" | "close"; heading: string;
@@ -55,10 +55,10 @@ function setAt<T>(list: T[], index: number, value: T): T[] {
   return copy;
 }
 
-const isDeepStep = (name: string) => name === "plan" || name === "recap" || name === "section";
+const isDeepStep = (name: string) => name === "plan" || name === "recap" || name === "storymap" || name === "section";
 
 function deepStep(s: AskState, event: Extract<AskEvent, { type: "step" }>): AskState {
-  const kind = event.name as "plan" | "recap" | "section";
+  const kind = event.name as DeepStepName;
   const part = kind === "section" ? event.part : null;
   const at = s.deepSteps.findIndex((d) => d.kind === kind && d.part === part);
   if (event.state === "start") {
