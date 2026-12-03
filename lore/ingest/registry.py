@@ -164,7 +164,14 @@ def book_rows(conn: sqlite3.Connection) -> dict[str, BookInfo]:
     except sqlite3.OperationalError:
         rows = [(r[0], r[1], None, None)
                 for r in conn.execute("SELECT id, title FROM books").fetchall()]
-    return {r[0]: BookInfo(title=r[1], series=r[2], series_index=r[3]) for r in rows}
+    out = {}
+    for r in rows:
+        try:  # the reader's chapter numbers, for every label a model is shown
+            chapters = tuple((c["seq"], c["number"]) for c in story_chapters(conn, r[0]))
+        except sqlite3.OperationalError:
+            chapters = ()
+        out[r[0]] = BookInfo(title=r[1], series=r[2], series_index=r[3], chapters=chapters)
+    return out
 
 
 def chunks_for_book(conn: sqlite3.Connection, book_id: str, *,

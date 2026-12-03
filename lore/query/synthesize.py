@@ -37,7 +37,7 @@ from lore.query import write as write_module
 from lore.query.models import (
     Answer, BookInfo, Claim, EdgeRow, Evidence, Passage, ProseSentence, SectionSpec,
 )
-from lore.query.position import order_passages
+from lore.query.position import chapter_words, order_passages
 from lore.query.write import (
     SHORT_ANSWER_HEADING, Repair, assemble, book_infos, cite_restated, clean_gaps, compose_answer,
     compose_text, coverage_gaps, paragraphs_by_book, part_texts, place_uncited, split_items,
@@ -550,7 +550,8 @@ def _title(book_id: str, book_titles: dict[str, str] | None) -> str:
     return (book_titles or {}).get(book_id) or book_id
 
 
-def _relation_lines(evidence: Evidence, book_titles: dict[str, str] | None) -> list[str]:
+def _relation_lines(evidence: Evidence, book_titles: dict[str, str] | None,
+                    books: dict[str, BookInfo] | None = None) -> list[str]:
     number = {p.chunk_id: p.n for p in evidence.passages}
     lines: list[str] = []
     for edge in evidence.edges:
@@ -559,17 +560,19 @@ def _relation_lines(evidence: Evidence, book_titles: dict[str, str] | None) -> l
             # Its passage was cut by the evidence cap: there is nothing to
             # cite it from, so showing it would invite an uncitable claim.
             continue
-        line = _relation_line(edge, n, book_titles)
+        line = _relation_line(edge, n, book_titles, books)
         if line not in lines:
             lines.append(line)
     return lines
 
 
-def _relation_line(edge: EdgeRow, n: int, book_titles: dict[str, str] | None) -> str:
+def _relation_line(edge: EdgeRow, n: int, book_titles: dict[str, str] | None,
+                   books: dict[str, BookInfo] | None = None) -> str:
     # predicate_raw is the extracted verb phrase. The curated predicate
     # collapses many edges to UNCATEGORIZED and says less than the text did.
     return (f"- {edge.subject} —{edge.predicate_raw}→ {edge.object} [{n}] "
-            f"({_title(edge.book_id, book_titles)}, chapter {edge.chapter_seq})")
+            f"({_title(edge.book_id, book_titles)}"
+            f"{chapter_words(books, edge.book_id, edge.chapter_seq)})")
 
 
 # STORY_ORDER, claims step (2026-10-28): a question about change got claims
@@ -727,7 +730,8 @@ def _passage_block(evidence: Evidence, book_titles: dict[str, str] | None,
                    books: dict[str, BookInfo] | None) -> str:
     if not write_module.STORY_ORDER:
         return "\n\n".join(
-            f"[{p.n}] ({_title(p.book_id, book_titles)}, chapter {p.chapter_seq})\n{p.text}"
+            f"[{p.n}] ({_title(p.book_id, book_titles)}"
+            f"{chapter_words(books, p.book_id, p.chapter_seq)})\n{p.text}"
             for p in evidence.passages)
     order = order_passages(evidence.passages, write_module.book_infos(book_titles, books))
     by_n = {p.n: p for p in evidence.passages}
@@ -760,7 +764,7 @@ def _build_prompt(
     """`role`: what the part is for an interpretive answer (interpret.py): a
     "lens" of an interpretive part, a "beyond" part, or an ordinary "part".
     `section`: the part is a section of a deep answer (deep.py)."""
-    lines = _relation_lines(evidence, book_titles)
+    lines = _relation_lines(evidence, book_titles, write_module.book_infos(book_titles, books))
     relations = _RELATIONS.format(lines="\n".join(lines)) if lines else ""
     passages = _passage_block(evidence, book_titles, books)
     truncation = (
@@ -1171,7 +1175,8 @@ def faithfulness_prompt(
 
     def head(p: Passage) -> str:
         return (order.positions[p.n].label(detail=True) if order
-                else f"{_title(p.book_id, book_titles)}, chapter {p.chapter_seq}")
+                else f"{_title(p.book_id, book_titles)}"
+                     f"{chapter_words(books, p.book_id, p.chapter_seq)}")
 
     shown = "\n\n".join(f"[{p.n}] ({head(p)})\n{p.text}" for p in cited)
     items = []

@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, create_model
 
 from lore.query import interpret
 from lore.query.models import BookInfo, Claim, Passage, ProseSentence
-from lore.query.position import order_passages
+from lore.query.position import chapter_words, order_passages
 from lore.query.sentences import SENTENCE_END
 
 Generate = Callable[[str, type[BaseModel]], Awaitable[BaseModel]]
@@ -1101,7 +1101,8 @@ def writer_prompt(question: str, sub_questions: Sequence[str], claims: Sequence[
     lines = []
     for number, claim in enumerate(claims, start=1):
         p = by_number.get(claim.passage)
-        where = f" ({_title(p.book_id, book_titles)}, chapter {p.chapter_seq})" if p else ""
+        where = (f" ({_title(p.book_id, book_titles)}"
+                 f"{chapter_words(books, p.book_id, p.chapter_seq)})" if p else "")
         lines.append(f"{number}. {claim.text.strip()}{where}\n   quote: {claim.quote.strip()}")
     return WRITER_PROMPT.format(question=question, parts=parts, facts="\n".join(lines))
 
