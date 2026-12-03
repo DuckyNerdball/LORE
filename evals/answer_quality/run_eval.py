@@ -235,7 +235,13 @@ def _place(config, q: dict) -> str | None:
         world = worlds.world_of(conn, row[0])
         if world is None:
             return None
-        if q.get("position") is None:
+        stored = q.get("progress")
+        if stored:
+            # The question's whole reading state: the book being read and any
+            # book of the world not started yet (a later book of a series).
+            set_position(conn, progress_position(world.id, Progress.of(
+                stored.get("reading") or {}, stored.get("unread") or ())))
+        elif q.get("position") is None:
             delete_position(conn, world.id)
         else:
             set_position(conn, progress_position(
