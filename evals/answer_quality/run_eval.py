@@ -104,6 +104,45 @@ def _evidence_only_models(config):
     return dataclasses.replace(models, synthesize=no_answer, check=None)
 
 
+_ON, _OFF = ("on", "true", "1", "yes"), ("off", "false", "0", "no")
+
+
+def _query_modules() -> dict:
+    """Every module of the lore.query package, imported, by short name."""
+    import importlib
+    import pkgutil
+
+    import lore.query as package
+    return {info.name: importlib.import_module(f"lore.query.{info.name}")
+            for info in pkgutil.iter_modules(package.__path__)}
+
+
+def set_switches(specs: list[str] | None) -> dict[str, bool]:
+    """Set lore.query module switches for this run: each spec is NAME=on|off
+    (or module.NAME=on|off when two modules have the name). A switch is a
+    module-level bool in upper case. Returns {"module.NAME": value} of what was
+    set; an unknown name or value stops the run."""
+    if not specs:
+        return {}
+    modules = _query_modules()
+    out: dict[str, bool] = {}
+    for spec in specs:
+        name, _, value = spec.partition("=")
+        name, value = name.strip(), value.strip().lower()
+        if value not in _ON + _OFF:
+            raise SystemExit(f"--switch {spec!r}: give NAME=on or NAME=off")
+        module_name, _, attr = name.rpartition(".")
+        owners = [m for m in ([module_name] if module_name else sorted(modules))
+                  if m in modules and attr.isupper()
+                  and isinstance(getattr(modules[m], attr, None), bool)]
+        if len(owners) != 1:
+            found = "no" if not owners else f"several ({', '.join(owners)}): name one,"
+            raise SystemExit(f"--switch {spec!r}: {found} lore.query switch {attr!r}")
+        setattr(modules[owners[0]], attr, value in _ON)
+        out[f"{owners[0]}.{attr}"] = value in _ON
+    return out
+
+
 def _retrieval(candidate_k: int | None, keyword_k: int | None) -> dict:
     """Override the agent's retrieval settings for this run, and return the
     settings in force, so a comparison runs every arm from the same code."""
@@ -120,7 +159,8 @@ async def run(label: str, only: list[str] | None, qset: str,
               keyword_k: int | None = None,
               gemini_model: str | None = None, trace: bool = False,
               data_dir: Path | None = None, provider: str | None = None,
-              model: str | None = None, depth: str | None = None) -> None:
+              model: str | None = None, depth: str | None = None,
+              switches: list[str] | None = None) -> None:
     if data_dir is not None:
         work = _working_copy(data_dir, label)
         os.environ["LORE_DATA_DIR"] = str(work)
@@ -139,6 +179,9 @@ async def run(label: str, only: list[str] | None, qset: str,
             for step in ("selection", "synthesis")})
     retrieval = _retrieval(candidate_k, keyword_k)
     print(f"retrieval: {retrieval}", flush=True)
+    switched = set_switches(switches)
+    if switched:
+        print(f"switches: {switched}", flush=True)
     questions = json.loads(SETS[qset].read_text())
     if only:
         questions = [q for q in questions if q["id"] in only]
@@ -181,7 +224,8 @@ async def run(label: str, only: list[str] | None, qset: str,
             result = await ask()
         record = {"id": q["id"], "question": q["question"],
                   "seconds": round(time.monotonic() - started, 1),
-                  "retrieval": retrieval, **result}
+                  "retrieval": retrieval, **({"switches": switched} if switched else {}),
+                  **result}
         with out.open("a") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
         if trace:
@@ -278,11 +322,15 @@ def main() -> None:
     parser.add_argument("--model", help="that provider's model id")
     parser.add_argument("--depth", choices=("auto", "focused", "deep"),
                         help="answer depth for questions that set none")
+    parser.add_argument("--switch", action="append", metavar="NAME=on|off",
+                        help="set a lore.query module switch for this run, e.g."
+                             " STORY_MAP=on (module.NAME when the name is not"
+                             " unique); repeatable")
     args = parser.parse_args()
     asyncio.run(run(args.label, args.only, args.qset, args.evidence_only,
                     args.candidate_k, args.keyword_k, args.gemini_model,
                     args.trace, args.data_dir, args.provider, args.model,
-                    args.depth))
+                    args.depth, args.switch))
 
 
 if __name__ == "__main__":
