@@ -315,14 +315,16 @@ class MapModels:
             for n in re.findall(r"^\[(\d+)\]", block, re.M):
                 body = block.split(f"[{n}] (", 1)[1].split("\n", 2)[1]
                 marker = re.search(r"MARK-\w+-\d+", body).group(0)
-                claims.append({"text": f"Event at {marker}.", "passage": int(n),
-                               "quote": body.split(" ", 1)[1][:60].rsplit(" ", 1)[0]})
+                quote = body.split(" ", 1)[1][:60].rsplit(" ", 1)[0]
+                claims.append({"text": f"At {marker}: {quote}.", "passage": int(n),
+                               "quote": quote})
             return Synthesis(can_answer=True, claims=claims)
         if "sentences" in schema.model_fields:
             self.calls.append(("write", prompt))
-            count = len(re.findall(r"^\d+\. ", prompt.split("Facts:")[-1], re.M))
-            return Prose(sentences=[Sentence(text=f"Mira Cole does thing {i + 1}.", claims=[i + 1])
-                                    for i in range(count)])
+            # One sentence per fact, in the fact's own (distinct) words: its quote.
+            quotes = re.findall(r"^\s+quote: (.*)$", prompt.split("Facts:")[-1], re.M)
+            return Prose(sentences=[Sentence(text=self.sentence(q), claims=[i + 1])
+                                    for i, q in enumerate(quotes)])
         self.calls.append(("check", prompt))
         claim_lines = re.findall(r"^\d+\. claim: (.*)$", prompt, re.M)
         lines = re.findall(r"^\d+\. sentence(?: \(\w+\))?: (.*)$", prompt, re.M)
@@ -333,6 +335,9 @@ class MapModels:
             sentence_judgements=[Judgement(claim=i, verdict=(
                 "not_supported" if any(r in line for r in self.reject) else "supported"))
                 for i, line in enumerate(lines, start=1)])
+
+    def sentence(self, quote: str) -> str:
+        return quote.rstrip(".") + "."
 
     def models(self):
         from lore.query.agent import QueryModels
@@ -359,7 +364,7 @@ def two_arcs(prompt, ids):
                              beats=second)],
         connections=[MapConnection(conclusion="Mira Cole appears to trust the man she met.",
                                    beats=[first[0], second[1]])],
-        unsettled=["where Mira was born"])
+        unsettled=["where Mira was born", "what happened before her birth", "the inn's ale"])
 
 
 async def ask(config, scripted, question=QUESTION, **kw):
@@ -397,8 +402,11 @@ async def test_an_answer_from_the_story_map_renders_as_sections_with_claims(
     assert "appears to" in piece.prose[0].text and len(piece.prose[0].passages) >= 2
     # The short answer leads, and the unsettled part is said as a limit, by code.
     assert answer.short_answer and answer.short_answer[0].short
+    # Only the main part of the question no claim speaks to is said to be open, by code:
+    # not the part the answer told (Mira), not a sub-detail of no part of the question.
     assert answer.short_answer[-1].kind == "limit"
-    assert "doesn't settle: where Mira was born" in answer.short_answer[-1].text
+    assert answer.short_answer[-1].text == (
+        "The story so far doesn't settle: what happened before her birth.")
     assert answer.text.startswith("Short answer")
     # Nothing past the position reached any prompt.
     seen = "\n".join(p for k, p in scripted.calls if k != "decompose")
@@ -530,3 +538,239 @@ def test_a_conclusion_is_always_worded_as_an_inference() -> None:
     assert storymap.hedged("He is likely her son.") == "He is likely her son."
     assert storymap.hedged("The boy is her son.") == "The story suggests that the boy is her son."
     assert storymap.hedged("Old Tam is Ren.") == "The story suggests that Old Tam is Ren."
+
+
+# --- round 2: no repeats ------------------------------------------------------------------
+
+from lore.query.models import Claim, ProseSentence  # noqa: E402
+from lore.query.storymap import (  # noqa: E402
+    drop_retold, internal, open_questions, question_kind, retells, unpreambled,
+)
+
+
+def _ps(text, claims=(1,), kind="fact", new_paragraph=False):
+    return ProseSentence(text=text, claims=tuple(claims), passages=(1,), kind=kind,
+                         new_paragraph=new_paragraph)
+
+
+def test_a_sentence_that_retells_an_earlier_one_is_dropped_whatever_passage_it_cites() -> None:
+    earlier = ["Mira Cole married the miller Dorn Vale in the spring at the hollow gate."]
+    prose = (_ps("In the spring Mira Cole married Dorn Vale, the miller, at the hollow gate.",
+                 claims=(7,), new_paragraph=True),
+             _ps("Dorn Vale later left the valley to fight in the northern war.", claims=(8,)),
+             _ps("Dorn Vale left the valley later, to fight in the northern war.", claims=(9,)),
+             _ps("The story suggests the miller married for money.", kind="reading"))
+    kept = drop_retold(prose, earlier)
+    assert [s.claims for s in kept] == [(8,), ()] or [s.text for s in kept] == [
+        "Dorn Vale later left the valley to fight in the northern war.",
+        "The story suggests the miller married for money."]
+    assert kept[0].new_paragraph  # the dropped opener passes its paragraph mark on
+
+
+def test_retells_needs_most_of_the_words_of_one_sentence() -> None:
+    assert retells("Mira Cole trusted Ren Ashby completely.", ["Ren Ashby was trusted by Mira Cole."])
+    assert not retells("Mira Cole met Dorn Vale at the gate.", ["Mira Cole walked the long road."])
+    assert not retells("Mira wept.", ["Mira wept."])  # too short to judge
+
+
+def test_a_claim_restating_an_earlier_section_from_another_passage_is_skipped() -> None:
+    from lore.query.deep import Registry
+    from lore.query.models import Passage
+    registry = Registry()
+    registry.add([Claim(text="Mira Cole married Dorn Vale in the spring.", passage=1,
+                        quote="married in the spring")],
+                 {1: Passage(n=1, chunk_id="c1", book_id="b", chapter_seq=1, text="")})
+    keep = storymap._unseen_anywhere(registry)
+    passages = [Passage(n=1, chunk_id="c9", book_id="b", chapter_seq=5, text="")]
+    got = keep([Claim(text="In the spring Mira Cole married Dorn Vale.", passage=1, quote="q q q q"),
+                Claim(text="Dorn Vale went to the northern war.", passage=1, quote="q q q q")],
+               passages)
+    assert [c.text for c in got] == ["Dorn Vale went to the northern war."]
+    assert keep.dropped == 1
+
+
+class RetellingModels(MapModels):
+    """Every section writer also retells the first fact of the first section, and
+    the short answer copies the sections' sentences one by one."""
+
+    def sentence(self, quote: str) -> str:
+        return quote.rstrip(".") + "."
+
+    async def generate(self, prompt, schema):
+        if "sentences" in getattr(schema, "model_fields", {}) and "Facts:" in prompt:
+            self.calls.append(("write", prompt))
+            quotes = re.findall(r"^\s+quote: (.*)$", prompt.split("Facts:")[-1], re.M)
+            sentences = [Sentence(text=self.sentence(q), claims=[i + 1])
+                         for i, q in enumerate(quotes)]
+            sentences.append(Sentence(text="Old Tam met Mira Cole at the gate of the hollow.",
+                                      claims=[1]))
+            return Prose(sentences=sentences)
+        return await super().generate(prompt, schema)
+
+
+async def test_sections_and_the_short_answer_do_not_retell_each_other(config, story_map_on) -> None:
+    scripted = RetellingModels(two_arcs)
+    answer, _ = await ask(config, scripted)
+    body = [p.text for s in answer.sections for p in s.prose]
+    assert body.count("Old Tam met Mira Cole at the gate of the hollow.") <= 1
+    seen: list[str] = []
+    for s in answer.sections:
+        for p in s.prose:
+            if p.kind == "fact":
+                assert not retells(p.text, seen), p.text
+            seen.append(p.text)
+    # The short answer is a few sentences, and only its first may echo the body.
+    assert len([s for s in answer.short_answer if s.kind != "limit"]) <= storymap.LEAD_SENTENCES
+    assert not any(retells(s.text, body, storymap.COPY_SHARE) for s in answer.short_answer[1:]
+                   if s.kind == "fact")
+    # A later section's writer is shown what the earlier ones told.
+    later = scripted.prompts("write")[1]
+    assert "Already covered in earlier sections:" in later
+    assert "Old Tam met Mira Cole at the gate of the hollow" in later.split("Facts:")[0]
+
+
+async def test_the_short_answer_is_asked_for_the_answer_itself_not_a_summary(
+        config, story_map_on) -> None:
+    scripted = MapModels(two_arcs)
+    await ask(config, scripted)
+    lead = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
+    flat = " ".join(lead[0].split())
+    assert "Write two to four sentences in all" in flat
+    assert "Do not summarise the sections" in flat
+    assert 'No preamble ("On balance"' in flat
+
+
+# --- round 2: what is said to be unsettled ----------------------------------------------------
+
+def test_an_open_question_the_answer_speaks_to_is_not_shown() -> None:
+    claims = [Claim(text="The inn is the Hollow Arms, kept by Dorn Vale.", passage=1,
+                    quote="the Hollow Arms")]
+    q = "What is the name of the inn, and who keeps it?"
+    assert open_questions(["the inn's name", "who keeps the inn"], claims, q, True) == []
+    # Answerable: a phrase about no part of the question is a sub-detail, never shown.
+    assert open_questions(["the colour of the sign"], claims, q, True) == []
+    # Not answerable: a phrase no claim speaks to is shown.
+    assert open_questions(["the colour of the sign"], claims, q, False) == ["the colour of the sign"]
+    assert open_questions(["what the map never states"], [], q, False) == []
+
+
+# --- round 2: plain statements, no preamble, no internal words --------------------------------
+
+def test_a_preamble_is_stripped_from_a_fact_sentence_and_a_map_sentence_dropped() -> None:
+    got = unpreambled((_ps("On balance, Mira Cole trusted Ren."), _ps("In short, she left."),
+                       _ps("Her birth is never stated in the story map."),
+                       _ps("On balance, the story suggests she was wrong.", kind="reading")))
+    assert [s.text for s in got] == ["Mira Cole trusted Ren.", "She left.",
+                                     "On balance, the story suggests she was wrong."]
+
+
+def test_internal_words_are_caught_and_the_books_own_maps_and_beats_are_not() -> None:
+    for text in ("not stated in the map", "beyond the map's end", "no beat confirms it",
+                 "the story map", "see b12", "beat ids"):
+        assert internal(text), text
+    for text in ("a convict's map of a buried hoard", "he beat the drum", "she beat him at cards",
+                 "the map of the fort", "221B"):
+        assert not internal(text), text
+
+
+async def test_no_internal_word_reaches_the_answer(config, story_map_on) -> None:
+    def leaky(prompt, ids):
+        got = two_arcs(prompt, ids)
+        got.sections[1].heading = "What the map shows next"
+        got.unsettled = ["her age, never given in the map", "what happened before her birth"]
+        got.connections.append(MapConnection(conclusion="No beat says so, but b3 is b4.",
+                                             beats=got.connections[0].beats))
+        return got
+    answer, _ = await ask(config, MapModels(leaky))
+    text = answer.text + " ".join(s.heading + " " + s.title for s in answer.sections)
+    assert not internal(text), text
+    assert "The long road together" not in text  # the leaky heading gave way to its focus
+    assert "Where they walk" in text
+
+
+def test_the_writer_is_told_to_state_plainly() -> None:
+    from lore.query.write import ARC_LENGTH_RULE
+    flat = " ".join(ARC_LENGTH_RULE.split())
+    assert 'no "appears to", "seems" or "suggests"' in flat and "no preamble" in flat
+
+
+def test_the_selection_prompt_puts_an_event_s_outcome_and_means_first(config) -> None:
+    story, _ = _map(config)
+    flat = " ".join(storymap.selection_prompt("What happened at the gate?", story).split())
+    assert "the first section must carry the event's outcome" in flat
+    assert "how it was done (the trick, the weapon, the means)" in flat
+    assert 'never use the words "map", "beat" or "id"' in flat
+
+
+# --- round 2: judgements and comparisons --------------------------------------------------
+
+def test_question_kind() -> None:
+    assert question_kind("Compare Mira and Ren.") == "comparison"
+    assert question_kind("Which of them is closer to the truth?") == "comparison"
+    assert question_kind("Is Ren a good man?", ["interpretive"]) == "interpretive"
+    assert question_kind("Who is Ren?", ["factual"]) == "factual"
+
+
+def test_the_selection_is_told_how_to_plan_a_judgement_and_a_comparison(config) -> None:
+    story, _ = _map(config)
+    judge = " ".join(storymap.selection_prompt("Is Ren good?", story, kind="interpretive").split())
+    assert "the grounds on each side" in judge and '"position"' in judge and '"counter"' in judge
+    compare = " ".join(storymap.selection_prompt("Compare them.", story, kind="comparison").split())
+    assert "one per person or thing compared" in compare and '"position"' in compare
+    plain = storymap.selection_prompt("Who is Ren?", story)
+    assert '"position"' not in plain
+
+
+class JudgingModels(MapModels):
+    """The decomposer finds an interpretive part with lenses (the old lens path)."""
+
+    async def decompose(self, prompt, schema):
+        self.calls.append(("decompose", prompt))
+        return schema.model_validate({"sub_questions": [{
+            "question": "Is Ren Ashby a good man?", "kind": "interpretive", "stance": "verdict",
+            "lenses": [{"question": "What does Ren do for Mira?", "label": "For Mira"},
+                       {"question": "What does Ren hide?", "label": "Secrets"}]}],
+            "depth": "deep"})
+
+
+def judged(prompt, ids):
+    got = two_arcs(prompt, ids)
+    first, second = got.sections[0].beats, got.sections[1].beats
+    got.connections = []
+    got.position = MapConnection(conclusion="On the evidence so far, Ren appears to be kind to Mira.",
+                                 beats=[first[0], second[1]])
+    got.counter = MapConnection(conclusion="Ren seems to hide who he is from Mira.",
+                                beats=[first[1], second[0]])
+    return got
+
+
+async def test_a_judgement_is_answered_from_the_story_map_with_a_position_and_its_counter(
+        config, story_map_on) -> None:
+    scripted = JudgingModels(judged)
+    answer, _ = await ask(config, scripted, question="Is Ren Ashby a good man?")
+    assert answer.template == "storymap"
+    assert "This question asks for a judgement" in scripted.prompts("selection")[0]
+    # The checked position opens the short answer; the counter-case closes the answer.
+    assert answer.short_answer[0].kind == "reading"
+    assert "kind to Mira" in answer.short_answer[0].text
+    assert answer.sections[-1].heading == "The case against"
+    assert [p.kind for p in answer.sections[-1].prose] == ["reading"]
+    assert "hide who he is" in answer.sections[-1].prose[0].text
+    # The position is said once: in the short answer, not again in a section.
+    assert not any("kind to Mira" in p.text for s in answer.sections for p in s.prose)
+
+
+async def test_a_comparison_is_answered_from_the_story_map(config, story_map_on) -> None:
+    scripted = JudgingModels(judged)
+    answer, _ = await ask(config, scripted, question="Compare Ren Ashby and Mira Cole.")
+    assert answer.template == "storymap"
+    assert "This question compares" in scripted.prompts("selection")[0]
+    assert answer.sections[-1].heading == storymap.WEIGH_HEADING["comparison"]
+
+
+async def test_a_judgement_whose_position_fails_the_check_has_no_position(
+        config, story_map_on) -> None:
+    scripted = JudgingModels(judged, reject=("kind to Mira",))
+    answer, _ = await ask(config, scripted, question="Is Ren Ashby a good man?")
+    assert answer.template == "storymap"
+    assert not any("kind to Mira" in s.text for s in answer.short_answer)

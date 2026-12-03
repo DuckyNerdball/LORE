@@ -1074,7 +1074,12 @@ def _new_prompt_texts() -> str:
                       synthesize_module.ARC_CONTEXT, synthesize_module._ARC_TIMELINE_BLOCK,
                       __import__('lore.query.storymap', fromlist=['x']).SELECTION_PROMPT,
                       __import__('lore.query.storymap', fromlist=['x']).THINNED_NOTE,
-                      __import__('lore.query.storymap', fromlist=['x']).SHORT_LEAD,
+                      __import__('lore.query.storymap', fromlist=['x']).KIND_RULES[
+                          __import__('lore.query.storymap', fromlist=['x']).INTERPRETIVE],
+                      __import__('lore.query.storymap', fromlist=['x']).KIND_RULES[
+                          __import__('lore.query.storymap', fromlist=['x']).COMPARISON],
+                      __import__('lore.query.storymap', fromlist=['x']).WEIGH_TITLE,
+                      write_module.LEAD_LENGTH_RULE,
                       __import__('lore.query.storymap', fromlist=['x']).PIECE_HEADING,
                       __import__('lore.query.storymap', fromlist=['x']).PIECE_TITLE))
 

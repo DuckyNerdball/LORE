@@ -663,7 +663,7 @@ async def _deep(conn, kuzu, lance, question, models, vector, plan, scopes, neare
 
 
 async def _storymap(conn, kuzu, lance, question, models, vector, scopes, nearest, titles,
-                    books, on_event) -> Answer | None:
+                    books, on_event, kind: str = "factual") -> Answer | None:
     """The story-map answer (storymap.py), or None when it does not apply: the
     question is about more than one world (or none near it), or the story map
     path found nothing to write. The caller then answers in the ordinary way."""
@@ -677,7 +677,7 @@ async def _storymap(conn, kuzu, lance, question, models, vector, scopes, nearest
     named = books_named(question, ctx.titles)
     return await storymap_module.answer_storymap(
         conn, kuzu, lance, question, models, scope=scope, titles=ctx.titles, books=books,
-        named_ids=ctx.named_in_question, book_ids=named or None, on_event=on_event)
+        named_ids=ctx.named_in_question, book_ids=named or None, kind=kind, on_event=on_event)
 
 
 async def _recap(conn, kuzu, lance, question, models, vector, recap, scopes, nearest, titles,
@@ -892,11 +892,14 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
                                 scopes, nearest, titles, books, on_event)
         if recapped is not None:
             return recapped
-    if storymap_module.STORY_MAP and not shaped_plan:
+    if storymap_module.STORY_MAP:
         # The whole visible story, read once, then written up as the arcs that
-        # answer the question; plain models: it announces its own steps.
+        # answer the question: for a judgement or a comparison, the grounds on
+        # each side and a position; plain models: it announces its own steps.
+        kind = storymap_module.question_kind(
+            question, [p.kind for p in plan.parts] if plan is not None else [])
         mapped = await _storymap(conn, kuzu, lance, question, plain_models, vector, scopes,
-                                 nearest, titles, books, on_event)
+                                 nearest, titles, books, on_event, kind=kind)
         if mapped is not None:
             return mapped
     if decompose_module.DEEP and depth == "deep" and not shaped_plan:

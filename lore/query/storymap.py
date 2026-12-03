@@ -29,13 +29,26 @@ So this path reads the story, not a neighbourhood:
    order. Rare or capitalised words of the question are also looked up by keyword
    (lore/query/keyword.py), so a person no beat names is still found.
 4. Writing: each section through the verified machinery (synthesize with an "arc"
-   section): quoted claims, the faithfulness check, a writer told to tell the
-   thread in story order as one connected account, and the registry's dedupe so
-   no fact is written twice. "Putting it together" then states the pieced-together
-   conclusions as hedged readings; each must rest on checked claims from at
-   least two passages and pass the check's reading test, or it is dropped.
-5. The short answer leads with the central facts. "The story so far doesn't
-   settle ..." is said only for what the selection found no beat for.
+   section): quoted claims, the faithfulness check, and a writer told to tell the
+   thread in story order as one connected account, plainly, with no preamble.
+   Nothing is told twice (graded 2026-12-03: the first version repeated itself
+   throughout): a claim restating an earlier section's, from any passage, is
+   dropped; a later writer is shown what the earlier sections told; and a written
+   sentence that retells an earlier one is dropped (`drop_retold`). "Putting it
+   together" then states the pieced-together conclusions the sections have not
+   told, as hedged readings; each must rest on checked claims from at least two
+   passages and pass the check's reading test, or it is dropped.
+5. The short answer is the answer itself in two to four sentences, never a
+   summary of the sections (write.LEAD_LENGTH_RULE). "The story so far doesn't
+   settle ..." names only a main part of the question that no claim of the answer
+   speaks to (`open_questions`); when in doubt, nothing.
+6. A judgement or a comparison (`question_kind`) is planned as the grounds on
+   each side (or one section per side or contrast), with a position and the
+   strongest case against it, both checked as readings: the position opens the
+   short answer and the counter-case closes the answer.
+
+LORE's own words ("the map", a beat, a beat id) never reach the reader: the
+selection is told not to use them, and code drops what does (`internal`).
 
 With no beats in scope, or a selection that fails, the caller answers the
 ordinary way. Faithfulness is as everywhere else: beats and the selection only
@@ -62,6 +75,7 @@ from lore.query import deep as deep_module
 from lore.query import interpret
 from lore.query import recap as recap_module
 from lore.query import visible as visible_module
+from lore.query import write as write_module
 from lore.query.events import EDGES_PER_PART_CAP, edge_key, emit
 from lore.query.keyword import KeywordIndex, query_terms
 from lore.query.models import (
@@ -72,7 +86,7 @@ from lore.query.position import order_passages
 from lore.query.scope import Scope
 from lore.query.synthesize import (
     CHECK_SKIPPED_NOTE, Synthesis, _build_prompt, _capped, _collapse, _compose, _normalise,
-    _segments, _segments_in, check_answer, synthesize, verify_claims,
+    _numbers, _overlap, _segments, _segments_in, check_answer, synthesize, verify_claims,
 )
 from lore.query.timeline import coverage_order, order_beats
 from lore.query.write import Sentence, compose_sections, compose_text
@@ -112,8 +126,6 @@ PIECE_TITLE = "What the story implies but does not say outright"
 UNSETTLED_LEAD = "The story so far doesn't settle:"
 # Said in a section heading when the keyword search alone found the passages.
 KEYWORD_HEADING = "What the story says about {names}"
-SHORT_LEAD = (" (Lead with the central facts the sections establish: who the people are, what "
-              "they are to each other, and what they did or hid, before anything else.)")
 
 
 # --- the map -------------------------------------------------------------------------------
@@ -307,11 +319,32 @@ class MapSelection(BaseModel):
     answerable: bool = False
     sections: list[MapSection] = []
     connections: list[MapConnection] = []
+    # An interpretive or comparison question only: the position the story's
+    # evidence supports, and the strongest case against it.
+    position: MapConnection = MapConnection()
+    counter: MapConnection = MapConnection()
     unsettled: list[str] = []
 
 
+# What a question asks for, as the selection is told to plan it.
+FACTUAL, INTERPRETIVE, COMPARISON = "factual", "interpretive", "comparison"
+_COMPARISON = re.compile(r"\b(?:compare[sd]?|comparing|comparison|contrast|versus|vs\.?"
+                         r"|differ(?:s|ent|ence|ences)?|which of (?:them|the two|these)"
+                         r"|alike|similar(?:ity|ities)?)\b", re.I)
+
+
+def question_kind(question: str, part_kinds: Sequence[str] = ()) -> str:
+    """"comparison" when the question compares (its words say so), "interpretive"
+    when the decomposer found an interpretive or beyond part, else "factual"."""
+    if _COMPARISON.search(question):
+        return COMPARISON
+    if any(k in ("interpretive", "beyond") for k in part_kinds):
+        return INTERPRETIVE
+    return FACTUAL
+
+
 SELECTION_PROMPT = """You are planning a detailed answer to a reader's question about a story,
-from a map of the story so far.
+from a map of the part of the story the reader has read.
 
 The map lists the recorded story beats the reader has read, in story order,
 under chapter markers. Each beat has a short id (such as b12) and one sentence
@@ -329,9 +362,9 @@ Return JSON with:
 - "answerable": true when beats in the map answer the question, even in part;
   false when no beat bears on it.
 - "sections": 1 to {max_sections} sections that answer the question as narrative
-  arcs, in story order. A focused question (who someone is, one event, one
-  relationship) gets 1 or 2 sections; a broad one (everything about someone, how
-  several people are connected) gets more. Each section has:
+  arcs, in story order. A focused question (who someone is, one fact, one event,
+  one relationship) gets 1 or 2 sections; a broad one (everything about someone,
+  how several people are connected) gets more. Each section has:
   - "heading": at most 8 words that name what happens in the arc, such as "A
     forged letter and a hasty marriage"; never a bare category such as
     "Identity", "Family" or "Relationships".
@@ -346,25 +379,58 @@ Return JSON with:
   example, that two descriptions in different chapters name one person). Each
   has "conclusion" (one sentence, worded as an inference: "appears to", "the
   story strongly suggests") and "beats" (at least two ids it rests on). Give
-  none when there is none, and never one the beats do not support.
-- "unsettled": the parts of the question that no beat in the map bears on, each
-  a short phrase. Empty when the map covers the question.
+  none when there is none, never one the beats do not support, and never one
+  that only repeats what a beat states outright.
+{kind_rule}- "unsettled": only the main parts of the question that no beat in the map bears
+  on at all, each a short phrase. Leave it empty when the map answers the
+  question, and never list a detail the sections give or one you are unsure of.
 
 Rules:
 - Put the central facts first in importance: what the question most needs
   (who people are, what they are to each other, their secrets, what they did and
   hid) matters more than how often someone appears. Leave out beats that are
   incidental to the question.
+- For a question about an event, the first section must carry the event's
+  outcome (who died, was hurt, escaped, was taken or found) and how it was done
+  (the trick, the weapon, the means), before any background.
+- For a question that asks for one fact (a name, a place, a person), the first
+  section must hold the beat that gives that fact.
 - No beat in two sections.
 - Use only ids from the map.
+- Write every heading, focus, conclusion and phrase about the story itself:
+  never use the words "map", "beat" or "id" in them.
 """
 THINNED_NOTE = ("\nThe story is long, so the map shows every beat that names the question's "
                 "people or words and an even sample of the others.\n")
+# The kinds of question that take a position: what the selection adds for them.
+_POSITION_FIELDS = """- "position": one or two sentences that answer the question as asked, taking a
+  position the beats support ({position}), worded as a reading ("the story
+  suggests", "on what the story shows"), with "beats": the ids it rests on, from
+  both sides. Never decide it from outside knowledge.
+- "counter": the strongest case against that position, worded the same way,
+  with "beats": the ids it rests on. Empty when the beats give none.
+"""
+KIND_RULES = {
+    FACTUAL: "",
+    INTERPRETIVE: ("- This question asks for a judgement. Make the sections the grounds on each "
+                   "side: what the people do, say, choose and hide that bears on it, one arc per "
+                   "ground, so a reader sees the case for and the case against.\n"
+                   + _POSITION_FIELDS.format(position="which way the evidence leans, or that it "
+                                             "is evenly split")),
+    COMPARISON: ("- This question compares. Make the sections one per person or thing compared, "
+                 "or one per contrast between them, each built on beats about both where it can "
+                 "be.\n"
+                 + _POSITION_FIELDS.format(position="how they compare: who is more, or does "
+                                           "more, of what the question asks, and how they "
+                                           "differ")),
+}
 
 
-def selection_prompt(question: str, story: StoryMap, max_sections: int = MAX_SECTIONS) -> str:
+def selection_prompt(question: str, story: StoryMap, max_sections: int = MAX_SECTIONS,
+                     kind: str = FACTUAL) -> str:
     return SELECTION_PROMPT.format(thinned=THINNED_NOTE if story.thinned else "", map=story.text,
-                                   question=question, max_sections=max_sections)
+                                   question=question, max_sections=max_sections,
+                                   kind_rule=KIND_RULES.get(kind, ""))
 
 
 @dataclass(frozen=True)
@@ -387,9 +453,29 @@ class Selection:
     arcs: tuple[Arc, ...]
     inferences: tuple[Inference, ...] = ()
     unsettled: tuple[str, ...] = ()
+    position: Inference | None = None
+    counter: Inference | None = None
 
 
 _SID = re.compile(r"[bB]?\s*(\d+)")
+# The words of LORE's own machinery that must never reach the reader: "the map",
+# a beat (the noun) and a beat id. A book's own map ("a map of the fort") and the
+# verb ("he beat the drum") are left alone.
+INTERNAL = re.compile(
+    r"\bstory[- ]map\b|\b(?:in|from|beyond|before|after|past|outside) the map\b"
+    r"|\bthe map'?s (?:end|coverage|start|scope|beats?)\b"
+    r"|\b(?:no|any|every|these|those|other) beats?\b(?!\s+(?:him|her|them|it|his|their))"
+    r"|\bbeat ids?\b|\bbeats? (?:in|of) the map\b|\b[bB]\d{1,5}\b", re.I)
+
+
+# Stricter, for the selection's own phrases (an unsettled item, a conclusion): any
+# "map" or "beat" there is about the map, not the book.
+MACHINE_WORDS = re.compile(r"\b(?:maps?|beats?)\b", re.I)
+
+
+def internal(text: str) -> bool:
+    """Whether `text` speaks of LORE's own machinery (the map, its beats, their ids)."""
+    return bool(INTERNAL.search(text or ""))
 
 
 def _sids(values, story: StoryMap) -> list[str]:
@@ -402,12 +488,31 @@ def _sids(values, story: StoryMap) -> list[str]:
     return out
 
 
+def _plain(text: str, limit: int = deep_module.MAX_HEADING_CHARS) -> str:
+    """A selection-written heading or focus, cleaned; "" when it speaks of the map."""
+    text = deep_module.clean_heading(text, limit)
+    return "" if internal(text) else text
+
+
+def _inference(item, story: StoryMap, order: Mapping[str, int]) -> Inference | None:
+    if item is None:
+        return None
+    mine = _sids(getattr(item, "beats", None), story)
+    text = " ".join(str(getattr(item, "conclusion", "") or "").split())
+    if len(mine) < 2 or not text or internal(text) or MACHINE_WORDS.search(text):
+        return None
+    return Inference(text, tuple(sorted((story.ids[s] for s in mine), key=lambda b: order[b.id])))
+
+
 def validate_selection(raw, story: StoryMap, max_sections: int = MAX_SECTIONS) -> Selection | None:
     """The selection as the answer may use it, or None when the reply is unusable
-    (not the schema, or sections none of which rests on a beat of the map). Unknown ids are dropped; a beat already in an earlier
-    section is dropped from a later one; a section left with no beat is dropped,
-    and the plan is cut to `max_sections`. A section's beats are put in story
-    order. A connection keeps only known ids and needs at least two beats."""
+    (not the schema, or sections none of which rests on a beat of the map).
+    Unknown ids are dropped; a beat already in an earlier section is dropped from
+    a later one; a section left with no beat is dropped, and the plan is cut to
+    `max_sections`. A section's beats are put in story order. A connection (and a
+    position or counter-case) keeps only known ids and needs at least two beats.
+    Nothing that speaks of the map itself is kept: such a heading gives way to
+    its focus, and such a conclusion or unsettled phrase is dropped."""
     if not isinstance(raw, MapSelection):
         return None
     order = {b.id: i for i, b in enumerate(story.beats)}
@@ -415,26 +520,116 @@ def validate_selection(raw, story: StoryMap, max_sections: int = MAX_SECTIONS) -
     arcs: list[Arc] = []
     for item in raw.sections:
         mine = [s for s in _sids(item.beats, story) if s not in used]
-        heading = deep_module.clean_heading(item.heading or item.focus)
+        focus = _plain(item.focus, deep_module.MAX_FOCUS_CHARS)
+        heading = _plain(item.heading) or _plain(item.focus)
         if not mine or not heading:
             continue
         used.update(mine)
         beats = sorted((story.ids[s] for s in mine), key=lambda b: order[b.id])
-        arcs.append(Arc(deep_module.capitalise(heading),
-                        deep_module.clean_heading(item.focus, deep_module.MAX_FOCUS_CHARS) or heading,
-                        tuple(beats)))
-    inferences = []
-    for item in raw.connections:
-        mine = _sids(item.beats, story)
-        text = " ".join(str(item.conclusion or "").split())
-        if len(mine) >= 2 and text:
-            inferences.append(Inference(text, tuple(sorted((story.ids[s] for s in mine),
-                                                           key=lambda b: order[b.id]))))
+        arcs.append(Arc(deep_module.capitalise(heading), focus or heading, tuple(beats)))
     if raw.sections and not arcs:
         return None  # sections, but none on a beat of the map: not a usable reply
-    unsettled = tuple(dict.fromkeys(" ".join(str(u).split()) for u in raw.unsettled if str(u).strip()))
+    inferences = [i for i in (_inference(c, story, order) for c in raw.connections) if i]
+    unsettled = tuple(dict.fromkeys(
+        " ".join(str(u).split()) for u in raw.unsettled
+        if str(u).strip() and not internal(str(u)) and not MACHINE_WORDS.search(str(u))))
     return Selection(bool(raw.answerable), tuple(arcs[:max(max_sections, 0)]),
-                     tuple(inferences[:MAX_INFERENCES]), unsettled)
+                     tuple(inferences[:MAX_INFERENCES]), unsettled,
+                     _inference(raw.position, story, order), _inference(raw.counter, story, order))
+
+
+# --- what the answer may say it leaves open, and what it already said ------------------------
+
+_STOP = frozenset("""about after again also among an and any are because been before being both
+but can could did does doing done down during each else even ever every from further had has
+have having her here hers him his how into its itself just more most much must never nor not now
+off once only other ought our ours out over own same she should some such than that the their
+theirs them then there these they this those through too under until upon very was were what
+when where whether which while who whom whose why will with would you your yet whom story
+reader question answer passages passage settled settle unsettled named name never given exactly
+outright stated states state book books chapter chapters""".split())
+
+
+def content_words(text: str, shortest: int = 4) -> set[str]:
+    """Lower-cased words of `shortest` or more letters, function words left out, a
+    possessive "'s" and a plural or verb "s" dropped: what two sentences must share
+    to tell one fact."""
+    words = (re.sub(r"(?:['’]s|(?<=[^s])s)$", "", w)
+             for w in re.findall(r"[^\W\d_][\w'’]*", (text or "").casefold()))
+    return {w for w in words if len(w) >= shortest and w not in _STOP}
+
+
+def open_questions(unsettled: Sequence[str], claims: Sequence[Claim], question: str,
+                   answerable: bool) -> list[str]:
+    """The unsettled phrases the answer may show. When in doubt, none: a phrase
+    is shown only when no claim of the answer shares a word with it (the answer
+    may well have told it), and, when the selection found the question
+    answerable, only when it is a main part of the question (it shares a word
+    with the question), never a sub-detail. A phrase that speaks of the map is
+    never shown."""
+    said = (set().union(*(content_words(f"{c.text} {c.quote}", 3) for c in claims))
+            if claims else set())
+    asked = content_words(question, 3)
+    out = []
+    for item in unsettled:
+        words = content_words(item, 3)
+        if not words or internal(item) or MACHINE_WORDS.search(item) or words & said:
+            continue
+        if answerable and not words & asked:
+            continue
+        out.append(item)
+    return out
+
+
+def retells(text: str, earlier: Sequence[str], share: float = 0.6) -> bool:
+    """Whether `text` tells again what one earlier sentence told: at least `share`
+    of its content words (and at least three) are in that sentence."""
+    mine = content_words(text)
+    if len(mine) < 3:
+        return False
+    return any(len(mine & content_words(e)) >= max(3, share * len(mine)) for e in earlier)
+
+
+def drop_retold(prose: Sequence[ProseSentence], earlier: Sequence[str],
+                share: float = 0.6) -> tuple[ProseSentence, ...]:
+    """`prose` without the fact sentences that retell an earlier sentence: one of
+    `earlier` (the sections before it) or one before it in `prose` itself. A
+    dropped first sentence of a paragraph passes the paragraph mark on. Code's
+    own sentences (no claims) and readings stay."""
+    out: list[ProseSentence] = []
+    told = list(earlier)
+    carry = False
+    for s in prose:
+        if s.kind == "fact" and s.claims and retells(s.text, told, share):
+            carry = carry or s.new_paragraph
+            continue
+        if carry:
+            s, carry = replace(s, new_paragraph=True), False
+        out.append(s)
+        told.append(s.text)
+    return tuple(out)
+
+
+# A preamble the reader does not need before the answer; stripped from fact sentences.
+_PREAMBLE = re.compile(
+    r"^(?:on balance|all in all|in short|in sum|in summary|overall|taken together|in the end"
+    r"|ultimately|essentially|in essence|to sum up|simply put)\s*,\s*", re.I)
+
+
+def unpreambled(prose: Sequence[ProseSentence]) -> tuple[ProseSentence, ...]:
+    """Fact sentences without an opening preamble ("On balance, ..."), and no
+    sentence that speaks of the map itself (the writer's text, checked as it is;
+    removing a preamble adds nothing to it)."""
+    out = []
+    for s in prose:
+        if internal(s.text):
+            continue
+        if s.kind == "fact":
+            text = _PREAMBLE.sub("", s.text)
+            if text != s.text and text:
+                s = replace(s, text=text[0].upper() + text[1:])
+        out.append(s)
+    return tuple(out)
 
 
 # --- keyword candidates --------------------------------------------------------------------
@@ -558,7 +753,7 @@ def arc_evidence(conn: sqlite3.Connection, beats: Sequence[Beat], *, scope: Scop
                     timelines=(line,) if line else ())
 
 
-# --- putting it together -------------------------------------------------------------------
+# --- readings: what the story implies, and a position --------------------------------------
 
 _HEDGE = re.compile(r"\b(?:likely|probably|apparently|presumably|possibly|evidently)\b", re.I)
 _LOWER_START = frozenset("the a an he she they his her their it its this that these those".split())
@@ -576,62 +771,98 @@ def hedged(text: str) -> str:
     return f"The story suggests that {first} {rest}".strip()
 
 
-async def piece_together(question: str, inferences: Sequence[Inference], *, conn, scope: Scope,
-                         books: Mapping[str, BookInfo], titles: Mapping[str, str], models,
-                         registry: deep_module.Registry, max_chars: int = SECTION_CHARS,
-                         ) -> tuple[AnswerSection | None, list[Claim], list[Passage]]:
-    """The "Putting it together" section: each conclusion the selection pieced
-    together, as a hedged reading that cites checked claims from at least
-    MIN_INFERENCE_PASSAGES passages of its own beats. One claims call over those
-    passages and one check (the claims, and each reading by the check's reading
-    test); a conclusion whose claims or reading fail is dropped. (None, [], [])
-    when none stands, or there is no check to judge them."""
-    if not inferences or models.check is None:
-        return None, [], []
-    beats = list(dict.fromkeys(b for inf in inferences for b in inf.beats))
+@dataclass
+class Readings:
+    """Checked readings, in the answer's numbering: for each item asked (by its
+    index), the sentence that stood, if any; and the claims and passages added."""
+
+    standing: dict[int, ProseSentence] = field(default_factory=dict)
+    claims: list[Claim] = field(default_factory=list)
+    added: list[Passage] = field(default_factory=list)
+    start: int = 0  # the first claim number added; 0 when none
+
+
+async def checked_readings(question: str, items: Sequence[Inference], *, conn, scope: Scope,
+                           books: Mapping[str, BookInfo], titles: Mapping[str, str], models,
+                           registry: deep_module.Registry,
+                           max_chars: int = SECTION_CHARS) -> Readings:
+    """Each item (a conclusion the story implies, a position, a counter-case) as a
+    hedged reading that cites checked claims from at least MIN_INFERENCE_PASSAGES
+    passages of its own beats. One claims call over those passages, and one check
+    (the claims, and each reading by the check's reading test); an item whose
+    reading or claims fail is dropped. Nothing stands without a check."""
+    out = Readings()
+    if not items or models.check is None:
+        return out
+    beats = list(dict.fromkeys(b for item in items for b in item.beats))
     evidence = arc_evidence(conn, beats, scope=scope, books=books, max_chars=max_chars)
     if len(evidence.passages) < MIN_INFERENCE_PASSAGES:
-        return None, [], []
-    focus = "the facts these conclusions rest on: " + "; ".join(i.conclusion for i in inferences)
+        return out
+    focus = "the facts these conclusions rest on: " + "; ".join(i.conclusion for i in items)
     spec = SectionSpec(part_of=question, max_claims=INFERENCE_CLAIMS, length="arc", focus=focus)
     result = await models.synthesize(
         _build_prompt(question, evidence, dict(titles), books=dict(books), section=spec), Synthesis)
     kept = _collapse(verify_claims(_capped(result, INFERENCE_CLAIMS), evidence.passages)[0])
     chunk_of = {p.n: p.chunk_id for p in evidence.passages}
-    readings: list[Sentence] = []
-    for inf in inferences:
-        mine = {b.chunk_id for b in inf.beats}
-        mine |= {c for b in inf.beats for c in _neighbours(b.chunk_id)}
+    asked: list[tuple[int, Sentence]] = []
+    for index, item in enumerate(items):
+        mine = {b.chunk_id for b in item.beats}
+        mine |= {c for b in item.beats for c in _neighbours(b.chunk_id)}
         cited = [k for k, c in enumerate(kept, start=1) if chunk_of.get(c.passage) in mine]
         if len({kept[k - 1].passage for k in cited}) >= MIN_INFERENCE_PASSAGES:
-            readings.append(Sentence(text=hedged(inf.conclusion), claims=cited, kind="reading"))
-    if not readings:
-        return None, [], []
+            asked.append((index, Sentence(text=hedged(item.conclusion), claims=cited,
+                                          kind="reading")))
+    if not asked:
+        return out
     outcome = await check_answer(kept, evidence.passages, models.check, book_titles=dict(titles),
-                                 sentences=readings, books=dict(books))
+                                 sentences=[s for _, s in asked], books=dict(books))
     if not outcome.ran or outcome.sentence_ok is None:
-        return None, [], []
+        return out
     standing = []
-    for reading, ok in zip(readings, outcome.sentence_ok):
+    for (index, reading), ok in zip(asked, outcome.sentence_ok):
         good = [k for k in reading.claims if outcome.claim_ok[k - 1]]
         if ok and len({kept[k - 1].passage for k in good}) >= MIN_INFERENCE_PASSAGES:
-            standing.append((reading, good))
+            standing.append((index, reading, good))
     if not standing:
-        return None, [], []
-    used = sorted({k for _, good in standing for k in good})
+        return out
+    used = sorted({k for _, _, good in standing for k in good})
     local = {p.n: p for p in evidence.passages}
-    claims, offset, added = registry.add([kept[k - 1] for k in used], local)
+    out.claims, offset, out.added = registry.add([kept[k - 1] for k in used], local)
+    out.start = offset + 1
     number = {k: offset + i for i, k in enumerate(used, start=1)}
-    prose = []
-    for i, (reading, good) in enumerate(standing):
+    for index, reading, good in standing:
         mine = tuple(number[k] for k in good)
-        prose.append(ProseSentence(
-            text=reading.text, claims=mine, kind="reading", new_paragraph=i == 0,
-            passages=tuple(sorted({registry.claims[n - 1].passage for n in mine}))))
-    section = AnswerSection(heading=PIECE_HEADING, prose=tuple(prose), text=compose_text(prose),
-                            claims_start=offset + 1, claims_end=offset + len(claims),
-                            style="prose", title=PIECE_TITLE)
-    return section, claims, added
+        out.standing[index] = ProseSentence(
+            text=reading.text, claims=mine, kind="reading",
+            passages=tuple(sorted({registry.claims[n - 1].passage for n in mine})))
+    return out
+
+
+def readings_section(heading: str, title: str, sentences: Sequence[ProseSentence],
+                     readings: Readings) -> AnswerSection | None:
+    """A section of checked readings (the claims range: every claim the readings
+    added), or None when there is none."""
+    if not sentences:
+        return None
+    prose = tuple(replace(s, new_paragraph=i == 0) for i, s in enumerate(sentences))
+    return AnswerSection(heading=heading, prose=prose, text=compose_text(prose),
+                         claims_start=readings.start,
+                         claims_end=readings.start + len(readings.claims) - 1,
+                         style="prose", title=title)
+
+
+async def piece_together(question: str, inferences: Sequence[Inference], *, conn, scope: Scope,
+                         books: Mapping[str, BookInfo], titles: Mapping[str, str], models,
+                         registry: deep_module.Registry, max_chars: int = SECTION_CHARS,
+                         ) -> tuple[AnswerSection | None, list[Claim], list[Passage]]:
+    """The "Putting it together" section: the conclusions that stood the check
+    (checked_readings), in order; (None, [], []) when none did."""
+    got = await checked_readings(question, inferences, conn=conn, scope=scope, books=books,
+                                 titles=titles, models=models, registry=registry,
+                                 max_chars=max_chars)
+    section = readings_section(PIECE_HEADING, PIECE_TITLE,
+                               [got.standing[i] for i in sorted(got.standing)], got)
+    return (section, got.claims, got.added) if section else (None, [], [])
 
 
 # --- the answer ----------------------------------------------------------------------------
@@ -644,21 +875,65 @@ class _Written:
     redundant: bool = False
 
 
+# Two claims whose content words overlap this much (Jaccard) tell one fact, whatever
+# passage each cites: a later section leaves its copy out.
+SAME_CLAIM_OVERLAP = 0.5
+# A sentence whose content words are this share of one earlier sentence's retells it.
+RETELL_SHARE = 0.6
+# How much of each earlier section a later section's writer is shown.
+TOLD_CHARS = 700
+
+
+def _unseen_anywhere(registry: deep_module.Registry):
+    """deep._unseen, and more: a claim that restates an earlier section's claim from
+    another passage (their content words overlap SAME_CLAIM_OVERLAP, same numbers)
+    is left out too."""
+    same_passage = deep_module._unseen(registry)
+
+    def keep(claims, passages):
+        kept = same_passage(claims, passages)
+        out = [c for c in kept if not any(
+            _overlap(c.text, prior.text) >= SAME_CLAIM_OVERLAP
+            and _numbers(c.text) == _numbers(prior.text) for prior in registry.claims)]
+        keep.dropped = same_passage.dropped + len(kept) - len(out)
+        return out
+    keep.dropped = 0
+    return keep
+
+
+def told_so_far(sections: Sequence[AnswerSection]) -> list[str]:
+    """The earlier sections, for a later section's writer: each heading with the
+    start of what it told (citations removed), so it is not told again."""
+    out = []
+    for s in sections:
+        text = " ".join(x.text for x in s.prose) if s.prose else s.text
+        text = re.sub(r"\s*\[\d+\]", "", " ".join(text.split()))
+        out.append(f"{s.heading}: {text[:TOLD_CHARS]}" + ("..." if len(text) > TOLD_CHARS else ""))
+    return out
+
+
+def _sentences(sections: Sequence[AnswerSection]) -> list[str]:
+    return [p.text for s in sections for p in s.prose]
+
+
 async def write_arc(arc: Arc, *, question: str, conn, scope: Scope, models,
                     titles: Mapping[str, str], books: Mapping[str, BookInfo],
-                    registry: deep_module.Registry, covered: Sequence[str]) -> _Written:
+                    registry: deep_module.Registry, done: Sequence[AnswerSection] = ()
+                    ) -> _Written:
     """One section, written from its own passages with the verified machinery, in
     the answer's numbering. Its writer is told the thread in story order as one
-    connected account (write.ARC_LENGTH_RULE); a fact an earlier section states is
-    dropped (deep._unseen). What the passages do not answer is not said here: only
-    the selection may say the story does not settle something."""
+    connected account (write.ARC_LENGTH_RULE) and shown what the earlier sections
+    (`done`) told; a claim restating an earlier one, from any passage, is dropped
+    (`_unseen_anywhere`), and so is a written sentence that retells an earlier
+    sentence (`drop_retold`). What the passages do not answer is not said here:
+    only the selection may say the story does not settle something."""
     evidence = arc_evidence(conn, arc.beats, scope=scope, books=books,
                             max_chars=min(models.evidence_chars, SECTION_CHARS), extra=arc.extra)
     if not evidence.passages:
         return _Written(None)
-    unseen = deep_module._unseen(registry)
+    unseen = _unseen_anywhere(registry)
     spec = SectionSpec(part_of=question, max_claims=SECTION_CLAIMS, length="arc",
-                       focus=arc.focus, covered=tuple(covered), skip=unseen)
+                       focus=arc.focus, covered=tuple(told_so_far(done)), skip=unseen)
     answer = await synthesize(f"{arc.heading}: {arc.focus}", evidence, models.synthesize,
                               mode="graph", check=models.check, write=models.write,
                               book_titles=dict(titles), books=dict(books), section=spec,
@@ -670,11 +945,55 @@ async def write_arc(arc: Arc, *, question: str, conn, scope: Scope, models,
     prose = deep_module.remap_prose(answer.prose, offset, registry.claims) if answer.prose else ()
     if prose:
         prose = deep_module.keep_own(prose, offset + 1, offset + len(claims), registry.claims)
+        prose = unpreambled(drop_retold(prose, _sentences(done), RETELL_SHARE))
     text, style = (compose_text(prose), "prose") if prose else (_compose(claims), "claims")
     section = AnswerSection(heading=arc.heading, prose=prose, text=text, claims_start=offset + 1,
                             claims_end=offset + len(claims), style=style, note=answer.note,
                             title=arc.focus)
     return _Written(section, claims, added)
+
+
+# The short answer: at most this many sentences, from at most this many claims.
+LEAD_SENTENCES = 4
+LEAD_CLAIMS = 30
+# A short-answer sentence that copies this much of one body sentence is a copy.
+COPY_SHARE = 0.8
+
+
+async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: Sequence[Claim],
+                      passages: Sequence[Passage], models, *, position: ProseSentence | None = None,
+                      book_titles: Mapping[str, str] | None = None,
+                      books: Mapping[str, BookInfo] | None = None) -> tuple[ProseSentence, ...]:
+    """The short answer: two to four checked sentences that give the answer itself
+    (write.LEAD_LENGTH_RULE), never a summary of the sections. A sentence that
+    copies a body sentence is left out (the first sentence stays whatever). For a
+    question that takes a position, the checked position opens it."""
+    body = [s for s in sections if s.kind == "section"]
+    picked = deep_module._spread(body, LEAD_CLAIMS)
+    numbers = [k for _, k in picked]
+    got = None
+    if numbers:
+        try:
+            got, _opened = await deep_module.cited_prose_opened(
+                question, [question], [claims[k - 1] for k in numbers], passages, models,
+                length="lead", book_titles=dict(book_titles or {}), books=dict(books or {}))
+        except Exception:  # noqa: BLE001 -- the sections are written; the short answer is an extra
+            log.exception("the story-map short answer failed")
+    facts = [replace(s, claims=tuple(numbers[k - 1] for k in s.claims))
+             for s in got or () if s.kind == "fact"]
+    facts = list(unpreambled(facts))
+    sentences = _sentences(sections)
+    facts = [s for i, s in enumerate(facts)
+             if (i == 0 and position is None) or not retells(s.text, sentences, COPY_SHARE)]
+    chosen = ([position] if position is not None else []) + facts
+    chosen = chosen[:LEAD_SENTENCES if position is None else LEAD_SENTENCES - 1]
+    if not chosen and write_module.intro_repair_on():
+        chosen = deep_module.section_opening(sections, 2)
+    if not chosen:
+        return (ProseSentence(text=deep_module.NO_SUMMARY_LINE, claims=(), passages=(),
+                              new_paragraph=True, kind="limit", short=True),)
+    return tuple(replace(s, new_paragraph=i == 0, short=True, label="")
+                 for i, s in enumerate(chosen))
 
 
 def _arc_graph(kuzu, arc: Arc, scope: Scope, books: Mapping[str, BookInfo]):
@@ -687,15 +1006,24 @@ def _arc_graph(kuzu, arc: Arc, scope: Scope, books: Mapping[str, BookInfo]):
     return recap_module.stretch_graph(kuzu, stretch, list(arc.beats), scope, books)
 
 
+# The closing section of an interpretive or comparison answer: the counter-case (the
+# position itself opens the short answer).
+WEIGH_HEADING = {INTERPRETIVE: "The case against", COMPARISON: "Where the comparison is closer"}
+WEIGH_TITLE = "The strongest case the other way"
+
+
 async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Scope,
                           titles: Mapping[str, str], books: Mapping[str, BookInfo],
                           named_ids: Sequence[str] = (), book_ids: Sequence[str] | None = None,
-                          on_event=None) -> Answer | None:
+                          kind: str = FACTUAL, on_event=None) -> Answer | None:
     """The story-map answer, or None when it does not apply (no visible beat in
     scope, or a selection that failed or found nothing): the caller then answers
-    the ordinary way. Events: the `storymap` step, the `plan` step, `plan`,
-    `parts`, then `section` (start and done, or skipped) per section, the
-    conclusions' section, `evidence` and `short_answer`."""
+    the ordinary way. `kind` (question_kind): a factual question is planned as
+    arcs; an interpretive one as the grounds on each side, then a position and
+    its counter-case; a comparison as one section per side or contrast, then how
+    they compare. Events: the `storymap` step, the `plan` step, `plan`, `parts`,
+    then `section` (start and done, or skipped) per section, the readings'
+    sections, `evidence` and `short_answer`."""
     spend = deep_module.Spend()
     models = replace(models, synthesize=spend.counted(models.synthesize),
                      write=spend.counted(models.write) if models.write else None,
@@ -715,8 +1043,10 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     emit(on_event, "step", name="plan", state="start", part=None, detail=None)
     selection = None
     try:
-        raw = await models.synthesize(selection_prompt(question, story), MapSelection)
+        raw = await models.synthesize(selection_prompt(question, story, kind=kind), MapSelection)
         selection = validate_selection(raw, story)
+        if selection is None:
+            log.warning("the story-map selection was unusable: %r", raw)
     except Exception:  # noqa: BLE001 -- a failed selection costs this path, not the answer
         log.exception("the story-map selection failed")
     if selection is None:
@@ -777,7 +1107,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
         try:
             written = await write_arc(arc, question=question, conn=conn, scope=scope,
                                       models=models, titles=titles, books=books,
-                                      registry=registry, covered=[d.heading for d in done])
+                                      registry=registry, done=done)
         except Exception as err:  # noqa: BLE001 -- one section failing leaves the others
             log.exception("story-map section %r failed", arc.heading)
             failures.append(err)
@@ -805,42 +1135,61 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             raise failures[-1]  # nothing worked, and not for want of budget: say why
         return None
 
-    # The conclusions a reader can piece together, each checked as a reading.
+    # The readings, all checked in one round: the conclusions a reader can piece
+    # together that the sections have not already told, and (a judgement or a
+    # comparison) the position and the strongest case against it.
+    told = _sentences(done)
+    conclusions = [i for i in selection.inferences if not retells(i.conclusion, told, RETELL_SHARE)]
+    items: list[Inference] = list(conclusions)
+    pos_at = ctr_at = None
+    if kind in (INTERPRETIVE, COMPARISON):
+        if selection.position is not None:
+            pos_at = len(items)
+            items.append(selection.position)
+        if selection.counter is not None:
+            ctr_at = len(items)
+            items.append(selection.counter)
+    position = None
     index = len(arcs)
-    if selection.inferences and (day_ok is None or day_ok()):
-        emit(on_event, "step", name="section", state="start", part=index, detail=None)
-        emit(on_event, "section", index=index, state="start", kind="section",
-             heading=PIECE_HEADING, title=PIECE_TITLE)
+    if items and (day_ok is None or day_ok()):
         try:
-            piece, claims, added = await piece_together(
-                question, selection.inferences, conn=conn, scope=scope, books=books,
-                titles=titles, models=models, registry=registry,
-                max_chars=min(models.evidence_chars, SECTION_CHARS))
-        except Exception:  # noqa: BLE001 -- the sections stand without it
-            log.exception("the story-map conclusions failed")
-            piece, claims, added = None, [], []
-        if piece is None:
-            emit(on_event, "section", index=index, state="done", kind="section",
-                 heading=PIECE_HEADING, style="empty", text="", prose=[], claims=[],
-                 claims_range=None, passages=[], note=None)
-            emit(on_event, "step", name="section", state="done", part=index,
-                 detail="nothing held up")
-        else:
-            done.append(piece)
+            got = await checked_readings(question, items, conn=conn, scope=scope, books=books,
+                                         titles=titles, models=models, registry=registry,
+                                         max_chars=min(models.evidence_chars, SECTION_CHARS))
+        except Exception:  # noqa: BLE001 -- the sections stand without them
+            log.exception("the story-map readings failed")
+            got = Readings()
+        pieces: list[ProseSentence] = []
+        for i in range(len(conclusions)):
+            p = got.standing.get(i)
+            if p is not None and not retells(p.text, told + [q.text for q in pieces], RETELL_SHARE):
+                pieces.append(p)
+        position = got.standing.get(pos_at) if pos_at is not None else None
+        against = got.standing.get(ctr_at) if ctr_at is not None else None
+        for heading, title, sentences in ((PIECE_HEADING, PIECE_TITLE, pieces),
+                                          (WEIGH_HEADING.get(kind, ""), WEIGH_TITLE,
+                                           [against] if against is not None else [])):
+            section = readings_section(heading, title, sentences, got)
+            if section is None:
+                continue
+            emit(on_event, "section", index=index, state="start", kind="section",
+                 heading=heading, title=title)
+            done.append(section)
             emit(on_event, "section", **deep_module._section_event(
-                index, "section", piece, PIECE_HEADING, claims, added, "prose"), title=PIECE_TITLE)
-            emit(on_event, "step", name="section", state="done", part=index,
-                 detail=f"{len(piece.prose)} conclusion" + ("s" if len(piece.prose) != 1 else ""))
+                index, "section", section, heading, got.claims if index == len(arcs) else [],
+                got.added if index == len(arcs) else [], "prose"), title=title)
+            index += 1
 
     claims, passages = registry.claims, registry.passages
     emit(on_event, "evidence", chunk_ids=[p.chunk_id for p in passages],
          edge_keys=[edge_key(e) for e in dict.fromkeys(edges)])
-    short = await deep_module.short_answer(
-        question + SHORT_LEAD, done, claims, passages,
+    short = await lead_answer(
+        question, done, claims, passages,
         replace(models, spend_ok=deep_module.repair_budget(spend, day_ok, 0)),
-        book_titles=dict(titles), books=dict(books))
-    if unsettled:
-        short = (*short, ProseSentence(text=f"{UNSETTLED_LEAD} {'; '.join(unsettled)}.",
+        position=position, book_titles=titles, books=books)
+    shown = open_questions(unsettled, claims, question, selection.answerable)
+    if shown:
+        short = (*short, ProseSentence(text=f"{UNSETTLED_LEAD} {'; '.join(shown)}.",
                                        claims=(), passages=(), kind="limit", short=True))
     emit(on_event, "short_answer", prose=list(short), text=compose_text(short),
          claims=[c.model_dump() for c in claims],
