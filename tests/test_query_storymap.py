@@ -774,3 +774,33 @@ async def test_a_judgement_whose_position_fails_the_check_has_no_position(
     answer, _ = await ask(config, scripted, question="Is Ren Ashby a good man?")
     assert answer.template == "storymap"
     assert not any("kind to Mira" in s.text for s in answer.short_answer)
+
+
+class FailingLeadModels(MapModels):
+    """The short answer's writer gives a judgement the check rejects."""
+
+    async def generate(self, prompt, schema):
+        if "sentences" in getattr(schema, "model_fields", {}) and \
+                "this is the short answer that opens" in prompt:
+            self.calls.append(("lead", prompt))
+            return Prose(sentences=[Sentence(text="Ren is plainly the better man.", claims=[1])])
+        return await super().generate(prompt, schema)
+
+
+async def test_with_no_short_answer_the_opening_moves_up_and_is_told_once(
+        config, story_map_on) -> None:
+    scripted = FailingLeadModels(two_arcs, reject=("better man",))
+    answer, _ = await ask(config, scripted)
+    assert answer.short_answer and answer.short_answer[0].kind == "fact"
+    short = {s.text for s in answer.short_answer}
+    body = [p.text for s in answer.sections for p in s.prose]
+    assert not short & set(body)
+    assert answer.sections[0].prose and answer.sections[0].prose[0].new_paragraph
+
+
+async def test_a_judgement_s_short_answer_writer_is_asked_for_facts_only(
+        config, story_map_on) -> None:
+    scripted = JudgingModels(judged)
+    await ask(config, scripted, question="Is Ren Ashby a good man?")
+    lead = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
+    assert storymap.FACTS_FOR_JUDGEMENT.strip() in lead[0]

@@ -115,7 +115,7 @@ RARE_PASSAGES = 40
 # A pieced-together conclusion rests on checked claims from at least this many passages.
 MIN_INFERENCE_PASSAGES = 2
 MAX_INFERENCES = 4
-INFERENCE_CLAIMS = 16
+INFERENCE_CLAIMS = 24
 # Requests: as a deep answer (deep.DEEP_MAX_REQUESTS), with the selection, the
 # conclusions (claims + check) and the short answer kept back.
 MAX_REQUESTS = deep_module.DEEP_MAX_REQUESTS
@@ -960,22 +960,52 @@ LEAD_CLAIMS = 30
 COPY_SHARE = 0.8
 
 
+# Added to a judgement's or comparison's question for the short answer's writer, which
+# states facts only: the position, checked as a reading, is given apart from it.
+FACTS_FOR_JUDGEMENT = (" (Give plainly the facts that bear most on this; the judgement itself "
+                       "is given separately, so make none.)")
+
+
+def _moved(sections: Sequence[AnswerSection], opening: Sequence[ProseSentence]
+           ) -> list[AnswerSection] | None:
+    """`sections` with `opening` (sentences that open the first prose section, now
+    the short answer) taken out of it, so they are not told twice; None when what
+    would be left opens on a sentence that leans on them, or nothing would be left."""
+    texts = {s.text for s in opening}
+    out = list(sections)
+    for i, section in enumerate(out):
+        if section.style != "prose" or not section.prose or section.prose[0].text not in texts:
+            continue
+        rest = [p for p in section.prose if p.text not in texts]
+        if not rest or write_module.leans_back(rest[0].text):
+            return None
+        rest[0] = replace(rest[0], new_paragraph=True)
+        out[i] = replace(section, prose=tuple(rest), text=compose_text(rest))
+        return out
+    return None
+
+
 async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: Sequence[Claim],
                       passages: Sequence[Passage], models, *, position: ProseSentence | None = None,
-                      book_titles: Mapping[str, str] | None = None,
-                      books: Mapping[str, BookInfo] | None = None) -> tuple[ProseSentence, ...]:
-    """The short answer: two to four checked sentences that give the answer itself
-    (write.LEAD_LENGTH_RULE), never a summary of the sections. A sentence that
-    copies a body sentence is left out (the first sentence stays whatever). For a
-    question that takes a position, the checked position opens it."""
+                      kind: str = FACTUAL, book_titles: Mapping[str, str] | None = None,
+                      books: Mapping[str, BookInfo] | None = None
+                      ) -> tuple[tuple[ProseSentence, ...], list[AnswerSection]]:
+    """(short answer, sections): two to four checked sentences that give the answer
+    itself (write.LEAD_LENGTH_RULE), never a summary of the sections. A sentence
+    that copies a body sentence is left out. For a question that takes a position,
+    the checked position opens it, and the writer is asked for facts only. When
+    no sentence stands, the first section's opening becomes the short answer and
+    leaves the section (`_moved`), so it is still told once; the sections come
+    back as they are otherwise."""
     body = [s for s in sections if s.kind == "section"]
     picked = deep_module._spread(body, LEAD_CLAIMS)
     numbers = [k for _, k in picked]
+    ask = question + (FACTS_FOR_JUDGEMENT if kind in (INTERPRETIVE, COMPARISON) else "")
     got = None
     if numbers:
         try:
             got, _opened = await deep_module.cited_prose_opened(
-                question, [question], [claims[k - 1] for k in numbers], passages, models,
+                ask, [ask], [claims[k - 1] for k in numbers], passages, models,
                 length="lead", book_titles=dict(book_titles or {}), books=dict(books or {}))
         except Exception:  # noqa: BLE001 -- the sections are written; the short answer is an extra
             log.exception("the story-map short answer failed")
@@ -983,17 +1013,22 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
              for s in got or () if s.kind == "fact"]
     facts = list(unpreambled(facts))
     sentences = _sentences(sections)
-    facts = [s for i, s in enumerate(facts)
-             if (i == 0 and position is None) or not retells(s.text, sentences, COPY_SHARE)]
+    facts = [s for s in facts if not retells(s.text, sentences, COPY_SHARE)]
     chosen = ([position] if position is not None else []) + facts
-    chosen = chosen[:LEAD_SENTENCES if position is None else LEAD_SENTENCES - 1]
+    chosen = chosen[:LEAD_SENTENCES]
+    sections = list(sections)
     if not chosen and write_module.intro_repair_on():
-        chosen = deep_module.section_opening(sections, 2)
+        opening = deep_module.section_opening(sections, 2)
+        moved = _moved(sections, opening) if opening else None
+        if moved is not None:
+            chosen, sections = opening, moved
+        else:
+            chosen = opening
     if not chosen:
         return (ProseSentence(text=deep_module.NO_SUMMARY_LINE, claims=(), passages=(),
-                              new_paragraph=True, kind="limit", short=True),)
+                              new_paragraph=True, kind="limit", short=True),), sections
     return tuple(replace(s, new_paragraph=i == 0, short=True, label="")
-                 for i, s in enumerate(chosen))
+                 for i, s in enumerate(chosen)), sections
 
 
 def _arc_graph(kuzu, arc: Arc, scope: Scope, books: Mapping[str, BookInfo]):
@@ -1183,10 +1218,10 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     claims, passages = registry.claims, registry.passages
     emit(on_event, "evidence", chunk_ids=[p.chunk_id for p in passages],
          edge_keys=[edge_key(e) for e in dict.fromkeys(edges)])
-    short = await lead_answer(
+    short, done = await lead_answer(
         question, done, claims, passages,
         replace(models, spend_ok=deep_module.repair_budget(spend, day_ok, 0)),
-        position=position, book_titles=titles, books=books)
+        position=position, kind=kind, book_titles=titles, books=books)
     shown = open_questions(unsettled, claims, question, selection.answerable)
     if shown:
         short = (*short, ProseSentence(text=f"{UNSETTLED_LEAD} {'; '.join(shown)}.",
