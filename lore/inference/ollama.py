@@ -20,6 +20,10 @@ _CHARS_PER_TOKEN = 3.2
 _TRUNCATION_HINT_CHARS = MAX_OUTPUT_TOKENS * _CHARS_PER_TOKEN
 
 
+# Texts per embedding request (see OllamaProvider.embed).
+EMBED_BATCH = 64
+
+
 class OllamaProvider:
     _embed_client: httpx.AsyncClient | None = None
 
@@ -68,6 +72,21 @@ class OllamaProvider:
             raise ProviderOutputError(message, raw_output=content) from exc
 
     async def embed(self, texts: list[str], model: str) -> list[list[float]]:
+        """Vectors for `texts`, in order, asked EMBED_BATCH at a time. One
+        request for everything timed out on a busy one-CPU server: a long
+        book's graph load embeds thousands of predicates at once, and the
+        whole load failed (2026-12-02, httpx.ReadTimeout). A batch that
+        times out is asked once more before giving up."""
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), EMBED_BATCH):
+            batch = texts[start:start + EMBED_BATCH]
+            try:
+                vectors += await self._embed_batch(batch, model)
+            except httpx.TimeoutException:
+                vectors += await self._embed_batch(batch, model)
+        return vectors
+
+    async def _embed_batch(self, texts: list[str], model: str) -> list[list[float]]:
         if self._embed_client is not None:
             # The stores' vectors are EMBED_DIM wide; a Matryoshka model
             # truncates to it on the server.
