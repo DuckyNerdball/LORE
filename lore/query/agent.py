@@ -490,7 +490,7 @@ def _retrieval(plan) -> list:
 
 
 async def _parts(question, vector, models: QueryModels, kuzu,
-                 book_ids: Collection[str] | None = None, history=None):
+                 book_ids: Collection[str] | None = None, history=None, position=None):
     """(retrieval part, its vector) pairs, whether decomposition succeeded, and
     the Plan (each part's kind and lenses, and the planned depth). The plan is
     None when decomposition did not run or failed: every part is then factual
@@ -515,8 +515,10 @@ async def _parts(question, vector, models: QueryModels, kuzu,
                 "MATCH (b:Book) RETURN b.id, b.title")
                 if row[1] and row[0] in book_ids})
         # `history` only when given: a decomposer call without it is unchanged.
+        # `history` and `position` only when given: a call without them is unchanged.
         planned = await decompose_plan(question, models.decompose, book_titles=graphed,
-                                       **({"history": history} if history else {}))
+                                       **({"history": history} if history else {}),
+                                       **({"position": position} if position else {}))
     decomposed = planned is not None
     rparts = _retrieval(planned)
     asked = planned.standalone if planned is not None and planned.standalone else question
@@ -529,6 +531,13 @@ async def _parts(question, vector, models: QueryModels, kuzu,
         vectors.update(zip(fresh, await models.embed([QUERY_PREFIX + p for p in fresh])))
     return ([(part, vectors[part]) for part in parts], decomposed, planned,
             (asked, vectors[asked]))
+
+
+def _reading_place(scopes: list[Scope]) -> str | None:
+    """Where the reader is ("up to chapter 9 (Heading) of <book>"), for the
+    decomposer (decompose.POSITION_AWARE); None with no reading position."""
+    places = [s.position.place() for s in scopes if s.position is not None]
+    return "; ".join(places) or None
 
 
 # The check step's detail when its verdicts were not applied: the call
@@ -825,7 +834,8 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
     emit(on_event, "step", name="split", state="start", part=None, detail=None)
     parts, decomposed, plan, (asked, asked_vector) = await _parts(
         question, vector, models, kuzu, union(scopes),
-        history=history if decompose_module.FOLLOWUPS else None)
+        history=history if decompose_module.FOLLOWUPS else None,
+        position=_reading_place(scopes) if decompose_module.POSITION_AWARE else None)
     if asked != question:
         # A follow-up, rewritten to stand alone: from here on it is the question.
         question, vector = asked, asked_vector

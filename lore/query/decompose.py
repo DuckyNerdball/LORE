@@ -48,6 +48,13 @@ RECAP = True
 # prompt and the schema are byte for byte what they were before.
 FOLLOWUPS = True
 MAX_HISTORY_TURNS = 3
+# POSITION_AWARE (2026-12-03): under a reading position the decomposer is told
+# where the reader is, so it never writes a part about "the end of the novel"
+# or events past that point (graded on the reveals set: a part asked about the
+# end while the reader was mid-book). Only the parts' wording changes; what is
+# visible is still decided by the one visibility predicate. Off (or with no
+# position) the prompt is byte for byte what it was.
+POSITION_AWARE = False
 MAX_HISTORY_CHARS = 3000
 HISTORY_ANSWER_CHARS = 600
 
@@ -166,6 +173,12 @@ _HISTORY_BLOCK = """
 Earlier in this conversation (oldest first; context for the question below,
 not something to answer again):
 {turns}
+"""
+# POSITION_AWARE: where the reader is, said just before the question.
+_POSITION_BLOCK = """
+The reader has read only {place}. Ask only about the story up to that point:
+never ask about the end of a book, how the story ends, or what happens after
+that point, and do not assume anything about it.
 """
 # One general rule: what points back is resolved from the earlier turns, and
 # nothing else changes.
@@ -424,10 +437,13 @@ def active_schema(followup: bool = False) -> type[BaseModel]:
 
 
 def decomposition_prompt(question: str, book_titles: Sequence[str] = (), *,
-                         history: Sequence[Turn | dict] | None = None) -> str:
+                         history: Sequence[Turn | dict] | None = None,
+                         position: str | None = None) -> str:
     """The decomposer's prompt. `history` (the conversation's earlier turns,
     clipped by clip_history) adds them before the question and asks for
-    `standalone`; with none, or FOLLOWUPS off, the prompt is what it was."""
+    `standalone`; with none, or FOLLOWUPS off, the prompt is what it was.
+    `position` ("up to chapter 9 of <book>"): where the reader is, said only
+    with POSITION_AWARE on."""
     # Task 10e: listed as bare context, the titles invited a split per book
     # on single-book questions (Q3). They stay, for spelling book names.
     books = ("\nBooks in the library (a reference for names only): "
@@ -440,6 +456,8 @@ def decomposition_prompt(question: str, book_titles: Sequence[str] = (), *,
     if turns:
         books += _HISTORY_BLOCK.format(turns=_history_text(turns))
         extras += _STANDALONE_RULE
+    if POSITION_AWARE and position:
+        books += _POSITION_BLOCK.format(place=position)
     return _PROMPT.format(question=question, books=books, extras=extras,
                           thematic=_THEMATIC_RULE if THEMATIC_PARTS else "")
 
@@ -511,7 +529,7 @@ def _part(spec: PartSpec) -> Part | None:
 
 async def plan(
     question: str, generate: Generate, *, book_titles: Sequence[str] = (),
-    history: Sequence[Turn | dict] | None = None,
+    history: Sequence[Turn | dict] | None = None, position: str | None = None,
 ) -> Plan | None:
     """The question's parts (1-4, each with its kind and lenses) and depth,
     or None when the model's output is unusable.
@@ -527,7 +545,8 @@ async def plan(
     followup = FOLLOWUPS and bool(clip_history(history))
     try:
         result = await generate(
-            decomposition_prompt(question, book_titles, history=history if followup else None),
+            decomposition_prompt(question, book_titles, history=history if followup else None,
+                                 position=position),
             active_schema(followup))
     except (ProviderOutputError, GeminiOutputError, ValidationError):
         return None

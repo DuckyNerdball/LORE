@@ -1069,7 +1069,8 @@ def _new_prompt_texts() -> str:
                       synthesize_module._ATTRIBUTION_CLAIM_CHECK,
                       synthesize_module._ATTRIBUTION_CLAIMS_RULE,
                       synthesize_module._CLAIM_FIELDS_FIRST, synthesize_module._ITEM_FIELDS_FIRST,
-                      synthesize_module._INTRO_FIELDS_FIRST, synthesize_module.REASK_LEAD))
+                      synthesize_module._INTRO_FIELDS_FIRST, synthesize_module.REASK_LEAD,
+                      decompose._POSITION_BLOCK))
 
 
 def test_the_prompt_leaks_nothing_from_the_eval_set() -> None:
