@@ -3,9 +3,9 @@ guards (write.split_items) and the interpretive checks (interpret._single) use.
 
 A sentence ends at . ! ? before a capital or an opening quote, unless the word
 before the stop is a title or an abbreviation ("Mr.", "No.", "St.") or a single
-capital letter: an initial ("J. Small") or the French "M." (Monsieur). Graded
-2026-12: without that, "M. Morrel" was split after "M." and the citation landed
-inside the name ("M. [11] Morrel").
+capital letter: an initial ("J. Smith") or the French "M." (Monsieur). Graded
+2026-12: without that, a name such as "M. Dupont" was split after "M." and the
+citation landed inside it ("M. [11] Dupont").
 """
 from __future__ import annotations
 

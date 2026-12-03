@@ -5,7 +5,7 @@ Measured on the reveals set (evals/answer_quality/reveals.json): answers about
 people, relationships, secrets and hidden identities missed the central facts.
 Retrieval seeded from the named entity's neighbourhood reached 15% of the
 passages that hold the answers, because the key facts sit in other characters'
-scenes, about people the text does not name there ("the lady"). The answers
+scenes, about people the text does not name there ("the stranger"). The answers
 were already in LORE's own data: the story beats (lore/beats), short event
 sentences per chapter, each tied to the passage it comes from.
 
@@ -108,10 +108,13 @@ THIN_STEP = 0.85
 MAX_SECTIONS = 6
 SECTION_CLAIMS = 12
 SECTION_CHARS = 18_000
-# Keyword hits for the question's rare or capitalised words: how many, and how
-# many passages a word may be in and still count as rare.
+# Keyword hits for the question's rare or capitalised words: how many, and the share
+# of the books' passages a word may be in and still count as rare (a name, not a
+# common word), with a floor for a short book. A share, not a count, so it holds
+# for a novella and a long series alike.
 KEYWORD_HITS = 6
-RARE_PASSAGES = 40
+RARE_SHARE = 0.02
+RARE_FLOOR = 5
 # A pieced-together conclusion rests on checked claims from at least this many passages.
 MIN_INFERENCE_PASSAGES = 2
 MAX_INFERENCES = 4
@@ -366,14 +369,14 @@ Return JSON with:
   one relationship) gets 1 or 2 sections; a broad one (everything about someone,
   how several people are connected) gets more. Each section has:
   - "heading": at most 8 words that name what happens in the arc, such as "A
-    forged letter and a hasty marriage"; never a bare category such as
+    quarrel at the harvest fair"; never a bare category such as
     "Identity", "Family" or "Relationships".
   - "focus": one sentence saying what the arc tells and how it answers the
     question.
   - "beats": the ids of the beats the arc rests on, in story order. Take every
     beat that carries a central fact of the arc, wherever it is in the map:
     also scenes where the question's people are only talked about, or appear
-    under another name or a description ("the stranger", "the lady").
+    under another name or a description ("the stranger", "the woman in grey").
 - "connections": conclusions a careful reader can piece together from beats in
   different places, which the story implies but never states outright (for
   example, that two descriptions in different chapters name one person). Each
@@ -640,7 +643,8 @@ def keyword_candidates(conn: sqlite3.Connection, question: str, visible,
     rare or capitalised words, within `visible` (the scope's books, a reading
     position's caps included), and the words searched. A content word counts
     when the question gives it a capital (not as its first word) or when it is
-    in at most RARE_PASSAGES passages of the books: a name, not a common word."""
+    in at most RARE_SHARE of the books' passages (RARE_FLOOR for a short book): a
+    name, not a common word."""
     terms = query_terms(question)
     if not terms or (visible is not None and not visible):
         return [], []
@@ -648,10 +652,11 @@ def keyword_candidates(conn: sqlite3.Connection, question: str, visible,
                enumerate(re.findall(r"[^\W\d_][\w'’]*", question)) if i > 0 and t[0].isupper()}
     index = KeywordIndex(conn)
     try:
+        rare = max(RARE_FLOOR, RARE_SHARE * index.size(visible))
         words = []
         for t in terms:
             n = index.count(t, visible)
-            if n and (t in capital or n <= RARE_PASSAGES):
+            if n and (t in capital or n <= rare):
                 words.append(t)
         hits = index.search(" ".join(words), limit, book_ids=visible) if words else []
     finally:

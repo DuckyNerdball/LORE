@@ -95,6 +95,15 @@ class KeywordIndex:
                                (f'"{term}"', *args)).fetchone()
         return int(row[0]) if row else 0
 
+    def size(self, book_ids: Collection[str] | None = None) -> int:
+        """How many passages there are (within `book_ids`, as `search` reads it)."""
+        scoped = _where(None, book_ids)
+        if scoped is None:
+            return 0
+        where, args = scoped
+        row = self._db.execute("SELECT count(*) FROM c WHERE 1" + where, args).fetchone()
+        return int(row[0]) if row else 0
+
     def close(self) -> None:
         self._db.close()
 
