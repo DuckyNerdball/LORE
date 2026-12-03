@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, create_model
 from lore.query import interpret
 from lore.query.models import BookInfo, Claim, Passage, ProseSentence
 from lore.query.position import order_passages
+from lore.query.sentences import SENTENCE_END
 
 Generate = Callable[[str, type[BaseModel]], Awaitable[BaseModel]]
 
@@ -1153,10 +1154,8 @@ def strip_residue(text: str) -> str:
 
 
 _FLAG_IN_TEXT = re.compile(r"^\s*new_paragraph\s*:\s*", re.I)
-# A sentence ends at . ! ? before a capital or an opening quote -- unless the
-# word before the stop is a title or abbreviation ("Mr.", "No.", "St.").
-_ABBREV = r"(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bSt\.)(?<!\bNo\.)(?<!\bCol\.)(?<!\bCapt\.)(?<!\bMaj\.)(?<!\bGen\.)(?<!\bJr\.)(?<!\bSr\.)(?<!\bvs\.)"
-_SENTENCE_END = re.compile(rf"{_ABBREV}(?<=[.!?])\s+(?=[A-Z\u201c\"'])")
+# Where a sentence ends (lore/query/sentences.py): never after "Mr.", "M." or an initial.
+_SENTENCE_END = SENTENCE_END
 
 
 _STOP = frozenset("""a an the and or but of to in on at by for with from as is was were be been
