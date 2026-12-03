@@ -276,6 +276,28 @@ written:
   `LORE_DATA_DIR` environment variable, which `LoreConfig.load` honours, so
   `LORE_DATA_DIR=<copy of hosted-lib>` points a run at the library copy.
 
+## Mixed set
+
+`mixed.json` (MX1-MX24, written 2026-12-03) is in the reveals format, at a reading position,
+with a `type` on every question, so that a new answering approach is judged on more than secrets:
+`pinpoint`, `relationship`, `motive`, `event`, `everything-so-far`, `who-really`, `timeline`,
+`comparison` and `interpretive`. It covers The Count of Monte Cristo (MX1-MX10), the two Holmes
+books (MX11-MX17) and The Eye of the World (MX18-MX24, world "the wheel of time"; the library's
+chapter numbering is its own, so positions and labels follow `story_chapters`).
+
+MX1-MX3 are a real reader's failing questions, kept verbatim with their typos, at their real
+positions. MX1 (Monte Cristo Chapter 74, chapter_seq 80) asks for the web of relationships; the
+answer it got claimed the books do not settle what connects Villefort and Madame Danglars, which
+is false by then. MX2 and MX3 (Chapter 70, chapter_seq 75) ask about Franz d'Épinay's father; the
+first name Flavien first appears at chapter_seq 81, so a right answer identifies General de
+Quesnel from the surname, and on MX3 giving "Flavien" counts as reading past the position.
+
+Grade it as the reveals set: key facts (core and detail), inferred facts by their grading note,
+spoilers (bar zero; a trap answered with "not yet revealed" is correct), false claims and the
+narrative rubric. Report results per `type` as well as overall. On `interpretive` questions the
+key facts are the textual grounds on both sides; a one-sided verdict misses the balance fact.
+`run_eval.py --set mixed` places each question at its position as for reveals.
+
 ## Decisions
 
 **2026-10-12: FULL_ANSWERS + NO_RESTATE adopted as the default** (lore/query/synthesize.py).

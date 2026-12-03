@@ -39,6 +39,11 @@ SETS = {"dev": HERE / "questions.json", "heldout": HERE / "heldout.json",
         # (Monte Cristo and the two Holmes books); graded on key facts and the
         # narrative rubric (GRADING.md).
         "reveals": HERE / "reveals.json",
+        # Every kind of question (pinpoint, relationship, motive, event,
+        # everything-so-far, who-really, timeline, comparison, interpretive)
+        # over Monte Cristo, the Holmes books and The Eye of the World, each at
+        # a reading position; same format and grading as reveals (GRADING.md).
+        "mixed": HERE / "mixed.json",
         "arc": HERE / "arc.json",
         "interpretive": HERE / "interpretive.json",
         "deep": HERE / "deep.json",
@@ -274,7 +279,13 @@ def _place(config, q: dict) -> str | None:
         world = worlds.world_of(conn, row[0])
         if world is None:
             return None
-        if q.get("position") is None:
+        stored = q.get("progress")
+        if stored:
+            # The question's whole reading state: the book being read and any
+            # book of the world not started yet (a later book of a series).
+            set_position(conn, progress_position(world.id, Progress.of(
+                stored.get("reading") or {}, stored.get("unread") or ())))
+        elif q.get("position") is None:
             delete_position(conn, world.id)
         else:
             set_position(conn, progress_position(
