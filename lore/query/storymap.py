@@ -1075,6 +1075,16 @@ FACTS_FOR_JUDGEMENT = (" (Give plainly the facts that bear most on this; the jud
                        "is given separately, so make none.)")
 
 
+def gist_overlap(text: str, body: Sequence[str], question: str) -> float:
+    """The largest share of `text`'s content words beyond the question's own
+    (`key_terms`: a gist names the people asked about, as every body sentence
+    does) that one body sentence also has; 0 for a sentence with under three."""
+    mine = content_words(text) - key_terms(question)
+    if len(mine) < 3:
+        return 0.0
+    return max((len(mine & content_words(t)) / len(mine) for t in body), default=0.0)
+
+
 def key_terms(question: str) -> set[str]:
     """The words of the question that name what it is about."""
     return content_words(question, 3) - _ASKING
@@ -1121,8 +1131,10 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
     depends on the question's `form` (write.LEAD_LENGTH_RULE and its kin):
     - BROAD: one or two sentences of gist, written with the sections' headings and
       foci in view. A sentence sharing GIST_SHARE of its words with a body sentence
-      is dropped (the body is the detail; the gist never carries the same fact).
-      With none left, the headings make it (`headings_gist`).
+      is dropped (the body is the detail; the gist never carries the same fact),
+      judged on its words beyond the question's own. When its first sentence is
+      dropped, so is the rest (detail, not gist), and the headings make it
+      (`headings_gist`).
     - PINPOINT: the first sentence is the fact asked for; RELATION: the
       relationship itself. That first sentence must name what the question is
       about (`key_terms`); if it does not, the body sentence that does most is
@@ -1152,10 +1164,13 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
     sections = list(sections)
 
     def worst(s: ProseSentence) -> float:
-        return max((overlap_share(s.text, t) for t in told), default=0.0)
+        return gist_overlap(s.text, told, question)
 
     if form == BROAD:
-        fresh = [s for s in facts if worst(s) < GIST_SHARE]
+        # The gist stands or falls with its first sentence: what follows it is
+        # detail, and alone it would be a scene's detail, not the gist.
+        fresh = [s for s in facts if worst(s) < GIST_SHARE] if facts and \
+            worst(facts[0]) < GIST_SHARE else []
         chosen = ([position] if position is not None else []) + fresh
         chosen = chosen[:LEAD_SENTENCES[form] + (1 if position is not None else 0)]
         if not chosen:

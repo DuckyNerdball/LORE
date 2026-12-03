@@ -623,8 +623,8 @@ async def test_sections_and_the_short_answer_do_not_retell_each_other(config, st
     # The short answer (a broad question: the gist) shares no fact with the body.
     assert len([s for s in answer.short_answer if s.kind != "limit"]) <= storymap.LEAD_SENTENCES[
         storymap.BROAD]
-    assert not any(storymap.overlap_share(s.text, b) >= storymap.GIST_SHARE
-                   for s in answer.short_answer if s.kind == "fact" for b in body)
+    assert not any(storymap.gist_overlap(s.text, body, QUESTION) >= storymap.GIST_SHARE
+                   for s in answer.short_answer if s.kind == "fact")
     # A later section's writer is shown what the earlier ones told.
     later = scripted.prompts("write")[1]
     assert "Already covered in earlier sections:" in later
@@ -958,3 +958,31 @@ class ParaphrasingLeadModels(MapModels):
 async def test_a_gist_that_paraphrases_the_body_is_replaced(config, story_map_on) -> None:
     answer, _ = await ask(config, ParaphrasingLeadModels(two_arcs))
     assert answer.short_answer[0].text.startswith("In story order:")
+
+
+class DetailAfterGistModels(MapModels):
+    """The gist writer's first sentence repeats the body; its second is a detail."""
+
+    async def generate(self, prompt, schema):
+        if "sentences" in getattr(schema, "model_fields", {}) and \
+                "this is the short answer that opens" in prompt:
+            self.calls.append(("lead", prompt))
+            return Prose(sentences=[
+                Sentence(text="Old Tam walked the long road with Mira Cole.", claims=[2]),
+                Sentence(text="Ren Ashby returned to the keep and was trusted.", claims=[3])])
+        return await super().generate(prompt, schema)
+
+
+async def test_a_gist_whose_first_sentence_repeats_the_body_is_not_left_as_a_detail(
+        config, story_map_on) -> None:
+    answer, _ = await ask(config, DetailAfterGistModels(two_arcs))
+    assert answer.short_answer[0].text.startswith("In story order:")
+
+
+def test_the_gist_overlap_ignores_the_question_s_own_names() -> None:
+    q = "Why does Edwin Tarr hate Ann Vole?"
+    gist = "Edwin Tarr hates Ann Vole because she won the harbour post he had long wanted."
+    assert storymap.gist_overlap(gist, ["Edwin Tarr glared at Ann Vole across the yard."], q) \
+        < storymap.GIST_SHARE
+    assert storymap.gist_overlap(gist, ["Ann Vole won the harbour post that Edwin Tarr had long wanted."], q) \
+        >= storymap.GIST_SHARE
