@@ -568,8 +568,8 @@ def heading_names(heading: str, candidates: Sequence["Candidate"],
                   subject: Sequence[SeedEntity]) -> set[str]:
     """The names a section's heading calls its subject by: capitalised words
     that are not a word of the section's other entities. The planner often
-    heads a section with the subject's other name ("Edmond Dantès, the original
-    sailor", "Sinbad the Sailor" for M. de Monte Cristo), and the graph does not
+    heads a section with the subject's other name ("Jonas Ware, the ship's
+    mate", "the Grey Stranger" for a character the seed calls Lord Ashby), and the graph does not
     know they are one person; such a section's claims name that, not the seed
     (2026-12-02: three such sections were dropped as off-topic)."""
     subject_ids = {s.id for s in subject}
