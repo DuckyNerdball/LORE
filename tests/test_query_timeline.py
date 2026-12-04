@@ -480,3 +480,7 @@ def test_run_pair_has_a_timeline_arm() -> None:
     spec.loader.exec_module(module)
     assert module.parse_arm("timeline=off") == {("lore.query.timeline", "TIMELINE"): False}
     assert module.parse_arm("timeline=on") == {("lore.query.timeline", "TIMELINE"): True}
+
+
+# These test the paths the story map stands in front of (conftest).
+pytestmark = pytest.mark.usefixtures("ordinary_pipeline")
