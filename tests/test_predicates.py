@@ -84,3 +84,132 @@ async def test_short_embedder_response_is_rejected_loudly() -> None:
 
     with pytest.raises(ValueError, match="truncated"):
         await normalize_predicates(["ALPHA", "BETA", "GAMMA"], embed)
+
+
+# --- High-stakes predicates: never by similarity alone ----------------------
+
+def _like(target: str, *raws: str):
+    """An embedder that makes every one of `raws` identical to `target`."""
+    async def embed(texts):
+        return [[1.0, 0.0] if t == target or t in raws else [0.0, 1.0] for t in texts]
+    return embed
+
+
+@pytest.mark.asyncio
+async def test_resembles_is_not_mapped_to_becomes() -> None:
+    mapping = await normalize_predicates(["RESEMBLES"], _like("BECOMES", "RESEMBLES"))
+    assert mapping["RESEMBLES"] == UNCATEGORIZED
+
+
+@pytest.mark.asyncio
+async def test_similarity_never_lands_on_kills_or_loves() -> None:
+    mapping = await normalize_predicates(
+        ["KILLED_BY", "DIES"], _like("KILLS", "KILLED_BY", "DIES"))
+    assert mapping == {"KILLED_BY": UNCATEGORIZED, "DIES": UNCATEGORIZED}
+    mapping = await normalize_predicates(["HATES"], _like("LOVES", "HATES"))
+    assert mapping["HATES"] == UNCATEGORIZED
+
+
+@pytest.mark.asyncio
+async def test_explicit_synonyms_reach_high_stakes_predicates() -> None:
+    async def embed(texts):
+        raise AssertionError("a listed synonym needs no embedding")
+
+    mapping = await normalize_predicates(["MURDERS", "TURNS_INTO", "IS_IN_LOVE_WITH"], embed)
+    assert mapping == {"MURDERS": "KILLS", "TURNS_INTO": "BECOMES",
+                       "IS_IN_LOVE_WITH": "LOVES"}
+
+
+@pytest.mark.asyncio
+async def test_similarity_still_maps_onto_ordinary_predicates() -> None:
+    mapping = await normalize_predicates(["DISTRUSTS"], _like("OPPOSES", "DISTRUSTS"))
+    assert mapping["DISTRUSTS"] == "OPPOSES"
+
+
+# --- Kind rules, applied when an edge is read -------------------------------
+
+from lore.resolve.predicates import (  # noqa: E402
+    cypher_predicate, display_predicate, shown_predicate,
+)
+
+
+def test_person_becomes_event_is_recast_as_experiences() -> None:
+    assert shown_predicate("BECOMES", "BECOMES", "Character", "Event") == "EXPERIENCES"
+
+
+def test_person_becomes_person_is_kept() -> None:
+    assert shown_predicate("BECOMES", "BECOMES", "Character", "Character") == "BECOMES"
+    assert shown_predicate("BECOMES", "BECOMES", "Character", "Concept") == "BECOMES"
+
+
+def test_becomes_into_a_group_or_place_is_recast() -> None:
+    assert shown_predicate("BECOMES", "BECOMES", "Character", "Faction") == "MEMBER_OF"
+    assert shown_predicate("BECOMES", "BECOMES", "Character", "Place") == "LOCATED_IN"
+
+
+def test_other_becomes_pairs_are_hidden() -> None:
+    assert shown_predicate("BECOMES", "BECOMES", "Object", "Event") is None
+    assert shown_predicate("BECOMES", "BECOMES", "Character", "Object") is None
+    assert shown_predicate("BECOMES", "BECOMES", "Place", "Faction") is None
+
+
+def test_kills_needs_a_person_or_group_as_its_object() -> None:
+    assert shown_predicate("KILLS", "KILLS", "Character", "Character") == "KILLS"
+    assert shown_predicate("KILLS", "KILLS", "Faction", "Faction") == "KILLS"
+    assert shown_predicate("KILLS", "KILLS", "Character", "Place") is None
+    assert shown_predicate("KILLS", "KILLS", "Character", "Concept") is None
+
+
+def test_loves_needs_a_person_or_group_as_its_subject() -> None:
+    assert shown_predicate("LOVES", "LOVES", "Character", "Place") == "LOVES"
+    assert shown_predicate("LOVES", "LOVES", "Object", "Character") is None
+
+
+def test_a_stored_similarity_mapping_onto_a_high_stakes_predicate_is_undone() -> None:
+    # Libraries loaded before the rule: raw KILLED_BY was stored as KILLS.
+    assert shown_predicate("KILLS", "KILLED_BY", "Character", "Character") == UNCATEGORIZED
+    assert shown_predicate("BECOMES", "RESEMBLES", "Character", "Character") == UNCATEGORIZED
+    # A legacy edge with no raw predicate is trusted.
+    assert shown_predicate("KILLS", "", "Character", "Character") == "KILLS"
+
+
+def test_unknown_kinds_and_ordinary_predicates_pass_through() -> None:
+    assert shown_predicate("BECOMES", "BECOMES", "", "Event") == "BECOMES"
+    assert shown_predicate("OPPOSES", "OPPOSES", "Object", "Event") == "OPPOSES"
+
+
+def test_display_predicate_shows_the_raw_verb_for_uncategorized() -> None:
+    assert display_predicate(UNCATEGORIZED, "RESEMBLES") == "RESEMBLES"
+    assert display_predicate(UNCATEGORIZED, "") == UNCATEGORIZED
+    assert display_predicate("LOVES", "ADORES") == "LOVES"
+
+
+def test_cypher_predicate_agrees_with_shown_predicate(tmp_path) -> None:
+    """The Cypher form is the Python rule, edge for edge."""
+    from lore.db.kuzu_store import KuzuStore
+
+    store = KuzuStore(tmp_path / "g")
+    kinds = ("Character", "Faction", "Place", "Object", "Event", "Concept", "")
+    for k in kinds:
+        store.execute("CREATE (:Entity {id: $id, name: $id, kind: $k})",
+                      {"id": f"x{k}", "k": k})
+    store.execute("CREATE (:Entity {id: 'xnull', name: 'xnull'})")  # a NULL kind
+    kinds += ("null",)
+    cases = [(p, raw) for p in ("BECOMES", "KILLS", "LOVES", "OPPOSES", UNCATEGORIZED)
+             for raw in (p, "RESEMBLES", "MURDERS", "")]
+    n = 0
+    expected = {}
+    for a in kinds:
+        for b in kinds:
+            for pred, raw in cases:
+                n += 1
+                store.execute(
+                    "MATCH (s:Entity), (o:Entity) WHERE s.id = $s AND o.id = $o "
+                    "CREATE (s)-[:REL {predicate: $p, predicate_raw: $raw, chunk_id: $c}]->(o)",
+                    {"s": f"x{a}", "o": f"x{b}", "p": pred, "raw": raw, "c": str(n)})
+                expected[str(n)] = shown_predicate(pred, raw, None if a == "null" else a,
+                                                   None if b == "null" else b)
+    got = {row[0]: row[1] for row in store.execute(
+        f"MATCH (a:Entity)-[r:REL]->(b:Entity) RETURN r.chunk_id, {cypher_predicate()}")}
+    assert got == expected
+    store.close()
