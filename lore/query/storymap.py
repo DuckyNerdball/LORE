@@ -1308,7 +1308,8 @@ FACTS_FOR_JUDGEMENT = (" (Give plainly the facts that bear most on this; the jud
 # What the short answer's writer is told the answer is (the selection's, decided
 # first), and, on a second try, why the first did not answer.
 ANSWER_GUIDE = (" (What the story shows, to be stated from the facts below and only as far "
-                "as they support it: {answer})")
+                "as they support it: {answer} Name no person, place or thing that the facts "
+                "do not name, even one the question names.)")
 RETRY_GUIDE = (" (A first draft did not answer the question directly: {why} Open with the "
                "answer itself.)")
 UNCHECKED_GUIDE = (" (A first draft did not stand the check against the facts: say only what "
