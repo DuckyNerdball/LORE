@@ -220,7 +220,10 @@ they are to each other first, anything broader a short gist first.
    and things the graph ties to the question's subject (kin, lovers, victims,
    possessions), even where the subject is not named. It names those threads,
    each with its beats, and follows each to what it became
-   (`lore/query/identity.py`, which the codex can use too).
+   (`lore/query/identity.py`, which the codex can use too). The graph merges
+   a character's names from the whole book, so the subject's names, ties and
+   beats count only as the text read links them: from the name the question
+   uses, each name a read passage gives together with a known one.
 3. **Write.** Each section is written from its beats' passages in story
    order (for a question for one fact, the first section also reads the
    passages nearest the question by vector, as the pipeline above retrieves
