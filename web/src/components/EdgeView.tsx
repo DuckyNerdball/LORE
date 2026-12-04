@@ -30,7 +30,7 @@ export function EdgeView({ a, b, world, positionVersion = 0, bookTitles, busy = 
           <ul className="plain rels">
             {e.data.relationships.map((r, i) => (
               <li key={i}>
-                <strong>{EXPLORE.edgeStatement(r.subject.name, r.predicate, r.object.name)}</strong>
+                <strong>{EXPLORE.edgeStatement(r.subject.name, r.predicate, r.object.name, r.predicate_raw)}</strong>
                 <span className="mono">{r.position_label}</span>
                 <div className="ev"><span className="qtext">{`“${r.quote}”`}</span>{" "}
                   <QuoteChip chunkId={r.chunk_id} quote={r.quote} bookId={r.book_id} chapter={r.chapter} world={world} bookTitles={bookTitles} /></div>
