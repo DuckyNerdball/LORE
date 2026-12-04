@@ -437,7 +437,9 @@ First decide the answer, then plan only what shows it. Return JSON with:
 - "scope": one sentence: how many sections this answer needs and why. A direct
   question (who someone really is, one fact, one event, one relationship)
   needs the scene that shows the answer and what leads to it: one or two short
-  sections. A question about everything someone has done needs more.
+  sections. A question who someone is (not who they really are) asks to meet
+  them: what they are and do in the story, and how the others see them. A
+  question about everything someone has done needs more.
 - "sections": the sections that show and explain the answer, in story order,
   never more than {max_sections}, each needed for the answer; leave out a stretch
   of the story the answer does not need. Each section has:
@@ -1506,12 +1508,18 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
         named = pair[:1] or pair_names(story, named_ids)[:1]
         if named:
             subject_id, subject_names = named[0]
-            who = identity_module.identity_of(conn, kuzu, subject_id, scope.books)
+            # The reader's names for the subject start from those the question uses.
+            asked = [n for n in subject_names
+                     if re.search(rf"(?<!\w){re.escape(n)}(?!\w)", question, re.I)]
+            who = identity_module.identity_of(conn, kuzu, subject_id, scope.books,
+                                              seed=asked or subject_names[:1])
             beats_tied, tie_names = identity_module.tied_beats(
-                story.beats, subject_id, who.tied, set(who.tie_passages))
+                story.beats, subject_id, who.tied, set(who.tie_passages),
+                known_as=[n.name for n in who.names] or subject_names[:1])
             tied = [sid_of[b.id] for b in beats_tied][:MAX_HINT_IDS]
-            # The name the map uses first, then the others the reader has met.
-            first = subject_names[0]
+            # The name the question uses (else the map's first), then the others
+            # the reader knows.
+            first = (asked or subject_names)[0]
             subject = first + names_note(
                 [identity_module.NameLink(first, ())]
                 + [n for n in who.names if n.name.casefold() != first.casefold()])

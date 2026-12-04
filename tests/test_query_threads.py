@@ -22,6 +22,7 @@ from lore.query.identity import (
     Thread,
     ThreadsReply,
     identity_of,
+    tied_beats,
     parse_threads,
     threads_prompt,
     tie_weight,
@@ -216,16 +217,67 @@ def test_a_full_plan_folds_a_thread_into_the_nearest_section() -> None:
 def test_the_subject_s_names_are_those_a_visible_passage_gives(config) -> None:
     with open_stores(config) as s:
         (scope,) = resolve_scopes(s.conn, HOLLOW)
-        who = identity_of(s.conn, s.kuzu, "h_ren", scope.books)
+        who = identity_of(s.conn, s.kuzu, "h_ren", scope.books, seed=("Old Tam",))
     names = {n.name: n.passages for n in who.names}
-    # Old Tam is an alias stub of Ren Ashby; both names are in passages the reader has read.
+    # Met as Old Tam; the passage that names him both ways links Ren Ashby.
     assert names["Ren Ashby"][0] == "hb1:3:0" and "hb1:1:0" in names["Old Tam"]
     position(config, "hb1", 2)
     with open_stores(config) as s:
         (scope,) = resolve_scopes(s.conn, HOLLOW)
-        who = identity_of(s.conn, s.kuzu, "h_ren", scope.books)
+        who = identity_of(s.conn, s.kuzu, "h_ren", scope.books, seed=("Old Tam",))
     # Before chapter 3 no passage the reader has read calls him Ren Ashby.
     assert [n.name for n in who.names] == ["Old Tam"]
+
+
+def _merged_early(config) -> None:
+    """A passage in chapter 2 that uses the subject's other name alone, which the
+    graph (built from the whole book) folds into the subject, with a tie in it."""
+    conn = open_db(config.sqlite_path)
+    conn.execute("INSERT INTO chunks (id, book_id, chapter_seq, scene_seq, seq, text) VALUES"
+                 " ('hb1:2:1', 'hb1', 2, 0, 1, 'Ren Ashby buried Dorn Vale''s ledger in a field.')")
+    conn.commit()
+    conn.close()
+    graph = KuzuStore(config.kuzu_dir / "graph")
+    graph.execute("CREATE (:Chunk {id: 'hb1:2:1', book_id: 'hb1', chapter_seq: 2})")
+    for node in ("h_ren", "h_dorn"):
+        graph.execute("MATCH (c:Chunk {id: 'hb1:2:1'}), (e:Entity {id: $e})"
+                      " CREATE (c)-[:MENTIONS]->(e)", {"e": node})
+    graph.execute(
+        "MATCH (s:Entity {id: 'h_ren'}), (o:Entity {id: 'h_dorn'}) CREATE (s)-[:REL {predicate:"
+        " 'UNCATEGORIZED', predicate_raw: 'BURIED', evidence: 'x', confidence: 0.9,"
+        " chunk_id: 'hb1:2:1', book_id: 'hb1', chapter_seq: 2, run_id: 'r'}]->(o)")
+    graph.close()
+
+
+def test_a_name_the_graph_merged_is_not_known_until_a_read_passage_links_it(config) -> None:
+    _merged_early(config)
+    position(config, "hb1", 2)
+    with open_stores(config) as s:
+        (scope,) = resolve_scopes(s.conn, HOLLOW)
+        who = identity_of(s.conn, s.kuzu, "h_ren", scope.books, seed=("Old Tam",))
+    # The reader has read "Ren Ashby" but nothing yet says Old Tam is he: not his
+    # name, and what Ren Ashby did is no tie of Old Tam's.
+    assert [n.name for n in who.names] == ["Old Tam"]
+    assert "h_dorn" not in who.tied and "hb1:2:1" not in who.tie_passages
+    position(config, "hb1", 3)
+    with open_stores(config) as s:
+        (scope,) = resolve_scopes(s.conn, HOLLOW)
+        who = identity_of(s.conn, s.kuzu, "h_ren", scope.books, seed=("Old Tam",))
+    assert "Ren Ashby" in [n.name for n in who.names] and "h_dorn" in who.tied
+
+
+def test_a_beat_under_a_name_not_yet_linked_is_not_the_subject_s() -> None:
+    def beat(i, text, names):
+        return Beat(id=f"x{i}", book_id="hb1", chapter_seq=i, chunk_id=f"hb1:{i}:0",
+                    entities=names, entity_ids=("h_ren",) * len(names), kind="action",
+                    text=text, quote="q")
+    met = beat(1, "Old Tam buries a ledger", ("Old Tam",))
+    unlinked = beat(2, "Ren Ashby buries a ledger", ("Ren Ashby",))
+    got, _ = tied_beats([met, unlinked], "h_ren", ["h_dorn"], {"hb1:1:0", "hb1:2:0"},
+                        known_as=("Old Tam",))
+    # Both passages state a tie; only the one naming him as the reader knows him is
+    # his (the subject's own beats come last): the other is a tie's beat, not his.
+    assert got == [unlinked, met]
 
 
 def test_threads_can_be_asked_for_alone_and_parsed_over_known_beats() -> None:

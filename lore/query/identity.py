@@ -95,16 +95,29 @@ def subject_ids(kuzu, subject_id: str) -> list[str]:
     return [subject_id, *aliases]
 
 
-def known_names(conn: sqlite3.Connection, kuzu, subject_id: str, books) -> list[NameLink]:
-    """Every name and alias the graph gives the subject (and its alias stubs) that
-    a passage the reader may see uses, in a passage the graph says mentions the
-    subject: the name first, then its aliases, each with up to NAME_PASSAGES
-    passages in story order."""
+def _said(name: str) -> re.Pattern:
+    return re.compile(rf"(?<!\w){re.escape(name)}(?!\w)", re.I)
+
+
+def reader_names(conn: sqlite3.Connection, kuzu, subject_id: str, books,
+                 seed: Sequence[str] = ()) -> tuple[list[NameLink], set[str]]:
+    """The subject's names as the reader knows them, and the passages (chunk ids)
+    where the reader meets the subject by one of them.
+
+    The graph folds every name a character goes by into one entity, from the
+    whole book, so its aliases (and the passages it says mention the subject)
+    may hold a name the reader cannot yet link to the subject. A name is known
+    here only through the text read: `seed` (the names the reader uses: the
+    question's; else the entity's own name), then each name that a visible
+    passage gives together with a name already known, and so on. Each name comes
+    with up to NAME_PASSAGES passages, the one that linked it first."""
     ids = subject_ids(kuzu, subject_id)
     try:
+        rows = sorted(kuzu.execute(
+            "MATCH (e:Entity) WHERE e.id IN $ids RETURN e.id, e.name, e.aliases", {"ids": ids}),
+            key=lambda r: r[0] != subject_id)  # the subject's own name first
         names: list[str] = []
-        for name, aliases in kuzu.execute(
-                "MATCH (e:Entity) WHERE e.id IN $ids RETURN e.name, e.aliases", {"ids": ids}):
+        for _, name, aliases in rows:
             names += [name, *(aliases or [])]
         chunks = [(c, b, int(ch)) for c, b, ch in kuzu.execute(
             "MATCH (c:Chunk)-[:MENTIONS]->(e:Entity) WHERE e.id IN $ids "
@@ -112,16 +125,41 @@ def known_names(conn: sqlite3.Connection, kuzu, subject_id: str, books) -> list[
             if visible_module.sees(books, b, int(ch))]
     except Exception:  # noqa: BLE001 -- a graph without these tables knows no names
         log.exception("the subject's names could not be read")
-        return []
+        return [], set()
     chunks.sort(key=lambda c: (c[1], c[2], c[0]))
     text = _texts(conn, [c for c, _, _ in chunks])
+    candidates = list(dict.fromkeys(n.strip() for n in names if n and n.strip()))
+    pattern = {n: _said(n) for n in candidates}
+    said = {c: {n for n in candidates if pattern[n].search(text.get(c, ""))}
+            for c, _, _ in chunks}
+    seeds = {x.casefold() for x in seed if x and x.strip()}
+    known = [n for n in candidates if n.casefold() in seeds] or candidates[:1]
+    linked: dict[str, str] = {}
+    grown = True
+    while grown:
+        grown = False
+        for c, _, _ in chunks:
+            if said[c] & set(known):
+                for n in candidates:
+                    if n in said[c] and n not in known:
+                        known.append(n)
+                        linked[n] = c
+                        grown = True
     out = []
-    for name in dict.fromkeys(n.strip() for n in names if n and n.strip()):
-        said = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)", re.I)
-        found = tuple(c for c, _, _ in chunks if said.search(text.get(c, "")))[:NAME_PASSAGES]
+    for name in known:
+        found = tuple(dict.fromkeys(
+            [*([linked[name]] if name in linked else []),
+             *(c for c, _, _ in chunks if name in said[c])]))[:NAME_PASSAGES]
         if found:
             out.append(NameLink(name, found))
-    return out
+    met = {c for c, _, _ in chunks if said[c] & set(known)}
+    return out, met
+
+
+def known_names(conn: sqlite3.Connection, kuzu, subject_id: str, books,
+                seed: Sequence[str] = ()) -> list[NameLink]:
+    """The subject's names the reader knows (reader_names), each with passages."""
+    return reader_names(conn, kuzu, subject_id, books, seed)[0]
 
 
 def _texts(conn: sqlite3.Connection, ids: Sequence[str]) -> dict[str, str]:
@@ -155,19 +193,22 @@ def _edges_of(kuzu, ids: Sequence[str], books) -> list[tuple[str, str, int, str]
     return out
 
 
-def ties(kuzu, subject_id: str, books) -> tuple[list[str], set[str]]:
+def ties(kuzu, subject_id: str, books,
+         about: set[str] | None = None) -> tuple[list[str], set[str]]:
     """The entities the graph ties to the subject (or an alias of it), strongest
     first: up to TIE_ENTITIES by kinship, love, harm, possession or identity,
     then up to TIE_KIN kin of the subject's kin and lovers; and the passages
     (chunk ids) those ties are stated in. Only relationships the reader has
-    reached count, so nothing here points past the reading position."""
+    reached count, so nothing here points past the reading position; and, given
+    `about` (the passages where the reader meets the subject by a name they know
+    it by: reader_names), only the subject's own relationships stated in one."""
     try:
         subject = subject_ids(kuzu, subject_id)
         weight: dict[str, int] = {}
         close: set[str] = set()
         chunks: set[str] = set()
         for _, other, w, chunk in _edges_of(kuzu, subject, books):
-            if w:
+            if w and (about is None or chunk in about):
                 weight[other] = weight.get(other, 0) + w
                 chunks.add(chunk)
                 if w == KIN_WEIGHT:
@@ -191,22 +232,27 @@ def _name_words(names: Sequence[str]) -> set[str]:
 
 
 def tied_beats(beats: Sequence[Beat], subject_id: str, tied: Sequence[str],
-               chunks: set[str]) -> tuple[list[Beat], list[str]]:
+               chunks: set[str], known_as: Sequence[str] = ()) -> tuple[list[Beat], list[str]]:
     """The beats (of `beats`, which the reader may see) about the tied entities:
     linked to one, naming one by a name the beats give it, or in a passage that
     states a tie; those not naming the subject first, each part in story order.
-    And the tied entities' names as the beats give them (as the reader met them)."""
+    And the tied entities' names as the beats give them (as the reader met them).
+    Given `known_as` (the subject's names the reader knows), a beat the graph puts
+    the subject in is the subject's only when it uses one of them."""
     tied = [t for t in tied if t != subject_id]
     names = list(dict.fromkeys(
         name for b in beats for name, e in zip(b.entities, b.entity_ids) if e in tied and name))
     words = _name_words(names)
     ids_tied = set(tied)
+    known = [_said(n) for n in known_as if n and n.strip()]
     hits, others = [], []
     for beat in beats:
         ids = set(beat.entity_ids)
-        said = set(re.findall(r"\w+", f"{beat.text} {' '.join(beat.entities)}".casefold()))
+        blob = f"{beat.text} {' '.join(beat.entities)}"
+        said = set(re.findall(r"\w+", blob.casefold()))
+        mine = subject_id in ids and (not known or any(p.search(blob) for p in known))
         if ids & ids_tied or said & words or beat.chunk_id in chunks:
-            (others if subject_id in ids else hits).append(beat)
+            (others if mine else hits).append(beat)
     return hits + others, names
 
 
@@ -222,11 +268,14 @@ class Identity:
     tie_passages: frozenset[str] = frozenset()
 
 
-def identity_of(conn: sqlite3.Connection, kuzu, subject_id: str, books) -> Identity:
-    """The subject's known names and ties, within what the reader may see."""
-    tied, chunks = ties(kuzu, subject_id, books)
-    return Identity(subject_id, tuple(known_names(conn, kuzu, subject_id, books)),
-                    tuple(tied), frozenset(chunks))
+def identity_of(conn: sqlite3.Connection, kuzu, subject_id: str, books,
+                seed: Sequence[str] = ()) -> Identity:
+    """The subject's known names and ties, within what the reader may see and
+    as the text read links them (reader_names: `seed` is the names the reader
+    uses for the subject, such as the question's)."""
+    names, about = reader_names(conn, kuzu, subject_id, books, seed)
+    tied, chunks = ties(kuzu, subject_id, books, about=about)
+    return Identity(subject_id, tuple(names), tuple(tied), frozenset(chunks))
 
 
 # --- threads and chains -----------------------------------------------------------------------
