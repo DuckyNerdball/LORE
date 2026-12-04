@@ -84,6 +84,23 @@ class KeywordIndex:
             + " ORDER BY bm25(c) LIMIT ?", (match, *args, limit))
         return [(str(i), str(b), int(s)) for i, b, s in rows]
 
+    def search_together(self, groups, limit: int,
+                        book_ids: Collection[str] | None = None) -> list[tuple[str, str, int]]:
+        """Like `search`, for passages that hold a word of EVERY group (each group
+        the words of one name): (chunk_id, book_id, chapter_seq), best first."""
+        groups = [[w for w in g if w] for g in groups]
+        if len(groups) < 2 or not all(groups) or limit <= 0:
+            return []
+        scoped = _where(None, book_ids)
+        if scoped is None:
+            return []
+        where, args = scoped
+        match = " AND ".join("(" + " OR ".join(f'"{w}"' for w in g) + ")" for g in groups)
+        rows = self._db.execute(
+            "SELECT id, book_id, chapter_seq FROM c WHERE c MATCH ?" + where
+            + " ORDER BY bm25(c) LIMIT ?", (match, *args, limit))
+        return [(str(i), str(b), int(s)) for i, b, s in rows]
+
     def count(self, term: str, book_ids: Collection[str] | None = None) -> int:
         """How many passages (within `book_ids`, as `search` reads it) hold the
         word `term`: how rare it is in the books."""
