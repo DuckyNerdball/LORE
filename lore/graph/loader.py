@@ -102,7 +102,7 @@ from lore.resolve.narrator import ResolveFirstPerson, rewrite_first_person
 from lore.resolve.normalize import entity_id, normalize_name
 from lore.resolve import resolver as resolver_module
 from lore.resolve import synonyms
-from lore.resolve.predicates import normalize_predicates
+from lore.resolve.predicates import normalize_predicates, shown_predicate
 from lore.resolve.unify import find_equivalences
 from lore.resolve.resolver import (
     Adjudicate,
@@ -134,6 +134,9 @@ class LoadReport:
     dropped_edges: int = 0
     # Task 11a: edges whose subject and object resolved to ONE entity.
     self_loop_edges: int = 0
+    # Edges whose predicate does not fit their endpoints' kinds and that the
+    # kind rules hide (lore/resolve/predicates.py: an object BECOMES an event).
+    kind_mismatch_edges: int = 0
     dropped_mentions: int = 0
     boilerplate_chunks: int = 0
     # Task 10c. `first_person_checked` is True when speaker resolution ran;
@@ -1151,6 +1154,8 @@ async def load_book(
     by_surface: dict[str, str] = {}
     for (name, _kind, _book), target in entity_for.items():
         by_surface.setdefault(name, target)
+    # Each written node's kind, for the kind rules on its edges.
+    kind_of_id = {id_for.get(c.id, c.id): c.kind for c in candidates}
 
     row = conn.execute(
         "SELECT title, author FROM books WHERE id = ?", (book_id,)
@@ -1213,13 +1218,20 @@ async def load_book(
             report.self_loop_edges += 1
             continue
         raw = str(row.get("predicate") or "")
+        # The kind rules, at load as when read: a person BECOMES an event is
+        # stored as EXPERIENCES, and an edge they hide is not written.
+        predicate = shown_predicate(predicate_map.get(raw, raw), raw,
+                                    kind_of_id.get(subject_id), kind_of_id.get(object_id))
+        if predicate is None:
+            report.kind_mismatch_edges += 1
+            continue
         rel_statements.append((
             "MATCH (s:Entity {id: $s}), (o:Entity {id: $o})"
             " CREATE (s)-[:REL {predicate: $pred, predicate_raw: $raw,"
             " evidence: $ev, confidence: $conf, chunk_id: $chunk,"
             " book_id: $book, chapter_seq: $seq, run_id: $run}]->(o)",
             {"s": subject_id, "o": object_id,
-             "pred": predicate_map.get(raw, raw), "raw": raw,
+             "pred": predicate, "raw": raw,
              "ev": str(row.get("evidence") or ""),
              "conf": float(row.get("confidence") or 0.0),
              "chunk": chunk_id, "book": book_id,

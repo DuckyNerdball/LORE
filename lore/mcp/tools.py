@@ -40,6 +40,7 @@ from lore.query import visible
 from lore.query.agent import QueryModels, answer_question, make_query_models
 from lore.query.retrieval import search_chunks
 from lore.query.scope import Scope, UnknownWorld, resolve_scopes, world_books
+from lore.resolve.predicates import cypher_predicate, shown_clause
 from lore.query.seed import (
     canonical_ids, embed_question, live_entity_ids, load_name_index,
     named_entity_ids,
@@ -176,13 +177,23 @@ CARD_EDGE_CAP = 50
 # each run, and a UI would redraw a different graph with nothing to blame.
 # Do not "simplify" an ORDER BY away, and never build output order from a set.
 
-_EDGE_COLUMNS = (
-    "r.predicate, r.predicate_raw, r.evidence, r.confidence, r.book_id,"
-    " r.chapter_seq, r.chunk_id"
-)
+def _edge_columns(subject: str, obj: str) -> str:
+    """The edge's columns, read from `r` between the nodes `subject` and `obj`.
+    The predicate is the one shown (lore/resolve/predicates.py), aliased
+    `shown` so `_EDGE_ORDER` can sort on it."""
+    return (f"{cypher_predicate('r', subject, obj)} AS shown, r.predicate_raw,"
+            " r.evidence, r.confidence, r.book_id, r.chapter_seq, r.chunk_id")
+
+
+def _shown(subject: str, obj: str) -> str:
+    """A WHERE conjunct dropping the edges the kind rules hide (a library loaded
+    before them reads as if loaded after them)."""
+    return f" AND {shown_clause('r', subject, obj)}"
+
+
 # Every EdgeOut field, so two rows tie only when they would print identically.
 _EDGE_ORDER = (
-    "r.book_id, r.chapter_seq, size(r.chunk_id), r.chunk_id, r.predicate, r.predicate_raw,"
+    "r.book_id, r.chapter_seq, size(r.chunk_id), r.chunk_id, shown, r.predicate_raw,"
     " r.evidence, r.confidence"
 )
 
@@ -305,24 +316,24 @@ def _entity_card(kuzu, entity_id: str, edge_cap: int, books=None) -> EntityCard:
     flt = _book_filter(books)
     edges_out = [
         _edge(row[1], row[0], r[7], r[8], r) for r in kuzu.execute(
-            f"MATCH (e:Entity)-[r:REL]->(b:Entity) WHERE e.id = $id{flt}"
-            f" RETURN {_EDGE_COLUMNS}, b.name, b.id"
+            f"MATCH (e:Entity)-[r:REL]->(b:Entity) WHERE e.id = $id{flt}{_shown('e', 'b')}"
+            f" RETURN {_edge_columns('e', 'b')}, b.name, b.id"
             f" ORDER BY {_EDGE_ORDER}, b.id LIMIT $cap",
             params,
         )
     ]
     edges_in = [
         _edge(r[7], r[8], row[1], row[0], r) for r in kuzu.execute(
-            f"MATCH (b:Entity)-[r:REL]->(e:Entity) WHERE e.id = $id{flt}"
-            f" RETURN {_EDGE_COLUMNS}, b.name, b.id"
+            f"MATCH (b:Entity)-[r:REL]->(e:Entity) WHERE e.id = $id{flt}{_shown('b', 'e')}"
+            f" RETURN {_edge_columns('b', 'e')}, b.name, b.id"
             f" ORDER BY {_EDGE_ORDER}, b.id LIMIT $cap",
             params,
         )
     ]
-    out_total = _count(kuzu, "MATCH (e:Entity)-[r:REL]->(:Entity)"
-                             f" WHERE e.id = $id{flt} RETURN count(r)", totals)
-    in_total = _count(kuzu, "MATCH (:Entity)-[r:REL]->(e:Entity)"
-                            f" WHERE e.id = $id{flt} RETURN count(r)", totals)
+    out_total = _count(kuzu, "MATCH (e:Entity)-[r:REL]->(b:Entity)"
+                             f" WHERE e.id = $id{flt}{_shown('e', 'b')} RETURN count(r)", totals)
+    in_total = _count(kuzu, "MATCH (b:Entity)-[r:REL]->(e:Entity)"
+                            f" WHERE e.id = $id{flt}{_shown('b', 'e')} RETURN count(r)", totals)
     return EntityCard(id=row[0], name=row[1], kind=row[2] or "",
                       aliases=list(row[3] or []),
                       books=[b for b in row[4] or [] if books is None or b in books],
@@ -490,11 +501,17 @@ def _expand(kuzu, root: str, depth: int, node_cap: int,
         found: list[str] = []
         # No DISTINCT: it does not mix reliably with ORDER BY in this Kuzu.
         # Parallel edges give repeat rows, dropped by `seen` below.
-        for _a, b, b_books in kuzu.execute(
-            "MATCH (a:Entity)-[r:REL]-(b:Entity) WHERE a.id IN $frontier"
-            f"{_book_filter(books)} RETURN a.id, b.id, b.books ORDER BY a.id, b.id",
-            {"frontier": frontier} | visible.book_params(books),
-        ):
+        # Each direction on its own, so the kind rules see the edge's true
+        # subject and object; merged back into one (a.id, b.id) order.
+        hops = sorted(
+            (tuple(row[:2]), row[2]) for pattern, s_, o_ in (
+                ("(a:Entity)-[r:REL]->(b:Entity)", "a", "b"),
+                ("(a:Entity)<-[r:REL]-(b:Entity)", "b", "a"))
+            for row in kuzu.execute(
+                f"MATCH {pattern} WHERE a.id IN $frontier"
+                f"{_book_filter(books)}{_shown(s_, o_)} RETURN a.id, b.id, b.books",
+                {"frontier": frontier} | visible.book_params(books)))
+        for (_a, b), b_books in hops:
             if b in seen:
                 continue
             if books is not None and not any(x in books for x in b_books or ()):
@@ -545,8 +562,8 @@ def _links_among(kuzu, ids: list[str], names: dict[str, str],
     # citations. Both ends are collected nodes, so no link dangles.
     rows = list(kuzu.execute(
         f"MATCH (s:Entity)-[r:REL]->(o:Entity)"
-        f" WHERE s.id IN $ids AND o.id IN $ids{_book_filter(books)}"
-        f" RETURN {_EDGE_COLUMNS}, s.id, o.id"
+        f" WHERE s.id IN $ids AND o.id IN $ids{_book_filter(books)}{_shown('s', 'o')}"
+        f" RETURN {_edge_columns('s', 'o')}, s.id, o.id"
         f" ORDER BY s.id, o.id, {_EDGE_ORDER}"
         f" LIMIT {SUBGRAPH_RAW_EDGE_LIMIT + 1}",
         {"ids": ids} | visible.book_params(books),
@@ -731,14 +748,14 @@ def _overview_of(kuzu, clamped: int, books, link_cap: int) -> tuple[list, list, 
     links among them: (nodes, links, truncated)."""
     if books is not None and not books:
         return [], [], False
-    where = "" if books is None else " WHERE true" + _book_filter(books)
+    where = " WHERE true" + _book_filter(books)
     params = visible.book_params(books) or None
     degree: dict[str, int] = {}
     # Counted per direction, so a self-loop counts on both ends, as on
     # the entity card. Ranking happens in Python over a total order.
-    for cypher in (f"MATCH (e:Entity)-[r:REL]->(:Entity){where}"
+    for cypher in (f"MATCH (e:Entity)-[r:REL]->(x:Entity){where}{_shown('e', 'x')}"
                    " RETURN e.id, count(r) ORDER BY e.id",
-                   f"MATCH (:Entity)-[r:REL]->(e:Entity){where}"
+                   f"MATCH (x:Entity)-[r:REL]->(e:Entity){where}{_shown('x', 'e')}"
                    " RETURN e.id, count(r) ORDER BY e.id"):
         for entity_id, n in kuzu.execute(cypher, params):
             degree[entity_id] = degree.get(entity_id, 0) + int(n)

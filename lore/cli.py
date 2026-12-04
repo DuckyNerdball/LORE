@@ -1203,6 +1203,11 @@ def process(
             f"{report.self_loop_edges} self-loop edge(s) dropped — subject and"
             " object are the same entity"
         )
+    if report.kind_mismatch_edges:
+        typer.echo(
+            f"{report.kind_mismatch_edges} edge(s) dropped — the predicate does not"
+            " fit the kinds it joins (e.g. an object BECOMES an event)"
+        )
     if report.first_person_checked:
         typer.echo(
             f"{report.first_person_rewrites} first-person endpoint(s) rewritten to"
