@@ -1,0 +1,334 @@
+"""Who a subject is, as far as the reader has read: their names, the threads
+bound up with their story, and where each thread leads.
+
+One module for every consumer that tells a subject's story: the story map's
+answers (storymap.py) and, next, the codex profiles. Given a subject (an
+entity id) and what the reader may see (a visibility predicate's `books`:
+None, whole books, or a reading position's VisibleBooks), it gives:
+
+- `known_names`: the subject's names and aliases the reader has met, each with
+  the passages (chunk ids, in story order) that name the subject so. A name no
+  visible passage gives is left out: it would be a spoiler.
+- `ties`: the people and things the graph ties to the subject (kinship and
+  marriage first, then love, harm, possession, a change of identity or a
+  thing hidden), and the kin of the closest of them (a lover's or a spouse's
+  child is the subject's thread too), from relationships the reader has
+  reached; with the passages those ties are stated in.
+- `tied_beats`: the story beats about those ties, also beats that never name
+  the subject (a scene where they are only "the stranger", or absent).
+- Threads and chains: a thread is one thing bound up with the subject's story
+  (a child, a secret, a wrong done, a lost thing, a former name, a victim) with
+  every beat about it; its chain follows it to what it became ("whose child,
+  found by whom, raised as whom, who it appears to be now"). A model names
+  them from the beats: the story map asks for them in its selection
+  (THREADS_FIELD, MapThread), and any other consumer can ask with
+  `threads_prompt` and the `ThreadsReply` schema; `parse_threads` turns either
+  reply into Threads over known beats.
+
+Nothing here knows any library, book or question, and nothing reaches past
+what the reader may see.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import sqlite3
+from dataclasses import dataclass
+from typing import Callable, Mapping, Sequence
+
+from pydantic import BaseModel
+
+from lore.beats.store import Beat
+from lore.query import visible as visible_module
+
+log = logging.getLogger(__name__)
+
+# The ties shown: at most TIE_ENTITIES, then TIE_KIN kin of the closest ones.
+TIE_ENTITIES = 6
+TIE_KIN = 3
+# Passages kept per known name, and threads kept per reply.
+NAME_PASSAGES = 3
+MAX_THREADS = 4
+
+# A tie by kinship or marriage weighs most; by love, harm, possession, a change
+# of identity or something hidden, next; anything else (met, spoke with, was in)
+# not at all. Words of the relation, matched on a predicate's own words, so
+# IS_FATHER_OF and FOSTER_MOTHER_OF count and PRISONER_OF does not.
+_KIN = re.compile(
+    r"(?:^|_)(?:GRAND|STEP|FOSTER_|HALF_)?(?:CHILD|CHILDREN|PARENTS?|FATHER(?:S|ED)?"
+    r"|MOTHER(?:S|ED)?|SONS?|DAUGHTERS?|MARRI(?:ED|ES|AGE)|MARRY|SPOUSES?|WIFE|HUSBAND"
+    r"|SIBLINGS?|BROTHERS?|SISTERS?|BETROTHED|LOVERS?|MISTRESS|ADOPT(?:S|ED)?|GUARDIAN"
+    r"|NEPHEW|NIECE|UNCLE|AUNT|HEIR|GRANDSON|GRANDDAUGHTER|GRANDCHILD)(?:_|$)")
+_BOUND = re.compile(
+    r"(?:^|_)(?:LOVES?|KILLS?|KILLED|MURDER\w*|POISON\w*|ABANDON\w*|BUR(?:Y|IES|IED)"
+    r"|BETRAY\w*|RESCUE\w*|SAVE[SD]?|STOLE|STEALS?|HID|HIDES?|CONCEAL\w*|DISGUIS\w*"
+    r"|IMPERSONAT\w*|POSSESS\w*|OWNS?|BECOMES?|BECAME|IDENTIFIED_AS|SEDUC\w*)(?:_|$)")
+KIN_WEIGHT, BOUND_WEIGHT = 3, 2
+
+
+def tie_weight(predicate: str, raw: str) -> int:
+    """How strongly one relationship ties two entities (see _KIN, _BOUND)."""
+    words = re.sub(r"[^A-Z_]", "_", f"{predicate or ''} {raw or ''}".upper())
+    if _KIN.search(words):
+        return KIN_WEIGHT
+    return BOUND_WEIGHT if _BOUND.search(words) else 0
+
+
+# --- the subject's names ---------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class NameLink:
+    """One name the reader has met for the subject, and the passages (chunk ids,
+    story order) that name the subject so."""
+    name: str
+    passages: tuple[str, ...]
+
+
+def subject_ids(kuzu, subject_id: str) -> list[str]:
+    """The subject and the alias stubs the graph folds into it (ALIAS_OF)."""
+    try:
+        aliases = [r[0] for r in kuzu.execute(
+            "MATCH (a:Entity)-[:ALIAS_OF]->(c:Entity) WHERE c.id = $id RETURN a.id",
+            {"id": subject_id})]
+    except Exception:  # noqa: BLE001 -- a graph without alias edges has no aliases
+        aliases = []
+    return [subject_id, *aliases]
+
+
+def known_names(conn: sqlite3.Connection, kuzu, subject_id: str, books) -> list[NameLink]:
+    """Every name and alias the graph gives the subject (and its alias stubs) that
+    a passage the reader may see uses, in a passage the graph says mentions the
+    subject: the name first, then its aliases, each with up to NAME_PASSAGES
+    passages in story order."""
+    ids = subject_ids(kuzu, subject_id)
+    try:
+        names: list[str] = []
+        for name, aliases in kuzu.execute(
+                "MATCH (e:Entity) WHERE e.id IN $ids RETURN e.name, e.aliases", {"ids": ids}):
+            names += [name, *(aliases or [])]
+        chunks = [(c, b, int(ch)) for c, b, ch in kuzu.execute(
+            "MATCH (c:Chunk)-[:MENTIONS]->(e:Entity) WHERE e.id IN $ids "
+            "RETURN DISTINCT c.id, c.book_id, c.chapter_seq", {"ids": ids})
+            if visible_module.sees(books, b, int(ch))]
+    except Exception:  # noqa: BLE001 -- a graph without these tables knows no names
+        log.exception("the subject's names could not be read")
+        return []
+    chunks.sort(key=lambda c: (c[1], c[2], c[0]))
+    text = _texts(conn, [c for c, _, _ in chunks])
+    out = []
+    for name in dict.fromkeys(n.strip() for n in names if n and n.strip()):
+        said = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)", re.I)
+        found = tuple(c for c, _, _ in chunks if said.search(text.get(c, "")))[:NAME_PASSAGES]
+        if found:
+            out.append(NameLink(name, found))
+    return out
+
+
+def _texts(conn: sqlite3.Connection, ids: Sequence[str]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    ids = list(dict.fromkeys(ids))
+    for start in range(0, len(ids), 500):
+        batch = ids[start:start + 500]
+        out.update(conn.execute(f"SELECT id, text FROM chunks WHERE id IN"
+                                f" ({','.join('?' * len(batch))})", batch).fetchall())
+    return out
+
+
+# --- the subject's ties -----------------------------------------------------------------------
+
+def _edges_of(kuzu, ids: Sequence[str], books) -> list[tuple[str, str, int, str]]:
+    """(this id, other id, weight, chunk id) for each relationship of `ids` the
+    reader has reached."""
+    if not ids:
+        return []
+    mine = set(ids)
+    out = []
+    for a, b, predicate, raw, book, chapter, chunk in kuzu.execute(
+            "MATCH (a:Entity)-[r:REL]->(b:Entity) WHERE a.id IN $ids OR b.id IN $ids "
+            "RETURN a.id, b.id, r.predicate, r.predicate_raw, r.book_id, r.chapter_seq, "
+            "r.chunk_id", {"ids": list(ids)}):
+        if not visible_module.sees(books, book, int(chapter)):
+            continue
+        this, other = (a, b) if a in mine else (b, a)
+        if other not in mine:
+            out.append((this, other, tie_weight(predicate, raw), chunk))
+    return out
+
+
+def ties(kuzu, subject_id: str, books) -> tuple[list[str], set[str]]:
+    """The entities the graph ties to the subject (or an alias of it), strongest
+    first: up to TIE_ENTITIES by kinship, love, harm, possession or identity,
+    then up to TIE_KIN kin of the subject's kin and lovers; and the passages
+    (chunk ids) those ties are stated in. Only relationships the reader has
+    reached count, so nothing here points past the reading position."""
+    try:
+        subject = subject_ids(kuzu, subject_id)
+        weight: dict[str, int] = {}
+        close: set[str] = set()
+        chunks: set[str] = set()
+        for _, other, w, chunk in _edges_of(kuzu, subject, books):
+            if w:
+                weight[other] = weight.get(other, 0) + w
+                chunks.add(chunk)
+                if w == KIN_WEIGHT:
+                    close.add(other)
+        first = sorted(weight, key=lambda e: (-weight[e], e))[:TIE_ENTITIES]
+        kin: dict[str, int] = {}
+        for _, other, w, chunk in _edges_of(kuzu, sorted(close & set(first)), books):
+            if w == KIN_WEIGHT and other not in subject and other not in first:
+                kin[other] = kin.get(other, 0) + w
+                chunks.add(chunk)
+        second = sorted(kin, key=lambda e: (-kin[e], e))[:TIE_KIN]
+    except Exception:  # noqa: BLE001 -- a graph without these tables has no ties to show
+        log.exception("the subject's ties could not be read")
+        return [], set()
+    return [*first, *second], chunks
+
+
+def _name_words(names: Sequence[str]) -> set[str]:
+    from lore.query.deep import _name_words as words
+    return set().union(*(words(n) for n in names)) if names else set()
+
+
+def tied_beats(beats: Sequence[Beat], subject_id: str, tied: Sequence[str],
+               chunks: set[str]) -> tuple[list[Beat], list[str]]:
+    """The beats (of `beats`, which the reader may see) about the tied entities:
+    linked to one, naming one by a name the beats give it, or in a passage that
+    states a tie; those not naming the subject first, each part in story order.
+    And the tied entities' names as the beats give them (as the reader met them)."""
+    tied = [t for t in tied if t != subject_id]
+    names = list(dict.fromkeys(
+        name for b in beats for name, e in zip(b.entities, b.entity_ids) if e in tied and name))
+    words = _name_words(names)
+    ids_tied = set(tied)
+    hits, others = [], []
+    for beat in beats:
+        ids = set(beat.entity_ids)
+        said = set(re.findall(r"\w+", f"{beat.text} {' '.join(beat.entities)}".casefold()))
+        if ids & ids_tied or said & words or beat.chunk_id in chunks:
+            (others if subject_id in ids else hits).append(beat)
+    return hits + others, names
+
+
+# --- the whole picture ------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Identity:
+    """What identity_of found: the subject's names the reader has met, the tied
+    entities (strongest first) and the passages their ties are stated in."""
+    subject_id: str
+    names: tuple[NameLink, ...] = ()
+    tied: tuple[str, ...] = ()
+    tie_passages: frozenset[str] = frozenset()
+
+
+def identity_of(conn: sqlite3.Connection, kuzu, subject_id: str, books) -> Identity:
+    """The subject's known names and ties, within what the reader may see."""
+    tied, chunks = ties(kuzu, subject_id, books)
+    return Identity(subject_id, tuple(known_names(conn, kuzu, subject_id, books)),
+                    tuple(tied), frozenset(chunks))
+
+
+# --- threads and chains -----------------------------------------------------------------------
+
+class MapThread(BaseModel):
+    thread: str = ""
+    beats: list[str] = []
+    chain: str = ""
+
+
+class ThreadsReply(BaseModel):
+    """A model's threads, asked for on their own (threads_prompt)."""
+    threads: list[MapThread] = []
+
+
+@dataclass(frozen=True)
+class Thread:
+    """One thread bound up with the subject's story: its name, its beats (story
+    order), and its chain (one sentence, an inference where the story only
+    implies a link; "" when the thread leads nowhere yet)."""
+    name: str
+    beats: tuple[Beat, ...]
+    chain: str = ""
+
+
+# The threads, as a reply field: for the story map's selection (THREADS_FIELD)
+# and for a prompt of their own (threads_prompt).
+_THREAD_ITEMS = """- "threads": the threads bound up with the story of {who}: their child, a
+  secret, a wrong they did or suffered, a lost or hidden thing, a former
+  identity or name, a victim. Each has:
+  - "thread": a short phrase naming it, such as "her lost brother" or "the
+    stolen seal".
+  - "beats": the ids of every beat about it, in story order, also beats that
+    never name {short} (where they are only a description such as "the
+    stranger" or "the woman in grey", or not there at all).
+  - "chain": one sentence that follows the thread from {short} to what it
+    became, link by link (for example "Ann Vole's lost son appears to have been
+    found by a miller, raised as Tom Reed, and to be the clerk who now serves
+    her husband"), worded as an inference ("appears to", "the story strongly
+    suggests") wherever the story only implies a link; "" when the thread
+    leads nowhere yet.
+  Follow each thread forward to what it became: who found it, what it was
+  called, where it appears now. A thread that leads to another person or
+  identity in the story must be followed to that person.
+"""
+THREADS_FIELD = _THREAD_ITEMS.format(
+    who="the person or thing the question is about", short="the person asked about") + """\
+  Give each thread its own section, or put its beats in the section it belongs
+  to, in story order. Empty when the question is not about a person or thing
+  with such threads.
+- When threads join up across the story, also give the whole chain as one
+  connection, link by link (whose child, who found it, what it was called, who
+  it appears to be now), with the beats of every link.
+"""
+
+THREADS_PROMPT = """You are tracing the threads of one person's story, from the story beats a
+reader has read, in story order. Each beat has a short id (such as b12) and one
+sentence saying what happens. Use nothing from outside these beats.
+
+Person: {subject}{names}
+
+Beats:
+{beats}
+{tied}
+Return JSON with:
+{field}"""
+
+
+def names_note(names: Sequence[NameLink]) -> str:
+    """" (also known to the reader as A, B)", or "" with one name or none."""
+    others = [n.name for n in names[1:]]
+    return f" (also known to the reader as {', '.join(others)})" if others else ""
+
+
+def threads_prompt(subject: str, beats_text: str, *, names: Sequence[NameLink] = (),
+                   tied_ids: Sequence[str] = ()) -> str:
+    """A prompt asking for the subject's threads alone (ThreadsReply), for a
+    consumer that has no selection of its own to put THREADS_FIELD in.
+    `beats_text`: the beats, one per line, each starting with its short id."""
+    field = _THREAD_ITEMS.format(who="this person", short="this person")
+    tied = (f"\nThese beats are about people and things tied to {subject}: "
+            f"{', '.join(tied_ids)}\n") if tied_ids else ""
+    return THREADS_PROMPT.format(subject=subject, names=names_note(names), beats=beats_text,
+                                 tied=tied, field=field)
+
+
+def parse_threads(raw: Sequence[MapThread], resolve: Callable[[Sequence[str]], list[Beat]],
+                  clean: Callable[[str], str] = lambda s: " ".join(str(s).split()),
+                  order: Mapping[str, int] | None = None,
+                  limit: int = MAX_THREADS) -> list[Thread]:
+    """The reply's threads over known beats: `resolve` turns its ids into beats
+    (dropping unknown ones, and so any past what the reader may see), `clean`
+    its phrases ("" drops one). A thread with no known beat or no name is
+    dropped; a chain needs two beats, or it is dropped."""
+    out = []
+    for item in raw or []:
+        beats = resolve(item.beats)
+        name = clean(item.thread)
+        if not beats or not name:
+            continue
+        if order is not None:
+            beats = sorted(beats, key=lambda b: order.get(b.id, 0))
+        chain = clean(item.chain) if item.chain and len(beats) >= 2 else ""
+        out.append(Thread(name, tuple(beats), chain))
+    return out[:limit]

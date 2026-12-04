@@ -18,16 +18,10 @@ from lore.inference.providers.schema import strict_schema
 from lore.mcp.stores import open_stores
 from lore.query import storymap
 from lore.query.scope import resolve_scopes
-from lore.query.storymap import (
-    Arc,
-    MapSection,
-    MapThread,
-    Thread,
-    ThreadedSelection,
-    tie_weight,
-    tied_entities,
-    with_threads,
+from lore.query.identity import (
+    MapThread, Thread, ThreadsReply, identity_of, parse_threads, threads_prompt, tie_weight, ties,
 )
+from lore.query.storymap import Arc, MapSection, ThreadedSelection, with_threads
 from tests.position_fixtures import HOLLOW
 from tests.test_query_storymap import MapModels, _beat_line, ask, position
 from tests.test_query_storymap import config as storymap_config  # noqa: F401
@@ -120,10 +114,10 @@ def test_a_tie_weighs_by_what_the_relationship_is(predicate, raw, weight) -> Non
 def test_the_subject_s_ties_are_those_the_reader_has_reached(config) -> None:
     with open_stores(config) as s:
         (scope,) = resolve_scopes(s.conn, HOLLOW)
-        ties, chunks = tied_entities(s.kuzu, "h_mira", scope)
-    assert ties[0] == "h_kit"  # kin first
-    assert "h_ren" in ties  # betrayed her (chapter 3 of the first book, read)
-    assert "h_dorn" not in ties  # married only past the position
+        tied, chunks = ties(s.kuzu, "h_mira", scope.books)
+    assert tied[0] == "h_kit"  # kin first
+    assert "h_ren" in tied  # betrayed her (chapter 3 of the first book, read)
+    assert "h_dorn" not in tied  # married only past the position
     assert "hb1:2:0" in chunks and "hb2:3:0" not in chunks
 
 
@@ -216,3 +210,36 @@ def test_a_full_plan_folds_a_thread_into_the_nearest_section() -> None:
     arcs = [Arc("First", "f", (a,)), Arc("Last", "l", (e,))]
     got = with_threads(arcs, [Thread("thread", (b,))], order, most=2)
     assert len(got) == 2 and [x.id for x in got[0].beats] == ["a", "b"]
+
+
+# --- the shared interface (identity.py), as the codex will use it ---------------------------
+
+def test_the_subject_s_names_are_those_a_visible_passage_gives(config) -> None:
+    with open_stores(config) as s:
+        (scope,) = resolve_scopes(s.conn, HOLLOW)
+        who = identity_of(s.conn, s.kuzu, "h_ren", scope.books)
+    names = {n.name: n.passages for n in who.names}
+    # Old Tam is an alias stub of Ren Ashby; both names are in passages the reader has read.
+    assert names["Ren Ashby"][0] == "hb1:3:0" and "hb1:1:0" in names["Old Tam"]
+    position(config, "hb1", 2)
+    with open_stores(config) as s:
+        (scope,) = resolve_scopes(s.conn, HOLLOW)
+        who = identity_of(s.conn, s.kuzu, "h_ren", scope.books)
+    # Before chapter 3 no passage the reader has read calls him Ren Ashby.
+    assert [n.name for n in who.names] == ["Old Tam"]
+
+
+def test_threads_can_be_asked_for_alone_and_parsed_over_known_beats() -> None:
+    prompt = threads_prompt("Mira Cole", "b1 a gardener digs up a newborn\nb2 Kit Rowe comes",
+                            tied_ids=["b1"])
+    assert "Person: Mira Cole" in prompt and '"chain"' in prompt and "b1" in prompt
+    assert "question" not in prompt
+    beats = {f"b{i}": Beat(id=f"x{i}", book_id="x", chapter_seq=i, chunk_id=f"x:{i}:0",
+                           entities=(), kind="action", text="t", quote="q") for i in (1, 2)}
+    reply = ThreadsReply(threads=[MapThread(thread="her child", beats=["b2", "b1", "b9"],
+                                            chain="Her child appears to be Kit Rowe."),
+                                  MapThread(thread="nothing", beats=["b9"])])
+    got = parse_threads(reply.threads, lambda ids: [beats[i] for i in ids if i in beats],
+                        order={"x1": 0, "x2": 1})
+    assert [(t.name, [b.id for b in t.beats], t.chain) for t in got] == [
+        ("her child", ["x1", "x2"], "Her child appears to be Kit Rowe.")]
