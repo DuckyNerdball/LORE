@@ -1,4 +1,4 @@
-"""Threads tied to the subject (storymap.THREADS): the selection's threads, the
+"""Threads tied to the subject: the selection's threads, the
 graph's ties shown to it, a thread's section and its chain in "Putting it
 together", and nothing past the reading position.
 
@@ -17,11 +17,18 @@ from lore.db.sqlite import open_db
 from lore.inference.providers.schema import strict_schema
 from lore.mcp.stores import open_stores
 from lore.query import storymap
-from lore.query.scope import resolve_scopes
 from lore.query.identity import (
-    MapThread, Thread, ThreadsReply, identity_of, parse_threads, threads_prompt, tie_weight, ties,
+    MapThread,
+    Thread,
+    ThreadsReply,
+    identity_of,
+    parse_threads,
+    threads_prompt,
+    tie_weight,
+    ties,
 )
-from lore.query.storymap import Arc, MapSection, ThreadedSelection, with_threads
+from lore.query.scope import resolve_scopes
+from lore.query.storymap import Arc, MapSection, MapSelection, with_threads
 from tests.position_fixtures import HOLLOW
 from tests.test_query_storymap import MapModels, _beat_line, ask, position
 from tests.test_query_storymap import config as storymap_config  # noqa: F401
@@ -67,7 +74,6 @@ def config(storymap_config):  # noqa: F811
 @pytest.fixture
 def threads_on(monkeypatch):
     monkeypatch.setattr(storymap, "STORY_MAP", True)
-    monkeypatch.setattr(storymap, "THREADS", True)
 
 
 class ThreadModels(MapModels):
@@ -77,7 +83,7 @@ class ThreadModels(MapModels):
                                       "depth": "focused"})
 
     async def generate(self, prompt, schema):
-        if schema is ThreadedSelection:
+        if schema is MapSelection:
             self.calls.append(("selection", prompt))
             return self.selection(prompt, re.findall(r"^(b\d+) ", prompt, re.M))
         return await super().generate(prompt, schema)
@@ -86,7 +92,7 @@ class ThreadModels(MapModels):
 def only_named(prompt, ids):
     """Sections from the scenes that name Mira only, and the child as a thread."""
     named = [_beat_line(prompt, "greets Mira Cole"), _beat_line(prompt, "BEAT-hb2-2")]
-    return ThreadedSelection(
+    return MapSelection(
         answerable=True,
         sections=[MapSection(heading="Mira on the road", focus="Mira's travels.", beats=named)],
         threads=[MapThread(thread="her buried child",
@@ -123,11 +129,13 @@ def test_the_subject_s_ties_are_those_the_reader_has_reached(config) -> None:
 
 # --- the selection --------------------------------------------------------------------------
 
-def test_threads_are_required_in_the_schema_the_model_is_given() -> None:
-    schema = strict_schema(ThreadedSelection)
-    assert "threads" in schema["required"]
-    assert "anyOf" not in schema["properties"]["threads"]  # not nullable
-    assert ThreadedSelection.model_validate({"answerable": True}).threads == []
+def test_the_answer_and_threads_are_required_in_the_schema_the_model_is_given() -> None:
+    schema = strict_schema(MapSelection)
+    for name in ("answer", "settled", "scope", "threads"):
+        assert name in schema["required"]
+        assert "anyOf" not in schema["properties"][name], name  # not nullable
+    got = MapSelection.model_validate({"answerable": True})
+    assert got.threads == [] and got.settled is True and got.answer.text == ""
 
 
 async def test_the_selection_is_shown_the_beats_tied_to_the_subject(config, threads_on) -> None:
@@ -176,15 +184,6 @@ async def test_a_thread_never_reaches_past_the_reading_position(config, threads_
     seen = "\n".join(p for k, p in scripted.calls if k != "decompose")
     assert "LATEKIN" not in seen and "MARK-hb2-3" not in seen
     assert "hb2:3:0" not in {p.chunk_id for p in answer.passages}
-
-
-async def test_with_threads_off_the_selection_is_as_it_was(config, monkeypatch) -> None:
-    monkeypatch.setattr(storymap, "THREADS", False)
-    from tests.test_query_storymap import two_arcs
-    scripted = MapModels(two_arcs)
-    await ask(config, scripted, question=SUBJECT_Q)
-    prompt = scripted.prompts("selection")[0]
-    assert '"threads"' not in prompt and "tied to" not in prompt
 
 
 # --- where a thread's beats go ----------------------------------------------------------------

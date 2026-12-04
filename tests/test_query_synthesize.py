@@ -1074,15 +1074,13 @@ def _new_prompt_texts() -> str:
                       synthesize_module.ARC_CONTEXT, synthesize_module._ARC_TIMELINE_BLOCK,
                       __import__('lore.query.storymap', fromlist=['x']).SELECTION_PROMPT,
                       __import__('lore.query.storymap', fromlist=['x']).THINNED_NOTE,
-                      __import__('lore.query.storymap', fromlist=['x']).KIND_RULES[
-                          __import__('lore.query.storymap', fromlist=['x']).INTERPRETIVE],
-                      __import__('lore.query.storymap', fromlist=['x']).KIND_RULES[
-                          __import__('lore.query.storymap', fromlist=['x']).COMPARISON],
+                      __import__('lore.query.storymap', fromlist=['x']).ANSWER_GUIDE,
+                      __import__('lore.query.storymap', fromlist=['x']).RETRY_GUIDE,
+                      __import__('lore.query.storymap', fromlist=['x']).DIRECT_PROMPT,
                       __import__('lore.query.storymap', fromlist=['x']).WEIGH_TITLE,
                       __import__('lore.query.storymap', fromlist=['x']).FACTS_FOR_JUDGEMENT,
                       write_module.LEAD_LENGTH_RULE,
                       write_module.LEAD_FACT_RULE, write_module.LEAD_RELATION_RULE,
-                      __import__('lore.query.storymap', fromlist=['x']).PINPOINT_RULE,
                       __import__('lore.query.storymap', fromlist=['x']).FOUND_HINT,
                       __import__('lore.query.storymap', fromlist=['x']).TOGETHER_HINT,
                       __import__('lore.query.storymap', fromlist=['x']).THREADS_FIELD,

@@ -898,8 +898,9 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
         # The whole visible story, read once, then written up as the arcs that
         # answer the question: for a judgement or a comparison, the grounds on
         # each side and a position; plain models: it announces its own steps.
-        kind = storymap_module.question_kind(
-            question, [p.kind for p in plan.parts] if plan is not None else [])
+        # Whether it is weighed both ways is the selection's to say, never the
+        # decomposer's part kinds: only a comparison's words are read here.
+        kind = storymap_module.question_kind(question)
         mapped = await _storymap(conn, kuzu, lance, question, plain_models, vector, scopes,
                                  nearest, titles, books, on_event, kind=kind)
         if mapped is not None:
