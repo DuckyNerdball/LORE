@@ -21,7 +21,7 @@ from lore.query.select import TemplateChoice
 from lore.query.synthesize import Synthesis
 from tests.position_fixtures import HOLLOW, build_position_library
 from tests.worlds_fixtures import QUESTION_VECTOR
-from tests.precision_pins import before_prose_precision
+from tests.precision_pins import before_kinship, before_prose_precision
 
 GOLDEN = Path(__file__).parent / "golden" / "followups_none.json"
 CASES = {
@@ -77,6 +77,7 @@ async def capture(config, **extra) -> dict:
 
 async def test_without_history_every_call_event_and_result_is_golden(tmp_path, monkeypatch) -> None:
     before_prose_precision(monkeypatch)  # pinned before prose-precision
+    before_kinship(monkeypatch)  # pinned before kinship predicates
     # pinned before quote_pointer (the golden predates it)
     monkeypatch.setattr(__import__("lore.query.synthesize", fromlist=["x"]), "QUOTE_POINTER", False)
     config = build_position_library(tmp_path)
@@ -86,6 +87,7 @@ async def test_without_history_every_call_event_and_result_is_golden(tmp_path, m
 
 async def test_an_empty_history_is_no_history(tmp_path, monkeypatch) -> None:
     before_prose_precision(monkeypatch)  # pinned before prose-precision
+    before_kinship(monkeypatch)  # pinned before kinship predicates
     monkeypatch.setattr(__import__("lore.query.synthesize", fromlist=["x"]), "QUOTE_POINTER", False)
     config = build_position_library(tmp_path)
     assert await capture(config, history=[]) == json.loads(GOLDEN.read_text())

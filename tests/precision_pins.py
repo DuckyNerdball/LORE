@@ -11,3 +11,12 @@ def before_prose_precision(monkeypatch) -> None:
     monkeypatch.setattr(synthesize, "VERDICT_GUARD", False)
     monkeypatch.setattr(synthesize, "DEDUP_SENTENCES", False)
     monkeypatch.setattr(synthesize, "ATTRIBUTION_FIDELITY", False)
+
+
+def before_kinship(monkeypatch) -> None:
+    """Goldens dumped before the kinship predicates (graph-predicates,
+    2026-12-04) list the ten curated predicates the template choice offered."""
+    from lore.query import select
+    from lore.resolve.predicates import CURATED_PREDICATES, KINSHIP
+    monkeypatch.setattr(select, "CURATED_PREDICATES",
+                        tuple(p for p in CURATED_PREDICATES if p not in KINSHIP))
