@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from lore.mcp import tools
 from lore.query.agent import QueryModels
 from lore.query.decompose import PartSpec, RecapDecomposition
@@ -87,3 +89,8 @@ async def test_an_empty_history_is_no_history(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(__import__("lore.query.synthesize", fromlist=["x"]), "QUOTE_POINTER", False)
     config = build_position_library(tmp_path)
     assert await capture(config, history=[]) == json.loads(GOLDEN.read_text())
+
+
+# The golden answers were dumped from the ordinary pipeline, behind the story map
+# (conftest).
+pytestmark = pytest.mark.usefixtures("ordinary_pipeline")

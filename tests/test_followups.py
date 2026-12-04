@@ -207,6 +207,7 @@ def test_the_trace_keeps_the_rewrite_with_the_decomposition() -> None:
     assert trace.decomposition["understood"] == {"standalone": "Where did Ren Ashby go?"}
 
 
+@pytest.mark.usefixtures("ordinary_pipeline")  # its question pins the ordinary path
 async def test_followups_off_answers_as_without_history(tmp_path, monkeypatch) -> None:
     before_prose_precision(monkeypatch)  # pinned before prose-precision
     from tests.test_followups_golden import GOLDEN, capture
