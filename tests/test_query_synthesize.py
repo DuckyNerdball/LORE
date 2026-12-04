@@ -1085,6 +1085,8 @@ def _new_prompt_texts() -> str:
                       __import__('lore.query.storymap', fromlist=['x']).PINPOINT_RULE,
                       __import__('lore.query.storymap', fromlist=['x']).FOUND_HINT,
                       __import__('lore.query.storymap', fromlist=['x']).TOGETHER_HINT,
+                      __import__('lore.query.storymap', fromlist=['x']).THREADS_FIELD,
+                      __import__('lore.query.storymap', fromlist=['x']).TIES_HINT,
                       __import__('lore.query.storymap', fromlist=['x']).PIECE_HEADING,
                       __import__('lore.query.storymap', fromlist=['x']).PIECE_TITLE))
 

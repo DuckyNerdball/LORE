@@ -1,0 +1,218 @@
+"""Threads tied to the subject (storymap.THREADS): the selection's threads, the
+graph's ties shown to it, a thread's section and its chain in "Putting it
+together", and nothing past the reading position.
+
+The story is invented: Mira Cole's buried newborn is dug up alive by a gardener in
+a scene that never names her, and later comes to the keep as Kit Rowe.
+"""
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from lore.beats.store import Beat, save_beats
+from lore.db.kuzu_store import KuzuStore
+from lore.db.sqlite import open_db
+from lore.inference.providers.schema import strict_schema
+from lore.mcp.stores import open_stores
+from lore.query import storymap
+from lore.query.scope import resolve_scopes
+from lore.query.storymap import (
+    Arc,
+    MapSection,
+    MapThread,
+    Thread,
+    ThreadedSelection,
+    tie_weight,
+    tied_entities,
+    with_threads,
+)
+from tests.position_fixtures import HOLLOW
+from tests.test_query_storymap import MapModels, _beat_line, ask, position
+from tests.test_query_storymap import config as storymap_config  # noqa: F401
+
+SUBJECT_Q = "Tell me everything about Mira Cole."
+CHAIN = "Mira Cole's buried child appears to have been raised by the gardener as Kit Rowe."
+
+
+@pytest.fixture
+def config(storymap_config):  # noqa: F811
+    config = storymap_config
+    conn = open_db(config.sqlite_path)
+    extra = [("hb1", 2, "CHILDBEAT a gardener digs a buried newborn out alive", "the gardener",
+              None),
+             ("hb2", 1, "KITBEAT Kit Rowe, the gardener's foster son, comes to the keep",
+              "Kit Rowe", "h_kit"),
+             ("hb2", 3, "LATEKIN Kit Rowe is named heir to the keep", "Kit Rowe", "h_kit")]
+    for i, (book, chapter, text, who, entity) in enumerate(extra):
+        beat = Beat(id=f"thread-{i}", book_id=book, chapter_seq=chapter,
+                    chunk_id=f"{book}:{chapter}:0", entities=(who,), kind="action", text=text,
+                    quote=f"MARK-{book}-{chapter}")
+        save_beats(conn, book, chapter, 20 + i, [beat])
+        conn.execute("UPDATE beat_entities SET entity_id = ? WHERE beat_id = ?", (entity, beat.id))
+    conn.commit()
+    conn.close()
+    graph = KuzuStore(config.kuzu_dir / "graph")
+    graph.execute("CREATE (:Entity {id: 'h_kit', name: 'Kit Rowe', kind: 'Character',"
+                  " books: ['hb2'], aliases: []})")
+    for subject, obj, book, chapter, raw in [
+            ("h_mira", "h_kit", "hb1", 2, "IS_MOTHER_OF"),  # stated in the gardener's scene
+            ("h_mira", "h_dorn", "hb2", 3, "MARRIED_TO")]:  # past the position below
+        graph.execute(
+            "MATCH (s:Entity {id: $s}), (o:Entity {id: $o}) CREATE (s)-[:REL {predicate:"
+            " 'UNCATEGORIZED', predicate_raw: $p, evidence: 'x', confidence: 0.9, chunk_id: $c,"
+            " book_id: $b, chapter_seq: $ch, run_id: 'r'}]->(o)",
+            {"s": subject, "o": obj, "p": raw, "c": f"{book}:{chapter}:0", "b": book,
+             "ch": chapter})
+    graph.close()
+    position(config, "hb2", 2)
+    return config
+
+
+@pytest.fixture
+def threads_on(monkeypatch):
+    monkeypatch.setattr(storymap, "STORY_MAP", True)
+    monkeypatch.setattr(storymap, "THREADS", True)
+
+
+class ThreadModels(MapModels):
+    async def decompose(self, prompt, schema):
+        self.calls.append(("decompose", prompt))
+        return schema.model_validate({"sub_questions": [{"question": SUBJECT_Q}],
+                                      "depth": "focused"})
+
+    async def generate(self, prompt, schema):
+        if schema is ThreadedSelection:
+            self.calls.append(("selection", prompt))
+            return self.selection(prompt, re.findall(r"^(b\d+) ", prompt, re.M))
+        return await super().generate(prompt, schema)
+
+
+def only_named(prompt, ids):
+    """Sections from the scenes that name Mira only, and the child as a thread."""
+    named = [_beat_line(prompt, "greets Mira Cole"), _beat_line(prompt, "BEAT-hb2-2")]
+    return ThreadedSelection(
+        answerable=True,
+        sections=[MapSection(heading="Mira on the road", focus="Mira's travels.", beats=named)],
+        threads=[MapThread(thread="her buried child",
+                           beats=[_beat_line(prompt, "CHILDBEAT"), _beat_line(prompt, "KITBEAT"),
+                                  "b999"],
+                           chain=CHAIN)])
+
+
+async def _ask(config, scripted):
+    return await ask(config, scripted, question=SUBJECT_Q)
+
+
+# --- the ties the graph knows --------------------------------------------------------------
+
+@pytest.mark.parametrize("predicate,raw,weight", [
+    ("UNCATEGORIZED", "IS_FATHER_OF", 3), ("MEMBER_OF", "CHILD_OF", 3),
+    ("UNCATEGORIZED", "FOSTER_MOTHER_OF", 3), ("LOVES", "MARRIED", 3),
+    ("LOVES", "ADMIRES", 2), ("KILLS", "SHOT", 2), ("UNCATEGORIZED", "BURIED", 2),
+    ("UNCATEGORIZED", "PRISONER_OF", 0), ("INTERACTS_WITH", "PERSONALLY_GREETS", 0),
+    ("LOCATED_IN", "LIVES_IN", 0)])
+def test_a_tie_weighs_by_what_the_relationship_is(predicate, raw, weight) -> None:
+    assert tie_weight(predicate, raw) == weight
+
+
+def test_the_subject_s_ties_are_those_the_reader_has_reached(config) -> None:
+    with open_stores(config) as s:
+        (scope,) = resolve_scopes(s.conn, HOLLOW)
+        ties, chunks = tied_entities(s.kuzu, "h_mira", scope)
+    assert ties[0] == "h_kit"  # kin first
+    assert "h_ren" in ties  # betrayed her (chapter 3 of the first book, read)
+    assert "h_dorn" not in ties  # married only past the position
+    assert "hb1:2:0" in chunks and "hb2:3:0" not in chunks
+
+
+# --- the selection --------------------------------------------------------------------------
+
+def test_threads_are_required_in_the_schema_the_model_is_given() -> None:
+    schema = strict_schema(ThreadedSelection)
+    assert "threads" in schema["required"]
+    assert "anyOf" not in schema["properties"]["threads"]  # not nullable
+    assert ThreadedSelection.model_validate({"answerable": True}).threads == []
+
+
+async def test_the_selection_is_shown_the_beats_tied_to_the_subject(config, threads_on) -> None:
+    scripted = ThreadModels(only_named)
+    await _ask(config, scripted)
+    prompt = scripted.prompts("selection")[0]
+    flat = " ".join(prompt.split())
+    assert '"threads"' in prompt and "Follow each thread forward to what it became" in flat
+    assert "must be followed to that person" in flat
+    hint = prompt.split("tied to Mira Cole", 1)[1].split("\n", 1)[0]
+    assert "Kit Rowe" in hint
+    # The gardener's scene never names Mira, but it states the tie: it is pointed out.
+    assert _beat_line(prompt, "CHILDBEAT") in hint and _beat_line(prompt, "KITBEAT") in hint
+    assert "LATEKIN" not in prompt and "h_dorn" not in prompt
+
+
+async def test_a_thread_that_never_names_the_subject_gets_a_section_and_its_chain(
+        config, threads_on, monkeypatch) -> None:
+    # No keyword passages: in this small library they would fill the first section
+    # with every passage naming Mira, the thread's among them.
+    monkeypatch.setattr(storymap, "keyword_candidates", lambda *a, **k: ([], []))
+    scripted = ThreadModels(only_named)
+    answer, _ = await _ask(config, scripted)
+    assert answer.template == "storymap"
+    headings = [s.heading for s in answer.sections]
+    assert "Her buried child" in headings
+    thread = answer.sections[headings.index("Her buried child")]
+    chunks = {answer.claims[k - 1].passage for k in range(thread.claims_start,
+                                                          thread.claims_end + 1)}
+    cited = {p.chunk_id for p in answer.passages if p.n in chunks}
+    assert {"hb1:2:0", "hb2:1:0"} <= cited
+    # Story order: the thread starts in the first book's second chapter.
+    assert headings.index("Her buried child") < headings.index(storymap.PIECE_HEADING)
+    piece = answer.sections[headings.index(storymap.PIECE_HEADING)]
+    assert any("Kit Rowe" in p.text and p.kind == "reading" and len(p.passages) >= 2
+               for p in piece.prose)
+
+
+async def test_a_thread_never_reaches_past_the_reading_position(config, threads_on) -> None:
+    def reaching(prompt, ids):
+        got = only_named(prompt, ids)
+        got.threads[0].beats.append("b9999")
+        return got
+    scripted = ThreadModels(reaching)
+    answer, _ = await _ask(config, scripted)
+    seen = "\n".join(p for k, p in scripted.calls if k != "decompose")
+    assert "LATEKIN" not in seen and "MARK-hb2-3" not in seen
+    assert "hb2:3:0" not in {p.chunk_id for p in answer.passages}
+
+
+async def test_with_threads_off_the_selection_is_as_it_was(config, monkeypatch) -> None:
+    monkeypatch.setattr(storymap, "THREADS", False)
+    from tests.test_query_storymap import two_arcs
+    scripted = MapModels(two_arcs)
+    await ask(config, scripted, question=SUBJECT_Q)
+    prompt = scripted.prompts("selection")[0]
+    assert '"threads"' not in prompt and "tied to" not in prompt
+
+
+# --- where a thread's beats go ----------------------------------------------------------------
+
+def _beats(*ids):
+    return tuple(Beat(id=i, book_id="x", chapter_seq=n, chunk_id=f"x:{n}:0", entities=(),
+                      kind="action", text=i, quote=i) for n, i in enumerate(ids, start=1))
+
+
+def test_a_thread_mostly_told_joins_its_section_and_another_gets_its_own() -> None:
+    a, b, c, d, e = _beats("a", "b", "c", "d", "e")
+    order = {x.id: i for i, x in enumerate((a, b, c, d, e))}
+    arcs = [Arc("First", "f", (a, b)), Arc("Last", "l", (e,))]
+    joined = with_threads(arcs, [Thread("told", (a, b, c))], order)
+    assert [x.id for x in joined[0].beats] == ["a", "b", "c"] and len(joined) == 2
+    own = with_threads(arcs, [Thread("untold", (c, d))], order)
+    assert [x.heading for x in own] == ["First", "Untold", "Last"]  # story order
+
+
+def test_a_full_plan_folds_a_thread_into_the_nearest_section() -> None:
+    a, b, c, d, e = _beats("a", "b", "c", "d", "e")
+    order = {x.id: i for i, x in enumerate((a, b, c, d, e))}
+    arcs = [Arc("First", "f", (a,)), Arc("Last", "l", (e,))]
+    got = with_threads(arcs, [Thread("thread", (b,))], order, most=2)
+    assert len(got) == 2 and [x.id for x in got[0].beats] == ["a", "b"]

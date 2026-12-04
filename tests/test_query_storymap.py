@@ -380,12 +380,6 @@ def story_map_on(monkeypatch):
     monkeypatch.setattr(storymap, "STORY_MAP", True)
 
 
-@pytest.fixture
-def pinpoint_mapped(monkeypatch):
-    """A question for one fact goes the ordinary way (storymap.maps); these tests
-    check how the story map would still answer one, called on it directly."""
-    monkeypatch.setattr(storymap, "maps", lambda question, kind=storymap.FACTUAL: True)
-
 
 # --- end to end ---------------------------------------------------------------------------
 
@@ -500,34 +494,35 @@ def test_the_story_map_is_on_by_default() -> None:
     assert storymap.STORY_MAP is True
 
 
-def test_only_a_question_for_one_concrete_datum_goes_the_ordinary_way() -> None:
-    ordinary = ["Where did Edwin Tarr move?", "How old is Bram Quill?",
-                "What was Mira's father called?", "When did Ann Vole leave the mill?",
-                "How many ships did Edwin Tarr own?", "Which inn did Bram Quill keep?",
-                "What is the name of Ann Vole's dog?", "What was the ferry called?"]
-    for question in ordinary:
-        assert not storymap.maps(question, storymap.FACTUAL), question
-    mapped = ["Who is Ann Vole really?", "Who was Tessa Marlow?", "Whose letter was it?",
-              "What happened at the mill?", "What did Edwin Tarr find in the cellar?",
-              "How is Edwin Tarr connected to Mara Hale?",
-              "Where was Ann Vole really born?",  # an identity word
-              "Which of them wore a disguise?",
-              "What is the true identity of the ferryman?",
-              "When did Bram Quill's troubles begin, and why?"]  # a broad word
-    for question in mapped:
-        assert storymap.maps(question, storymap.FACTUAL), question
-    # A judgement or a comparison is never a datum, whatever its first word.
-    assert storymap.maps("Which captain is the better man?", storymap.COMPARISON)
-    assert storymap.maps("Where did Ann Vole go wrong?", storymap.INTERPRETIVE)
-
-
-async def test_a_pinpoint_question_never_touches_the_story_map(config, story_map_on) -> None:
+async def test_a_question_for_one_fact_is_answered_by_the_story_map_with_its_nearest_passages(
+        config, story_map_on) -> None:
     scripted = MapModels(two_arcs)
     answer, events = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
-    assert not scripted.prompts("selection")
-    assert answer.template != "storymap"
-    assert not any(e["type"] == "step" and e["name"] == "storymap" for e in events)
-    assert scripted.prompts("select")  # the existing path answered it
+    assert scripted.prompts("selection") and answer.template == "storymap"
+    assert not scripted.prompts("select")  # one path: the ordinary one never ran
+    # The passages nearest the question (as the ordinary path retrieves them) that no
+    # section reads join the first section's evidence: here the keep in winter.
+    assert "MARK-hb2-2" in scripted.prompts("claims")[0]
+    assert "MARK-hb2-2" not in " ".join(scripted.prompts("claims")[1:2])
+
+
+async def test_a_question_for_one_fact_never_reads_a_nearest_passage_past_the_position(
+        config, story_map_on) -> None:
+    position(config, "hb1", 2)
+    scripted = MapModels(lambda prompt, ids: MapSelection(answerable=True, sections=[
+        MapSection(heading="At the gate", focus="f", beats=[_beat_line(prompt, "greets")])]))
+    await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
+    seen = "\n".join(p for k, p in scripted.calls if k != "decompose")
+    assert "MARK-hb1-3" not in seen and "MARK-hb2" not in seen
+
+
+def test_the_nearest_passages_join_the_first_section_once() -> None:
+    beat = Beat(id="x", book_id="hb1", chapter_seq=1, chunk_id="hb1:1:0", entities=(),
+                kind="action", text="x", quote="x")
+    arcs = [storymap.Arc("One", "f", (beat,)), storymap.Arc("Two", "f", (), (("hb2:1:0", "hb2", 1),))]
+    got = storymap.with_retrieved(arcs, [("hb1:1:0", "hb1", 1), ("hb2:1:0", "hb2", 1),
+                                         ("hb1:3:0", "hb1", 3)])
+    assert got[0].extra == (("hb1:3:0", "hb1", 3),) and got[1] == arcs[1]
 
 
 async def test_a_broad_question_goes_to_the_story_map(config, story_map_on) -> None:
@@ -856,7 +851,7 @@ async def test_with_no_gist_the_body_s_best_answer_moves_up(config, story_map_on
 
 
 async def test_a_pinpoint_answer_with_no_short_answer_promotes_the_body_s_answer(
-        config, story_map_on, pinpoint_mapped) -> None:
+        config, story_map_on) -> None:
     scripted = FailingLeadModels(two_arcs, reject=("better man",))
     answer, _ = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
     first = answer.short_answer[0]
@@ -956,7 +951,7 @@ async def test_a_comparison_keeps_its_sides_in_the_planned_order(config, story_m
 
 
 async def test_a_question_for_one_fact_plans_at_most_two_sections_and_leads_with_the_fact(
-        config, story_map_on, pinpoint_mapped) -> None:
+        config, story_map_on) -> None:
     def three(prompt, ids):
         got = two_arcs(prompt, ids)
         got.sections.append(MapSection(heading="An extra arc", focus="More.",
@@ -965,6 +960,8 @@ async def test_a_question_for_one_fact_plans_at_most_two_sections_and_leads_with
     scripted = MapModels(three)
     answer, _ = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
     assert "This question asks for one fact" in scripted.prompts("selection")[0]
+    assert "someone recalls or retells it is not the occurrence" in " ".join(
+        scripted.prompts("selection")[0].split())
     assert len([s for s in answer.sections if s.title != storymap.PIECE_TITLE]) <= 2
     lead = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
     assert "The first sentence IS that fact" in " ".join(lead[0].split())
@@ -983,7 +980,7 @@ class OffPointLeadModels(MapModels):
 
 
 async def test_a_pinpoint_short_answer_that_misses_the_question_gives_way_to_the_body_s_answer(
-        config, story_map_on, pinpoint_mapped) -> None:
+        config, story_map_on) -> None:
     answer, _ = await ask(config, OffPointLeadModels(two_arcs),
                           question="Where did Old Tam meet Mira Cole?")
     first = answer.short_answer[0].text

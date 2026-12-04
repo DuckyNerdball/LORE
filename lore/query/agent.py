@@ -677,7 +677,9 @@ async def _storymap(conn, kuzu, lance, question, models, vector, scopes, nearest
     named = books_named(question, ctx.titles)
     return await storymap_module.answer_storymap(
         conn, kuzu, lance, question, models, scope=scope, titles=ctx.titles, books=books,
-        named_ids=ctx.named_in_question, book_ids=named or None, kind=kind, on_event=on_event)
+        named_ids=ctx.named_in_question, book_ids=named or None, kind=kind, on_event=on_event,
+        retrieved=[(r["chunk_id"], r["book_id"], int(r["chapter_seq"]))
+                   for r in nearest[(live[0], tuple(vector))]])
 
 
 async def _recap(conn, kuzu, lance, question, models, vector, recap, scopes, nearest, titles,
@@ -896,15 +898,12 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
         # The whole visible story, read once, then written up as the arcs that
         # answer the question: for a judgement or a comparison, the grounds on
         # each side and a position; plain models: it announces its own steps.
-        # A lookup of one datum goes the ordinary way, decided from its words
-        # before anything of the map is built or asked.
         kind = storymap_module.question_kind(
             question, [p.kind for p in plan.parts] if plan is not None else [])
-        if storymap_module.maps(question, kind):
-            mapped = await _storymap(conn, kuzu, lance, question, plain_models, vector,
-                                     scopes, nearest, titles, books, on_event, kind=kind)
-            if mapped is not None:
-                return mapped
+        mapped = await _storymap(conn, kuzu, lance, question, plain_models, vector, scopes,
+                                 nearest, titles, books, on_event, kind=kind)
+        if mapped is not None:
+            return mapped
     if decompose_module.DEEP and depth == "deep" and not shaped_plan:
         deeper = await _deep(conn, kuzu, lance, question, plain_models, vector, plan,
                              scopes, nearest, titles, books, on_event)

@@ -51,6 +51,17 @@ So this path reads the story, not a neighbourhood:
    strongest case against it, both checked as readings: the position opens the
    short answer and the counter-case closes the answer.
 
+7. Threads (THREADS): the selection also names the threads bound up with the
+   subject's story (a child, a secret, a wrong done, a lost thing, a former name, a
+   victim) with every beat about each, also beats that never name the subject,
+   and follows each to what it became. Each thread becomes a section, or folds
+   into one, and its chain ("whose child, found by whom, raised as whom, who it
+   appears to be now") is a reading in "Putting it together", checked like any
+   other. So the selection does not have to notice them unaided, it is shown the
+   beats about the people and things the graph ties to the subject (kin, lovers,
+   victims, possessions, and the kin of the closest ones), from relationships
+   the reader has reached (`tied_entities`, `tied_beats`).
+
 LORE's own words ("the map", a beat, a beat id) never reach the reader: the
 selection is told not to use them, and code drops what does (`internal`).
 
@@ -72,7 +83,7 @@ import sqlite3
 from dataclasses import dataclass, field, replace
 from typing import Mapping, Sequence
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from lore.beats.store import Beat, beats_for_books
 from lore.query import deep as deep_module
@@ -101,10 +112,14 @@ log = logging.getLogger(__name__)
 # blind paired eval on held-out questions). On since 2026-12-04: on all 58 eval
 # questions (reveals, mixed and a held-out book), graded blind, the story map was
 # preferred 38 to 15 (sign test p = 0.002) with more core facts (72% against 48%)
-# and fewer false claims. Narrow lookups of one datum (a place, a time, a count,
-# a name) were the exception, on two models, so they still go the ordinary way
-# (maps); who-questions and identities stay on the map. Off: every question does.
+# and fewer false claims. Every question takes this path; for a question for one
+# fact, the ordinary path's strength, the passages nearest the question by vector
+# and keyword, joins the first section's evidence (with_retrieved). Off: every
+# question goes the ordinary way.
 STORY_MAP = True
+# Threads tied to the subject, not only scenes naming it (docstring, 7). Off until
+# it wins a blind paired eval (CONTRIBUTING.md).
+THREADS = False
 
 # The map's size. Measured 2026-12-03: a whole long novel's beats (1,922 for one
 # of ~1,200 pages) come to ~43k tokens, so one book always fits and only a long
@@ -127,6 +142,8 @@ RARE_FLOOR = 5
 # A pieced-together conclusion rests on checked claims from at least this many passages.
 MIN_INFERENCE_PASSAGES = 2
 MAX_INFERENCES = 4
+# Threads: at most this many, each with a chain reading on top of MAX_INFERENCES.
+MAX_THREADS = 4
 INFERENCE_CLAIMS = 24
 # Requests: as a deep answer (deep.DEEP_MAX_REQUESTS), with the selection, the
 # conclusions (claims + check) and the short answer kept back.
@@ -338,6 +355,27 @@ class MapSelection(BaseModel):
     unsettled: list[str] = []
 
 
+class MapThread(BaseModel):
+    thread: str = ""
+    beats: list[str] = []
+    chain: str = ""
+
+
+class ThreadedSelection(MapSelection):
+    """The selection with THREADS on: `threads` is required in the schema the
+    model is given, so it always answers it; a reply that leaves it out still
+    validates, as no threads."""
+
+    threads: list[MapThread]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_threads(cls, data):
+        if isinstance(data, dict) and data.get("threads") is None:
+            data = {**data, "threads": []}
+        return data
+
+
 # What a question asks for, as the selection is told to plan it.
 FACTUAL, INTERPRETIVE, COMPARISON = "factual", "interpretive", "comparison"
 _COMPARISON = re.compile(r"\b(?:compare[sd]?|comparing|comparison|contrast|versus|vs\.?"
@@ -393,7 +431,7 @@ Return JSON with:
   story strongly suggests") and "beats" (at least two ids it rests on). Give
   none when there is none, never one the beats do not support, and never one
   that only repeats what a beat states outright.
-{kind_rule}- "unsettled": only the main parts of the question that no beat in the map bears
+{threads}{kind_rule}- "unsettled": only the main parts of the question that no beat in the map bears
   on at all, each a short phrase. Leave it empty when the map answers the
   question, and never list a detail the sections give or one you are unsure of.
 
@@ -407,6 +445,9 @@ Rules:
   (the trick, the weapon, the means), before any background.
 - For a question that asks for one fact (a name, a place, a person), the first
   section must hold the beat that gives that fact.
+- For a question about when, where or how something happened, find the beat
+  where it happens (for a first or last time, the earliest or latest one): a
+  later scene where someone recalls or retells it is not the occurrence.
 - No beat in two sections.
 - When the question names a person by a surname, a title or a role (for
   example "the colonel", "Mr. Lane", "the stranger's father"), look for every
@@ -416,6 +457,29 @@ Rules:
 - Use only ids from the map.
 - Write every heading, focus, conclusion and phrase about the story itself:
   never use the words "map", "beat" or "id" in them.
+"""
+THREADS_FIELD = """- "threads": the threads bound up with the story of the person or thing the
+  question is about: their child, a secret, a wrong they did or suffered, a
+  lost or hidden thing, a former identity or name, a victim. Each has:
+  - "thread": a short phrase naming it, such as "her lost brother" or "the
+    stolen seal".
+  - "beats": the ids of every beat about it, in story order, also beats that
+    never name the person asked about (where they are only a description such
+    as "the stranger" or "the woman in grey", or not there at all).
+  - "chain": one sentence that follows the thread from the person asked about
+    to what it became, link by link (for example "Ann Vole's lost son appears
+    to have been found by a miller, raised as Tom Reed, and to be the clerk who
+    now serves her husband"), worded as an inference ("appears to", "the story
+    strongly suggests") wherever the story only implies a link; "" when the
+    thread leads nowhere yet.
+  Follow each thread forward to what it became: who found it, what it was
+  called, where it appears now. A thread that leads to another person or
+  identity in the story must be followed to that person. Give each thread its
+  own section, or put its beats in the section it belongs to, in story order.
+  Empty when the question is not about a person or thing with such threads.
+- When threads join up across the story, also give the whole chain as one
+  connection, link by link (whose child, who found it, what it was called, who
+  it appears to be now), with the beats of every link.
 """
 THINNED_NOTE = ("\nThe story is long, so the map shows every beat that names the question's "
                 "people or words and an even sample of the others.\n")
@@ -445,11 +509,16 @@ KIND_RULES = {
 
 def selection_prompt(question: str, story: StoryMap, max_sections: int = MAX_SECTIONS,
                      kind: str = FACTUAL, *, found: Sequence[str] = (),
-                     together: Sequence[str] = (), pair: Sequence[str] = ()) -> str:
+                     together: Sequence[str] = (), pair: Sequence[str] = (),
+                     tied: Sequence[str] = (), subject: str = "",
+                     tie_names: Sequence[str] = (), threads: bool = False) -> str:
     """The selection's prompt. `found`: ids of the beats in the passages the
     keyword search found for the question's rarer words; `together`: ids of the
     beats that name both people of a relationship question (`pair`, their
-    names). Both are pointers for the selection, listed after the question."""
+    names); `tied`: ids of the beats about the people and things tied to the
+    question's `subject` (`tie_names`, those the reader has met). All are
+    pointers for the selection, listed after the question. `threads` asks for
+    the threads field (THREADS)."""
     rule = KIND_RULES.get(kind, "")
     if max_sections <= PINPOINT_SECTIONS:
         rule += PINPOINT_RULE.format(most=max_sections)
@@ -458,9 +527,13 @@ def selection_prompt(question: str, story: StoryMap, max_sections: int = MAX_SEC
         hints += FOUND_HINT.format(ids=", ".join(found))
     if together and len(pair) >= 2:
         hints += TOGETHER_HINT.format(a=pair[0], b=pair[1], ids=", ".join(together))
+    if tied and subject:
+        names = f" ({', '.join(tie_names)})" if tie_names else ""
+        hints += TIES_HINT.format(subject=subject, names=names, ids=", ".join(tied))
     return SELECTION_PROMPT.format(thinned=THINNED_NOTE if story.thinned else "", map=story.text,
                                    question=question, max_sections=max_sections,
-                                   kind_rule=rule, hints=hints)
+                                   kind_rule=rule, hints=hints,
+                                   threads=THREADS_FIELD if threads else "")
 
 
 # Pointers given with the question (see selection_prompt).
@@ -468,6 +541,8 @@ FOUND_HINT = ("\nThese beats are in passages that name the question's rarer word
               "them first: {ids}\n")
 TOGETHER_HINT = ("\nThese beats name both {a} and {b}; the first section must say what the two "
                  "are to each other, from them: {ids}\n")
+TIES_HINT = ("\nThese beats are about people and things tied to {subject}{names}, also where "
+             "{subject} is not named; follow them as threads: {ids}\n")
 MAX_HINT_IDS = 40
 
 
@@ -492,10 +567,18 @@ class Inference:
 
 
 @dataclass(frozen=True)
+class Thread:
+    name: str
+    beats: tuple[Beat, ...]
+    chain: Inference | None = None
+
+
+@dataclass(frozen=True)
 class Selection:
     answerable: bool
     arcs: tuple[Arc, ...]
     inferences: tuple[Inference, ...] = ()
+    threads: tuple[Thread, ...] = ()
     unsettled: tuple[str, ...] = ()
     position: Inference | None = None
     counter: Inference | None = None
@@ -577,8 +660,18 @@ def validate_selection(raw, story: StoryMap, max_sections: int = MAX_SECTIONS) -
     unsettled = tuple(dict.fromkeys(
         " ".join(str(u).split()) for u in raw.unsettled
         if str(u).strip() and not internal(str(u)) and not MACHINE_WORDS.search(str(u))))
+    threads = []
+    for item in getattr(raw, "threads", None) or []:
+        mine = _sids(item.beats, story)
+        name = _plain(item.thread)
+        if not mine or not name:
+            continue
+        beats = tuple(sorted((story.ids[s] for s in mine), key=lambda b: order[b.id]))
+        chain = _inference(MapConnection(conclusion=item.chain, beats=mine), story, order) \
+            if item.chain else None
+        threads.append(Thread(name, beats, chain))
     return Selection(bool(raw.answerable), tuple(arcs[:max(max_sections, 0)]),
-                     tuple(inferences[:MAX_INFERENCES]), unsettled,
+                     tuple(inferences[:MAX_INFERENCES]), tuple(threads[:MAX_THREADS]), unsettled,
                      _inference(raw.position, story, order), _inference(raw.counter, story, order))
 
 
@@ -857,6 +950,147 @@ def with_pair(arcs: Sequence[Arc], beats: Sequence[Beat], passages: Sequence[tup
     return arcs
 
 
+# --- threads tied to the subject ------------------------------------------------------------
+
+# The people and things the graph ties to a subject, and their beats, as the
+# selection is shown them: at most TIE_ENTITIES ties, and TIE_KIN of the kin of
+# the closest ones (a lover's or a spouse's child is the subject's thread too).
+TIE_ENTITIES = 6
+TIE_KIN = 3
+# A tie by kinship or marriage weighs most; by love, harm, possession, a change
+# of identity or something hidden, next; anything else (met, spoke with, was in)
+# not at all. Words of the relation, matched on a predicate's own words, so
+# IS_FATHER_OF and FOSTER_MOTHER_OF count and PRISONER_OF does not.
+_KIN = re.compile(
+    r"(?:^|_)(?:GRAND|STEP|FOSTER_|HALF_)?(?:CHILD|CHILDREN|PARENTS?|FATHER(?:S|ED)?"
+    r"|MOTHER(?:S|ED)?|SONS?|DAUGHTERS?|MARRI(?:ED|ES|AGE)|MARRY|SPOUSES?|WIFE|HUSBAND"
+    r"|SIBLINGS?|BROTHERS?|SISTERS?|BETROTHED|LOVERS?|MISTRESS|ADOPT(?:S|ED)?|GUARDIAN"
+    r"|NEPHEW|NIECE|UNCLE|AUNT|HEIR|GRANDSON|GRANDDAUGHTER|GRANDCHILD)(?:_|$)")
+_BOUND = re.compile(
+    r"(?:^|_)(?:LOVES?|KILLS?|KILLED|MURDER\w*|POISON\w*|ABANDON\w*|BUR(?:Y|IES|IED)"
+    r"|BETRAY\w*|RESCUE\w*|SAVE[SD]?|STOLE|STEALS?|HID|HIDES?|CONCEAL\w*|DISGUIS\w*"
+    r"|IMPERSONAT\w*|POSSESS\w*|OWNS?|BECOMES?|BECAME|IDENTIFIED_AS|SEDUC\w*)(?:_|$)")
+KIN_WEIGHT, BOUND_WEIGHT = 3, 2
+
+
+def tie_weight(predicate: str, raw: str) -> int:
+    """How strongly one relationship ties two entities (see _KIN, _BOUND)."""
+    words = f"{predicate or ''} {raw or ''}".upper().replace(" ", "_")
+    words = re.sub(r"[^A-Z_]", "_", words)
+    if _KIN.search(words):
+        return KIN_WEIGHT
+    return BOUND_WEIGHT if _BOUND.search(words) else 0
+
+
+def _edges_of(kuzu, ids: Sequence[str], scope: Scope) -> list[tuple]:
+    """(this id, other id, weight, chunk id) for each relationship of `ids` that
+    the reader has reached (visible.sees) in the scope's books."""
+    if not ids:
+        return []
+    rows = kuzu.execute(
+        "MATCH (a:Entity)-[r:REL]->(b:Entity) WHERE a.id IN $ids OR b.id IN $ids "
+        "RETURN a.id, b.id, r.predicate, r.predicate_raw, r.book_id, r.chapter_seq, r.chunk_id",
+        {"ids": list(ids)})
+    out = []
+    mine = set(ids)
+    for a, b, predicate, raw, book, chapter, chunk in rows:
+        if not scope.allows(book) or not visible_module.sees(scope.books, book, int(chapter)):
+            continue
+        this, other = (a, b) if a in mine else (b, a)
+        if other in mine:
+            continue
+        out.append((this, other, tie_weight(predicate, raw), chunk))
+    return out
+
+
+def tied_entities(kuzu, subject_id: str, scope: Scope) -> tuple[list[str], set[str]]:
+    """The entities the graph ties to `subject_id` (or an alias of it), strongest
+    first: up to TIE_ENTITIES by kinship, love, harm, possession or identity,
+    then up to TIE_KIN kin of the subject's kin and lovers; and the passages
+    (chunk ids) those ties are stated in. Only relationships the reader has
+    reached count, so nothing here points past the reading position."""
+    try:
+        aliases = [r[0] for r in kuzu.execute(
+            "MATCH (a:Entity)-[:ALIAS_OF]->(c:Entity) WHERE c.id = $id RETURN a.id",
+            {"id": subject_id})]
+        subject = [subject_id, *aliases]
+        weight: dict[str, int] = {}
+        close: set[str] = set()
+        chunks: set[str] = set()
+        for _, other, w, chunk in _edges_of(kuzu, subject, scope):
+            if w:
+                weight[other] = weight.get(other, 0) + w
+                chunks.add(chunk)
+                if w == KIN_WEIGHT:
+                    close.add(other)
+        first = sorted(weight, key=lambda e: (-weight[e], e))[:TIE_ENTITIES]
+        kin: dict[str, int] = {}
+        for this, other, w, chunk in _edges_of(kuzu, sorted(close & set(first)), scope):
+            if w == KIN_WEIGHT and other not in subject and other not in first:
+                kin[other] = kin.get(other, 0) + w
+                chunks.add(chunk)
+        second = sorted(kin, key=lambda e: (-kin[e], e))[:TIE_KIN]
+    except Exception:  # noqa: BLE001 -- a graph without these tables has no ties to show
+        log.exception("the subject's ties could not be read")
+        return [], set()
+    return [*first, *second], chunks
+
+
+def tied_beats(story: StoryMap, subject_id: str, ties: Sequence[str],
+               chunks: set[str]) -> tuple[list[Beat], list[str]]:
+    """The map's beats about the tied entities (linked to one, naming one by a
+    name the reader has met, or in a passage that states a tie), those that do
+    not name the subject first, each part in story order; and the tied
+    entities' names as the map gives them."""
+    ties = [t for t in ties if t != subject_id]
+    names = list(dict.fromkeys(
+        name for b in story.beats for name, e in zip(b.entities, b.entity_ids)
+        if e in ties and name))
+    words = _name_terms(names)
+    tied = set(ties)
+    hits, others = [], []
+    for beat in story.beats:
+        ids = set(beat.entity_ids)
+        said = set(re.findall(r"\w+", f"{beat.text} {' '.join(beat.entities)}".casefold()))
+        if ids & tied or said & words or beat.chunk_id in chunks:
+            (others if subject_id in ids else hits).append(beat)
+    return hits + others, names
+
+
+def with_threads(arcs: Sequence[Arc], threads: Sequence[Thread], order: Mapping[str, int],
+                 most: int = MAX_SECTIONS, story_order: bool = True) -> list[Arc]:
+    """The sections, with each thread's beats told: a thread whose beats are
+    mostly in one section already joins it; any other becomes its own section,
+    or, when the plan is full, joins the section nearest it in the story. No
+    beat is in two sections; with `story_order`, the sections are put in story
+    order (a judgement's grounds and a comparison's sides keep theirs)."""
+    arcs = list(arcs)
+    for thread in threads:
+        held = {b.id: i for i, a in enumerate(arcs) for b in a.beats}
+        new = [b for b in thread.beats if b.id not in held]
+        if not new:
+            continue
+        homes = [held[b.id] for b in thread.beats if b.id in held]
+        home = max(set(homes), key=homes.count) if homes else None
+        if home is None or homes.count(home) * 2 < len(thread.beats):
+            if len(arcs) < most:
+                arcs.append(Arc(deep_module.capitalise(thread.name),
+                                f"{thread.name}: what became of it, followed through the story",
+                                tuple(new)))
+                continue
+            start = order.get(new[0].id, 0)
+            home = min(range(len(arcs)), key=lambda i: abs(
+                min((order.get(b.id, 0) for b in arcs[i].beats), default=0) - start)) \
+                if arcs else None
+        if home is None:
+            continue
+        mine = sorted([*arcs[home].beats, *new], key=lambda b: order.get(b.id, 0))
+        arcs[home] = replace(arcs[home], beats=tuple(mine))
+    if story_order:
+        arcs.sort(key=lambda a: min((order.get(b.id, 0) for b in a.beats), default=len(order)))
+    return arcs
+
+
 def keyword_first(arcs: Sequence[Arc], hits: Sequence[tuple[str, str, int]], words: Sequence[str],
                   question: str, most: int) -> list[Arc]:
     """For a question for one fact: when the first section's moments name none of
@@ -876,6 +1110,26 @@ def keyword_first(arcs: Sequence[Arc], hits: Sequence[tuple[str, str, int]], wor
                 tuple(hits))
     rest = [replace(a, extra=tuple(h for h in a.extra if h not in hits)) for a in arcs]
     return [found, *rest][:max(most, 1)]
+
+
+# A question for one fact: the passages nearest the question by vector (as the
+# ordinary path retrieves them) that join the first section's evidence. The
+# ordinary path beat the map on narrow lookups by reading exactly these.
+RETRIEVED_PASSAGES = 4
+
+
+def with_retrieved(arcs: Sequence[Arc], retrieved: Sequence[tuple[str, str, int]],
+                   limit: int = RETRIEVED_PASSAGES) -> list[Arc]:
+    """The first section, given the nearest passages (up to `limit`) no section
+    reads yet, ahead of its own extra passages."""
+    arcs = list(arcs)
+    if not arcs or not retrieved:
+        return arcs
+    held = {b.chunk_id for a in arcs for b in a.beats} | {h[0] for a in arcs for h in a.extra}
+    new = [r for r in dict.fromkeys(retrieved) if r[0] not in held][:limit]
+    if new:
+        arcs[0] = replace(arcs[0], extra=(*new, *arcs[0].extra))
+    return arcs
 
 
 # --- a section's evidence ------------------------------------------------------------------
@@ -1185,31 +1439,6 @@ def answer_form(question: str, kind: str = FACTUAL) -> str:
     return PINPOINT if _PINPOINT_FORM.search(question) else BROAD
 
 
-# Which questions the ordinary pipeline answers: a question for one concrete
-# datum, a place, a time, a count, an age, a length, a choice among named things
-# or a name. In the blind eval it beat the story map only on such lookups; on
-# who-questions and identities ("who was really ...") the map did far better.
-_DATUM_FORM = re.compile(
-    r"^\W*(?:where|when|which|how (?:many|much|old|long))\b"
-    r"|^\W*what (?:is|was|were|are) the names? of\b"
-    r"|^\W*what\b.*\bcalled\W*$", re.I)
-# Words that make a question about who someone is, or what is hidden.
-_IDENTITY = re.compile(
-    r"\b(?:really|real|true identity|secret\w*|disguis\w*|who (?:is|was|were|are))\b",
-    re.I)
-
-
-def maps(question: str, kind: str = FACTUAL) -> bool:
-    """Whether the story map answers this question: all but a question for one
-    concrete datum (_DATUM_FORM) with no broad, relation or identity words and
-    no interpretive part. Decided from the question's words and the decomposer's
-    part kinds alone, before the map is built or the selection call is made."""
-    if kind in (INTERPRETIVE, COMPARISON) or not _DATUM_FORM.search(question):
-        return True
-    return bool(_RELATION_FORM.search(question) or _BROAD_FORM.search(question)
-                or _IDENTITY.search(question))
-
-
 # The short answer: at most this many sentences, from at most this many claims.
 LEAD_SENTENCES = {BROAD: 2, PINPOINT: 3, RELATION: 3}
 LEAD_CLAIMS = 30
@@ -1400,7 +1629,8 @@ WEIGH_TITLE = "The strongest case the other way"
 async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Scope,
                           titles: Mapping[str, str], books: Mapping[str, BookInfo],
                           named_ids: Sequence[str] = (), book_ids: Sequence[str] | None = None,
-                          kind: str = FACTUAL, on_event=None) -> Answer | None:
+                          kind: str = FACTUAL, on_event=None,
+                          retrieved: Sequence[tuple[str, str, int]] = ()) -> Answer | None:
     """The story-map answer, or None when it does not apply (no visible beat in
     scope, or a selection that failed or found nothing): the caller then answers
     the ordinary way. `kind` (question_kind): a factual question is planned as
@@ -1408,7 +1638,9 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     its counter-case; a comparison as one section per side or contrast, then how
     they compare. Events: the `storymap` step, the `plan` step, `plan`, `parts`,
     then `section` (start and done, or skipped) per section, the readings'
-    sections, `evidence` and `short_answer`."""
+    sections, `evidence` and `short_answer`. `retrieved`: the passages nearest
+    the question by vector, (chunk id, book id, chapter), nearest first; a
+    question for one fact reads them in its first section (with_retrieved)."""
     spend = deep_module.Spend()
     models = replace(models, synthesize=spend.counted(models.synthesize),
                      write=spend.counted(models.write) if models.write else None,
@@ -1436,13 +1668,24 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     # A relationship question: the moments and passages that name both people.
     pair = pair_names(story, named_ids) if form == RELATION else []
     together = co_mentions(story, pair)
+    # THREADS: the beats about the people and things the graph ties to the subject.
+    subject, tied, tie_names = "", [], []
+    if THREADS and form != PINPOINT:
+        named = pair[:1] or pair_names(story, named_ids)[:1]
+        if named:
+            subject_id, subject_names = named[0]
+            subject = subject_names[0]
+            ties, tie_chunks = tied_entities(kuzu, subject_id, scope)
+            beats_tied, tie_names = tied_beats(story, subject_id, ties, tie_chunks)
+            tied = [sid_of[b.id] for b in beats_tied][:MAX_HINT_IDS]
     selection = None
     try:
         raw = await models.synthesize(
             selection_prompt(question, story, most_sections, kind=kind, found=found,
                              together=[sid_of[b.id] for b in together][:MAX_HINT_IDS],
-                             pair=[names[0] for _, names in pair]),
-            MapSelection)
+                             pair=[names[0] for _, names in pair], tied=tied, subject=subject,
+                             tie_names=tie_names, threads=THREADS),
+            ThreadedSelection if THREADS else MapSelection)
         selection = validate_selection(raw, story, most_sections)
         if selection is None:
             log.warning("the story-map selection was unusable: %r", raw)
@@ -1477,6 +1720,13 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
         if len(pair) == 2:
             arcs = with_pair(arcs, together, co_mention_passages(conn, pair, visible),
                              {b.id: i for i, b in enumerate(story.beats)})
+        if form == PINPOINT:
+            arcs = with_retrieved(arcs, [r for r in retrieved if scope.allows(r[1])
+                                         and visible_module.sees(scope.books, r[1], r[2])])
+        if selection.threads and form != PINPOINT:
+            arcs = with_threads(arcs, selection.threads,
+                                {b.id: i for i, b in enumerate(story.beats)},
+                                max(most_sections, len(arcs)), story_order=kind == FACTUAL)
     emit(on_event, "step", name="plan", state="done", part=None,
          detail=f"{len(arcs)} section" + ("s" if len(arcs) != 1 else ""))
     if not arcs:
@@ -1551,7 +1801,13 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     # together that the sections have not already told, and (a judgement or a
     # comparison) the position and the strongest case against it.
     told = _sentences(done)
-    conclusions = [i for i in selection.inferences if not retells(i.conclusion, told, READING_SHARE)]
+    chains = [t.chain for t in selection.threads if t.chain is not None]
+    conclusions: list[Inference] = []
+    for item in [*chains, *selection.inferences]:
+        # A thread's chain first; a conclusion the sections or an earlier one told goes.
+        if not retells(item.conclusion, [*told, *(c.conclusion for c in conclusions)],
+                       READING_SHARE):
+            conclusions.append(item)
     items: list[Inference] = list(conclusions)
     pos_at = ctr_at = None
     if kind in (INTERPRETIVE, COMPARISON):
