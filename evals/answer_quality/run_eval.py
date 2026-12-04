@@ -21,6 +21,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -33,6 +35,15 @@ from lore.mcp import tools  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 SETS = {"dev": HERE / "questions.json", "heldout": HERE / "heldout.json",
+        # Hidden identities, secrets and reveals, each at a reading position
+        # (Monte Cristo and the two Holmes books); graded on key facts and the
+        # narrative rubric (GRADING.md).
+        "reveals": HERE / "reveals.json",
+        # Every kind of question (pinpoint, relationship, motive, event,
+        # everything-so-far, who-really, timeline, comparison, interpretive)
+        # over Monte Cristo, the Holmes books and The Eye of the World, each at
+        # a reading position; same format and grading as reveals (GRADING.md).
+        "mixed": HERE / "mixed.json",
         "arc": HERE / "arc.json",
         "interpretive": HERE / "interpretive.json",
         "deep": HERE / "deep.json",
@@ -98,6 +109,45 @@ def _evidence_only_models(config):
     return dataclasses.replace(models, synthesize=no_answer, check=None)
 
 
+_ON, _OFF = ("on", "true", "1", "yes"), ("off", "false", "0", "no")
+
+
+def _query_modules() -> dict:
+    """Every module of the lore.query package, imported, by short name."""
+    import importlib
+    import pkgutil
+
+    import lore.query as package
+    return {info.name: importlib.import_module(f"lore.query.{info.name}")
+            for info in pkgutil.iter_modules(package.__path__)}
+
+
+def set_switches(specs: list[str] | None) -> dict[str, bool]:
+    """Set lore.query module switches for this run: each spec is NAME=on|off
+    (or module.NAME=on|off when two modules have the name). A switch is a
+    module-level bool in upper case. Returns {"module.NAME": value} of what was
+    set; an unknown name or value stops the run."""
+    if not specs:
+        return {}
+    modules = _query_modules()
+    out: dict[str, bool] = {}
+    for spec in specs:
+        name, _, value = spec.partition("=")
+        name, value = name.strip(), value.strip().lower()
+        if value not in _ON + _OFF:
+            raise SystemExit(f"--switch {spec!r}: give NAME=on or NAME=off")
+        module_name, _, attr = name.rpartition(".")
+        owners = [m for m in ([module_name] if module_name else sorted(modules))
+                  if m in modules and attr.isupper()
+                  and isinstance(getattr(modules[m], attr, None), bool)]
+        if len(owners) != 1:
+            found = "no" if not owners else f"several ({', '.join(owners)}): name one,"
+            raise SystemExit(f"--switch {spec!r}: {found} lore.query switch {attr!r}")
+        setattr(modules[owners[0]], attr, value in _ON)
+        out[f"{owners[0]}.{attr}"] = value in _ON
+    return out
+
+
 def _retrieval(candidate_k: int | None, keyword_k: int | None) -> dict:
     """Override the agent's retrieval settings for this run, and return the
     settings in force, so a comparison runs every arm from the same code."""
@@ -112,8 +162,20 @@ def _retrieval(candidate_k: int | None, keyword_k: int | None) -> dict:
 async def run(label: str, only: list[str] | None, qset: str,
               evidence_only: bool = False, candidate_k: int | None = None,
               keyword_k: int | None = None,
-              gemini_model: str | None = None, trace: bool = False) -> None:
+              gemini_model: str | None = None, trace: bool = False,
+              data_dir: Path | None = None, provider: str | None = None,
+              model: str | None = None, depth: str | None = None,
+              switches: list[str] | None = None) -> None:
+    if data_dir is not None:
+        work = _working_copy(data_dir, label)
+        os.environ["LORE_DATA_DIR"] = str(work)
+        print(f"library: a working copy of {data_dir} at {work}", flush=True)
     config = LoreConfig.load(ROOT / "lore.toml")
+    if provider:
+        # Every model step on this provider ("gemini" in lore.toml's step
+        # settings means "the [lore.llm] remote", which this picks).
+        config = config.model_copy(update={"llm": config.llm.model_copy(
+            update={"provider": provider, **({"model": model} if model else {})})})
     if gemini_model:
         # One model for selection and synthesis, no cascade: arms compared
         # on different models differ by the model, not the change.
@@ -122,6 +184,9 @@ async def run(label: str, only: list[str] | None, qset: str,
             for step in ("selection", "synthesis")})
     retrieval = _retrieval(candidate_k, keyword_k)
     print(f"retrieval: {retrieval}", flush=True)
+    switched = set_switches(switches)
+    if switched:
+        print(f"switches: {switched}", flush=True)
     questions = json.loads(SETS[qset].read_text())
     if only:
         questions = [q for q in questions if q["id"] in only]
@@ -133,6 +198,7 @@ async def run(label: str, only: list[str] | None, qset: str,
             print(f"{q['id']}: already recorded, skipped", flush=True)
             continue
         started = time.monotonic()
+        world = _place(config, q)
 
         calls: list[dict] = []
 
@@ -143,10 +209,12 @@ async def run(label: str, only: list[str] | None, qset: str,
             elif trace:
                 models = _real_models(config)
             else:
-                return await tools.lore_search(config, q["question"])
+                return await tools.lore_search(config, q["question"], world=world,
+                                               depth=q.get("depth", depth))
             if trace:
                 models = _traced(models, calls)
-            return await tools.lore_search(config, q["question"], models=models)
+            return await tools.lore_search(config, q["question"], models=models,
+                                           world=world, depth=q.get("depth", depth))
 
         result = await ask()
         # A transient Gemini refusal (overload 503, a cooling model) is not a
@@ -161,7 +229,8 @@ async def run(label: str, only: list[str] | None, qset: str,
             result = await ask()
         record = {"id": q["id"], "question": q["question"],
                   "seconds": round(time.monotonic() - started, 1),
-                  "retrieval": retrieval, **result}
+                  "retrieval": retrieval, **({"switches": switched} if switched else {}),
+                  **result}
         with out.open("a") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
         if trace:
@@ -175,6 +244,55 @@ async def run(label: str, only: list[str] | None, qset: str,
         if err and err["code"] == "budget_exhausted":
             print("Gemini daily budget spent; stopping. Re-run tomorrow to resume.")
             return
+
+
+def _working_copy(source: Path, label: str) -> Path:
+    """A fresh copy of the library at `source` for this run: reading positions
+    are set in it per question, so the original is never written."""
+    work = RUNS / f"{label}.lib"
+    if work.exists():
+        shutil.rmtree(work)
+    RUNS.mkdir(exist_ok=True)
+    shutil.copytree(source, work)
+    return work
+
+
+def _place(config, q: dict) -> str | None:
+    """Scope a question to its book's world and set the reading position it
+    asks from. A question with `book` and `position` (a chapter_seq) reads
+    that book up to there, every other book of its world finished; with a
+    `book` and no position, the whole world is visible. Returns the world's
+    name for lore_search, or None for a question with no book."""
+    book = q.get("book")
+    if not book:
+        return None
+    from lore import worlds
+    from lore.db.sqlite import open_db
+    from lore.reading_position import (Progress, delete_position,
+                                       progress_position, set_position)
+    conn = open_db(config.sqlite_path)
+    try:
+        row = conn.execute("SELECT id FROM books WHERE id = ? OR title = ?",
+                           (book, book)).fetchone()
+        if row is None:
+            raise SystemExit(f"{q['id']}: no book {book!r} in {config.data_dir}")
+        world = worlds.world_of(conn, row[0])
+        if world is None:
+            return None
+        stored = q.get("progress")
+        if stored:
+            # The question's whole reading state: the book being read and any
+            # book of the world not started yet (a later book of a series).
+            set_position(conn, progress_position(world.id, Progress.of(
+                stored.get("reading") or {}, stored.get("unread") or ())))
+        elif q.get("position") is None:
+            delete_position(conn, world.id)
+        else:
+            set_position(conn, progress_position(
+                world.id, Progress.of({row[0]: int(q["position"])})))
+        return world.name
+    finally:
+        conn.close()
 
 
 def main() -> None:
@@ -206,10 +324,24 @@ def main() -> None:
                              " runs/<label>.trace.jsonl")
     parser.add_argument("--only", nargs="*",
                         help="question ids to run (default: the whole set)")
+    parser.add_argument("--data-dir", type=Path,
+                        help="a library to ask (each run works on a fresh copy"
+                             " of it, runs/<label>.lib; default: lore.toml's)")
+    parser.add_argument("--provider", choices=("gemini", "anthropic", "openai"),
+                        help="the remote model provider for every step"
+                             " (default: lore.toml's [lore.llm])")
+    parser.add_argument("--model", help="that provider's model id")
+    parser.add_argument("--depth", choices=("auto", "focused", "deep"),
+                        help="answer depth for questions that set none")
+    parser.add_argument("--switch", action="append", metavar="NAME=on|off",
+                        help="set a lore.query module switch for this run, e.g."
+                             " STORY_MAP=on (module.NAME when the name is not"
+                             " unique); repeatable")
     args = parser.parse_args()
     asyncio.run(run(args.label, args.only, args.qset, args.evidence_only,
                     args.candidate_k, args.keyword_k, args.gemini_model,
-                    args.trace))
+                    args.trace, args.data_dir, args.provider, args.model,
+                    args.depth, args.switch))
 
 
 if __name__ == "__main__":

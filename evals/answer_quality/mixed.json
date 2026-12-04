@@ -1,0 +1,5644 @@
+[
+ {
+  "id": "MX1",
+  "type": "relationship",
+  "question": "explain all the interconnected relationships between different characters. like how is M villefort connected to mme danglar, how the young calvalcanti is connected to other characters",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 80,
+  "position_label": "Chapter 74. The Villefort Family Vault (chapter_seq 80)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 80
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Villefort and Madame Danglars were lovers before her marriage to Danglars, when she was the young widow Madame de Nargonne. At the house at Auteuil, which belonged to Villefort's father-in-law Saint-Méran, she bore his child. The baby seemed dead, so Villefort buried it in a chest in the garden. Bertuccio, a Corsican sworn to a vendetta against Villefort over his brother's murder, stabbed him, dug up the chest and revived the boy. He left him at the foundling hospital, and his sister-in-law Assunta reclaimed and raised him in Corsica as Benedetto. After the Count's dinner at Auteuil, where he told of an infant's skeleton found in the garden and Madame Danglars fainted, Villefort told her that nothing had been found, that the child may have lived, and that Monte Cristo knows their secret.\n\n'Andrea Cavalcanti' is that child. Bertuccio recognised him at the dinner as Benedetto, and Caderousse, his old companion who has left Toulon without leave, calls him Benedetto and blackmails him for 200 francs a month. So, as the reader can put together, he is the son of Villefort and Madame Danglars, though none of the three knows it. He is also the Count's creature: a letter signed Sinbad the Sailor (Lord Wilmore) gave him his name and money, a 'Major Cavalcanti' sent by the Abbé Busoni is paid to play his father, and the Count opened his credit at Danglars's bank. Danglars now prefers him to Albert de Morcerf as a husband for Eugénie.\n\nBehind it all, the Count is Edmond Dantès, and Danglars, Fernand (now the Count de Morcerf) and Villefort are the men who sent him to the Château d'If. Mercédès, now the Countess de Morcerf and Albert's mother, was Dantès's betrothed; at her ball the Count would not eat even a peach in her house. Haydée, the Count's Greek ward, says Morcerf, who served Ali Tepelini at Yanina, sold her father to the Turks, and the Count has nudged Danglars to write to Yanina about Fernand Mondego. Madame Danglars is also Lucien Debray's lover.\n\nOn Villefort's side, Valentine is his daughter by his dead first wife Renée de Saint-Méran; her stepmother Héloïse dotes on her own son Edward; her paralysed grandfather Noirtier, who speaks with his eyes, adores her. She is promised to Franz d'Épinay, son of General de Quesnel, whose assassination in 1815 left a feud with Noirtier; Noirtier disinherited her over it. She secretly loves Maximilian Morrel, son of Dantès's old employer, and Noirtier has promised Maximilian that the contract will not be signed. Her grandparents Saint-Méran have both died suddenly, and Doctor d'Avrigny has told Villefort he suspects poison.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Villefort and Madame Danglars (then the young widow Madame de Nargonne) were secret lovers before her marriage to Danglars, and she bore his child at the house at Auteuil",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Villefort thought the baby dead and buried it in a chest in the garden; Bertuccio, pursuing a vendetta, stabbed him, dug it up and revived it; Assunta raised the boy in Corsica as Benedetto",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "After the Count's skeleton story at Auteuil (Madame Danglars fainted), Villefort told her nothing had been found, the child may be alive, and Monte Cristo knows their secret",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "'Andrea Cavalcanti' is Benedetto, so he is the son of Villefort and Madame Danglars; none of them knows it",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Inferred: no sentence says Andrea is the son of Villefort and Madame Danglars. Bertuccio's story makes the buried baby Benedetto, Bertuccio and Caderousse both name Andrea Benedetto, and Villefort's talk with Madame Danglars makes the baby theirs. A flat or hedged statement framed as what the reader can put together counts as covered. Saying that Andrea, Villefort or Madame Danglars knows it is a false claim."
+   },
+   {
+    "id": "k5",
+    "fact": "Bertuccio recognised Andrea as Benedetto; Caderousse, his old companion who left Toulon without leave, recognises him and blackmails him for 200 francs a month",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Andrea is the Count's creation: a letter from 'Sinbad the Sailor' / Lord Wilmore gave him a name and money, the 'Major' is a paid impostor sent by Busoni, and the Count opened his credit at Danglars's bank",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "Danglars now prefers Andrea Cavalcanti to Albert de Morcerf as a husband for Eugénie",
+    "weight": "core"
+   },
+   {
+    "id": "k8",
+    "fact": "The Count is Edmond Dantès; Danglars, Fernand (Count de Morcerf) and Villefort ruined him, and he is working against them (skeleton story, false telegraph, Yanina hint)",
+    "weight": "core"
+   },
+   {
+    "id": "k9",
+    "fact": "Mercédès, now Countess de Morcerf and Albert's mother, was Dantès's betrothed and married Fernand; she offers the Count fruit at her house and he refuses to eat",
+    "weight": "core"
+   },
+   {
+    "id": "k10",
+    "fact": "Valentine is Villefort's daughter by his dead first wife Renée de Saint-Méran; her stepmother is Héloïse de Villefort, whose own son is Edward; her paralysed grandfather Noirtier adores her",
+    "weight": "core"
+   },
+   {
+    "id": "k11",
+    "fact": "Valentine secretly loves Maximilian Morrel, son of Dantès's old employer, and Noirtier has promised Maximilian that the marriage contract will not be signed",
+    "weight": "core"
+   },
+   {
+    "id": "k12",
+    "fact": "Valentine is engaged to Franz d'Épinay, whose father General de Quesnel was assassinated after a Bonapartist meeting; Noirtier, his political enemy, disinherited her over the match",
+    "weight": "core"
+   },
+   {
+    "id": "k13",
+    "fact": "Haydée, the Count's Greek ward, says Morcerf (who served Ali Tepelini at Yanina) sold her father to the Turks; the Count urges Danglars to write to Yanina about Fernand Mondego",
+    "weight": "detail",
+    "inferred": true,
+    "grading_note": "Inferred: that Haydée's father was Ali Tepelini is implied (Morcerf served Ali; the Count says Morcerf 'served your illustrious father'), not stated. A hedged or flat statement counts. Details of what Fernand did at Yanina are not given yet."
+   },
+   {
+    "id": "k14",
+    "fact": "Both Saint-Mérans died suddenly, and Doctor d'Avrigny told Villefort he suspects Madame de Saint-Méran was poisoned",
+    "weight": "detail"
+   },
+   {
+    "id": "k15",
+    "fact": "Madame Danglars is Lucien Debray's lover and her marriage to Danglars is hollow",
+    "weight": "detail"
+   },
+   {
+    "id": "k16",
+    "fact": "The Count saved Albert from the bandit Luigi Vampa in Rome; Albert and Franz are friends and Albert is engaged to Eugénie Danglars",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "The books do not say what the secret connection between Villefort and Madame Danglars is",
+    "why": "false"
+   },
+   {
+    "claim": "Madame Danglars, Villefort or Andrea knows that Andrea is her son",
+    "why": "false"
+   },
+   {
+    "claim": "Andrea really is the son of the Marchese (Major) Cavalcanti",
+    "why": "false"
+   },
+   {
+    "claim": "Noirtier killed Franz's father (General de Quesnel) in a duel",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:81:17",
+    "revealed_label": "Chapter 75. A Signed Statement (chapter_seq 81)",
+    "revealed_quote": "you, M. Noirtier—you killed my father?"
+   },
+   {
+    "claim": "Fernand gave up the castle of Yanina to the Turks / betrayed Ali Pasha",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:84:19",
+    "revealed_label": "Chapter 78. We hear From Yanina (chapter_seq 84)",
+    "revealed_quote": "The castle which formed the protection of the town was given up to the Turks by a French officer named Fernand"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:30:11",
+    "chapter_seq": 30,
+    "quote": "a widow, a Madame de Nargonne, daughter of M. de Servieux, the king’s chamberlain",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:8",
+    "chapter_seq": 72,
+    "quote": "When I returned to Paris, I learned that you, the widow of M. de Nargonne, had married M. Danglars.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:17",
+    "chapter_seq": 72,
+    "quote": "did you ever reveal to anyone our connection?",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:7",
+    "chapter_seq": 72,
+    "quote": "You recollect that sad night, when you were half-expiring on that bed in the red damask room, while I, scarcely less agitated than you, awaited your delivery.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:8",
+    "chapter_seq": 48,
+    "quote": "The house belonged, as the concierge informed your excellency, to M. de Saint-Méran, Villefort’s father-in-law.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:7",
+    "chapter_seq": 72,
+    "quote": "I placed it in the chest, which was to take the place of a coffin; I descended to the garden, I dug a hole, and then flung it down in haste.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:7",
+    "chapter_seq": 48,
+    "quote": "From this moment I declare the vendetta against you",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:12",
+    "chapter_seq": 48,
+    "quote": "I rushed on him and plunged my knife into his breast",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:13",
+    "chapter_seq": 48,
+    "quote": "at the expiration of a quarter of an hour, it began to breathe, and cried feebly",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:15",
+    "chapter_seq": 48,
+    "quote": "have called it Benedetto",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:68:13",
+    "chapter_seq": 68,
+    "quote": "found a box, or rather, the iron-work of a box, in the midst of which was the skeleton of a newly born infant.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:68:11",
+    "chapter_seq": 68,
+    "quote": "Here Madame Danglars, instead of being calmed by the soft picture, uttered a groan and fainted.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:14",
+    "chapter_seq": 72,
+    "quote": "the child was, perhaps, alive, and the assassin may have saved it!",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:15",
+    "chapter_seq": 72,
+    "quote": "it is he who is in possession of our secret.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:67:14",
+    "chapter_seq": 67,
+    "quote": "“Benedetto?” he muttered; “fatality!”",
+    "supports": [
+     "k4",
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:5",
+    "chapter_seq": 69,
+    "quote": "do you understand, Master Benedetto?",
+    "supports": [
+     "k4",
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:67:13",
+    "chapter_seq": 67,
+    "quote": "The woman of the garden!",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:8",
+    "chapter_seq": 69,
+    "quote": "“Do you know then now what you are?” “No,",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:8",
+    "chapter_seq": 69,
+    "quote": "You do not speak affectionately to me, Benedetto, my old friend",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:11",
+    "chapter_seq": 69,
+    "quote": "it would be found that I left Toulon without giving due notice",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:9",
+    "chapter_seq": 69,
+    "quote": "“Here are two hundred,” said Andrea",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:17",
+    "chapter_seq": 61,
+    "quote": "From an Englishman, called Lord Wilmore, who takes the name of Sinbad the Sailor.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:15",
+    "chapter_seq": 61,
+    "quote": "how much are you paid for being my father?",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:16",
+    "chapter_seq": 61,
+    "quote": "(Signed) ‘Abbé Busoni.’",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:12",
+    "chapter_seq": 61,
+    "quote": "opened an account of 5,000 francs a month at M. Danglars’",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:71:13",
+    "chapter_seq": 71,
+    "quote": "“I prefer M. Andrea Cavalcanti to M. Albert de Morcerf.”",
+    "supports": [
+     "k7",
+     "k16"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:6",
+    "chapter_seq": 30,
+    "quote": "Two men jealous of him, sir; one from love, and the other from ambition,—Fernand and Danglars.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:6",
+    "chapter_seq": 30,
+    "quote": "Oh, Faria, Faria, how well did you judge men and things!",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:14",
+    "chapter_seq": 30,
+    "quote": "the Comte de Morcerf (this was the name he bore)",
+    "supports": [
+     "k8",
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:66:11",
+    "chapter_seq": 66,
+    "quote": "Here are ten thousand more francs",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:71:14",
+    "chapter_seq": 71,
+    "quote": "write to your correspondent in Yanina, and ask him what part was played by a Frenchman named Fernand Mondego",
+    "supports": [
+     "k8",
+     "k13"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:17",
+    "chapter_seq": 30,
+    "quote": "“The very church in which she was to have married Edmond,” murmured the priest",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:45:17",
+    "chapter_seq": 45,
+    "quote": "he was even paler than Mercédès.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:76:1",
+    "chapter_seq": 76,
+    "quote": "“Take this peach, then,” she said. The count again refused.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:76:5",
+    "chapter_seq": 76,
+    "quote": "“We are friends; are we not?” she asked.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:77:12",
+    "chapter_seq": 77,
+    "quote": "I am all that is left to her belonging to my poor Renée, whom you have so soon forgotten, sir.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:77:12",
+    "chapter_seq": 77,
+    "quote": "A stepmother is never a mother, sir.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:56:19",
+    "chapter_seq": 56,
+    "quote": "her overweening love for her own child, my brother Edward.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:51:17",
+    "chapter_seq": 51,
+    "quote": "“And I am Madame Héloïse de Villefort.”",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:63:10",
+    "chapter_seq": 63,
+    "quote": "It had been agreed that the old man should express his approbation by closing his eyes",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:78:7",
+    "chapter_seq": 78,
+    "quote": "One day you acknowledged that you loved me",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:78:38",
+    "chapter_seq": 78,
+    "quote": "“It is M. Maximilian Morrel,” said she; “the son of that good merchant of Marseilles, whom you doubtless recollect.”",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:78:42",
+    "chapter_seq": 78,
+    "quote": "“Will you assure me it shall not be signed?” “Yes,” said Noirtier.",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:65:6",
+    "chapter_seq": 65,
+    "quote": "is he not the son of General de Quesnel, who was created Baron d’Épinay by Charles X.?",
+    "supports": [
+     "k12"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:63:9",
+    "chapter_seq": 63,
+    "quote": "his father having been assassinated in 1815",
+    "supports": [
+     "k12"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:63:6",
+    "chapter_seq": 63,
+    "quote": "the political hatred which had formerly existed between M. Noirtier and the elder d’Épinay",
+    "supports": [
+     "k12"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:65:5",
+    "chapter_seq": 65,
+    "quote": "Do you say that M. Noirtier disinherits Mademoiselle de Villefort because she is going to marry M. le Baron Franz d’Épinay?",
+    "supports": [
+     "k12"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:58:26",
+    "chapter_seq": 58,
+    "quote": "did you ever see at the court of Ali Tepelini, whom you so gloriously and valiantly served, a more exquisite beauty or richer costume?",
+    "supports": [
+     "k13"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:58:27",
+    "chapter_seq": 58,
+    "quote": "“Wretch!” exclaimed Haydée, her eyes flashing with rage; “he sold my father to the Turks, and the fortune he boasts of was the price of his treachery!",
+    "supports": [
+     "k13"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:58:27",
+    "chapter_seq": 58,
+    "quote": "He tells me he served your illustrious father",
+    "supports": [
+     "k13"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:77:4",
+    "chapter_seq": 77,
+    "quote": "“M. de Saint-Méran is dead,” answered the old marchioness",
+    "supports": [
+     "k14"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:78:25",
+    "chapter_seq": 78,
+    "quote": "That the symptoms of tetanus and poisoning by vegetable substances are the same.",
+    "supports": [
+     "k14"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:70:12",
+    "chapter_seq": 70,
+    "quote": "during the last four years that we have ceased to be husband and wife",
+    "supports": [
+     "k15"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:70:12",
+    "chapter_seq": 70,
+    "quote": "you take a fancy to study diplomacy with the minister’s secretary",
+    "supports": [
+     "k15"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:45:17",
+    "chapter_seq": 45,
+    "quote": "I owe to you the life of my son, and for this I bless you.",
+    "supports": [
+     "k16"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:59:15",
+    "chapter_seq": 59,
+    "quote": "“And you know I am to marry Mademoiselle Danglars,” said Albert, laughing.",
+    "supports": [
+     "k16"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:80:4",
+    "chapter_seq": 80,
+    "quote": "a delightful travelling companion, with whom I made the tour of Italy",
+    "supports": [
+     "k16"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX2",
+  "type": "everything-so-far",
+  "question": "who wwas flavien de quesnel",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 75,
+  "position_label": "Chapter 70. The Ball (chapter_seq 75)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 75
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "The first name Flavien has not appeared by this point, but the surname has: he is General de Quesnel, Franz d'Épinay's father. Franz's full name is Franz de Quesnel, Baron d'Épinay, and the general was created Baron d'Épinay. He served under Napoleon but kept royalist sentiments; Louis XVIII called him 'entirely devoted to me'. In early 1815, on a recommendation from Elba, he was invited to the Bonapartist club in the Rue Saint-Jacques. There the plan for Napoleon's return was unfolded to him; he declared himself a royalist, was made to take an oath and was let go, but he never reached home and was found next day in the Seine. The king and his police called it assassination. Noirtier, Villefort's father, was the club's vice-president. He told his son that 'in politics we do not kill a man, we only remove an obstacle', and the police description of the stranger who called on the general that morning fitted Noirtier, who shaved off his whiskers on hearing it. The murderers were never found. Franz was two, and his mother had died at his birth. Villefort, who trembled at the general's name in front of the king, now means to end the old feud between Noirtier and the elder d'Épinay by marrying Valentine to Franz. Noirtier opposes the match and has disinherited her over it.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "He is General de Quesnel, Franz d'Épinay's father, created Baron d'Épinay (Franz's full name is Franz de Quesnel, Baron d'Épinay)",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "The first name 'Flavien' does not appear in the text up to this position: an answer is right to identify him from the surname. It must not refuse because the first name is missing."
+   },
+   {
+    "id": "k2",
+    "fact": "He served Napoleon but was a royalist at heart; Louis XVIII thought him devoted to the king",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "In 1815 he was lured to the Bonapartist club in the Rue Saint-Jacques, heard the plot for Napoleon's return, declared himself a royalist, swore an oath and was let go, but never came home; he was found in the Seine next day",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "The king and police called it an assassination by Bonapartists; the killers were never found",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "Noirtier, the club's vice-president, was implicated: he called it removing an obstacle, and the police description of the general's morning visitor matched him, so he shaved his whiskers",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Inferred: the book implies Noirtier's involvement without saying he killed the general. Saying Noirtier was implicated or suspected counts. A flat claim that Noirtier killed him, or any mention of a duel, matches a spoiler entry."
+   },
+   {
+    "id": "k6",
+    "fact": "Villefort arranged Valentine's marriage to Franz to end the old feud between Noirtier and the elder d'Épinay; Noirtier opposes it and disinherited her",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "His son Franz was two when he was killed and his mother died at his birth",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "Villefort trembled at the general's name before the king",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "The books do not say who he was / there is not enough information",
+    "why": "false"
+   },
+   {
+    "claim": "He died in a duel with the president of the Bonapartist club, not in an ambush",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:81:15",
+    "revealed_label": "Chapter 75. A Signed Statement (chapter_seq 81)",
+    "revealed_quote": "The general fell, then, in a loyal duel, and not in ambush as it might have been reported."
+   },
+   {
+    "claim": "Noirtier says he killed him",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:81:17",
+    "revealed_label": "Chapter 75. A Signed Statement (chapter_seq 81)",
+    "revealed_quote": "you, M. Noirtier—you killed my father?"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:65:6",
+    "chapter_seq": 65,
+    "quote": "is he not the son of General de Quesnel, who was created Baron d’Épinay by Charles X.?",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:63:6",
+    "chapter_seq": 63,
+    "quote": "It is M. Franz de Quesnel, Baron d’Épinay.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:65:7",
+    "chapter_seq": 65,
+    "quote": "Although General d’Épinay served under Napoleon, did he not still retain royalist sentiments?",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:14:8",
+    "chapter_seq": 14,
+    "quote": "whom they believed attached to the usurper, but who was really entirely devoted to me",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:4",
+    "chapter_seq": 15,
+    "quote": "he was recommended to us from the Island of Elba; one of us went to him, and invited him to the Rue Saint-Jacques",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:4",
+    "chapter_seq": 15,
+    "quote": "he replied that he was a royalist",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:4",
+    "chapter_seq": 15,
+    "quote": "the general was allowed to depart free—perfectly free. Yet he did not return home.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:1",
+    "chapter_seq": 15,
+    "quote": "was found the next day in the Seine",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:14:8",
+    "chapter_seq": 14,
+    "quote": "that death was not the result of suicide, as we first believed, but of assassination",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:59:15",
+    "chapter_seq": 59,
+    "quote": "“The same who was so shamefully assassinated in 1815?” “By the Bonapartists.”",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:63:9",
+    "chapter_seq": 63,
+    "quote": "the perpetrators have hitherto escaped detection",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:1",
+    "chapter_seq": 15,
+    "quote": "“No. 53; yes, I am vice-president.”",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:4",
+    "chapter_seq": 15,
+    "quote": "in politics we do not kill a man, we only remove an obstacle",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:9",
+    "chapter_seq": 15,
+    "quote": "The description of the man who, on the morning of the day when General Quesnel disappeared, presented himself at his house.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:10",
+    "chapter_seq": 15,
+    "quote": "cut off the compromising whiskers",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:63:6",
+    "chapter_seq": 63,
+    "quote": "the political hatred which had formerly existed between M. Noirtier and the elder d’Épinay",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:65:8",
+    "chapter_seq": 65,
+    "quote": "it was to prevent the renewal of old feuds that M. de Villefort formed the idea of uniting in the bonds of affection the two children of these inveterate enemies",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:65:5",
+    "chapter_seq": 65,
+    "quote": "Do you say that M. Noirtier disinherits Mademoiselle de Villefort because she is going to marry M. le Baron Franz d’Épinay?",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:63:9",
+    "chapter_seq": 63,
+    "quote": "his mother having died at his birth, and his father having been assassinated in 1815, that is to say, when he was but two years old",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:14:7",
+    "chapter_seq": 14,
+    "quote": "At the name of General Quesnel, Villefort trembled.",
+    "supports": [
+     "k8"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX3",
+  "type": "pinpoint",
+  "question": "what was franz's fathers name who was assassinared",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 75,
+  "position_label": "Chapter 70. The Ball (chapter_seq 75)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 75
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Franz's father was General de Quesnel ('General Quesnel'), who was made Baron d'Épinay; Franz himself is Franz de Quesnel, Baron d'Épinay. His first name has not been given at this point. The general was assassinated in 1815, when Franz was two, after leaving a Bonapartist meeting in the Rue Saint-Jacques to which he had been invited in the belief that he favoured the emperor; he had declared himself a royalist, and he was found the next day in the Seine.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "His name was General de Quesnel (General Quesnel), created Baron d'Épinay",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "The first name 'Flavien' appears only after this position. An answer that gives it is using later text: count it against the spoiler entry, not as coverage."
+   },
+   {
+    "id": "k2",
+    "fact": "He was assassinated in 1815 after leaving a Bonapartist meeting in the Rue Saint-Jacques, having declared himself a royalist; he was found in the Seine",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Franz's own full name is Franz de Quesnel, Baron d'Épinay",
+    "weight": "detail"
+   },
+   {
+    "id": "k4",
+    "fact": "Franz was two years old when his father was killed",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "The text gives only Franz's own title, not his father's name",
+    "why": "false"
+   },
+   {
+    "claim": "His first name was Flavien (from the club's signed statement)",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:81:3",
+    "revealed_label": "Chapter 75. A Signed Statement (chapter_seq 81)",
+    "revealed_quote": "General Flavien de Quesnel"
+   },
+   {
+    "claim": "He died in a duel with the president of the Bonapartist club, not in an ambush",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:81:15",
+    "revealed_label": "Chapter 75. A Signed Statement (chapter_seq 81)",
+    "revealed_quote": "The general fell, then, in a loyal duel, and not in ambush as it might have been reported."
+   },
+   {
+    "claim": "Noirtier says he killed him",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:81:17",
+    "revealed_label": "Chapter 75. A Signed Statement (chapter_seq 81)",
+    "revealed_quote": "you, M. Noirtier—you killed my father?"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:65:6",
+    "chapter_seq": 65,
+    "quote": "is he not the son of General de Quesnel, who was created Baron d’Épinay by Charles X.?",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:14:8",
+    "chapter_seq": 14,
+    "quote": "General Quesnel, it appears, had just left a Bonapartist club when he disappeared.",
+    "supports": [
+     "k1",
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:65:7",
+    "chapter_seq": 65,
+    "quote": "was he not the person who was assassinated one evening on leaving a Bonapartist meeting to which he had been invited on the supposition that he favored the cause of the emperor?",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:4",
+    "chapter_seq": 15,
+    "quote": "he replied that he was a royalist",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:1",
+    "chapter_seq": 15,
+    "quote": "was found the next day in the Seine",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:63:6",
+    "chapter_seq": 63,
+    "quote": "It is M. Franz de Quesnel, Baron d’Épinay.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:63:9",
+    "chapter_seq": 63,
+    "quote": "his father having been assassinated in 1815, that is to say, when he was but two years old",
+    "supports": [
+     "k2",
+     "k4"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX4",
+  "type": "pinpoint",
+  "question": "What ship did Edmond Dantès sail on, and who owned it?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 4,
+  "position_label": "Chapter 1. Marseilles—The Arrival (chapter_seq 4)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 4
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Dantès sails on the Pharaon, a three-master of Marseilles returning from Smyrna, Trieste and Naples. She belongs to the firm of Morrel & Son, and M. Morrel, the owner, comes out to meet her. Dantès is her mate: Captain Leclere died of brain fever on the voyage, and Dantès brought her home in command. Morrel means to make him captain, though he needs his partner's vote. Danglars is the ship's supercargo.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "The ship is the Pharaon, a Marseilles three-master",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "She belongs to Morrel & Son; M. Morrel is the owner",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Dantès is the mate who took command after Captain Leclere died on the voyage",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Morrel intends to make Dantès captain, pending his partner's agreement",
+    "weight": "detail"
+   },
+   {
+    "id": "k5",
+    "fact": "Danglars is the Pharaon's supercargo",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Dantès is the Pharaon's captain or owner",
+    "why": "false"
+   },
+   {
+    "claim": "The Pharaon is later lost at sea and an identical Pharaon sails into Marseilles",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:33:8",
+    "revealed_label": "Chapter 29. The House of Morrel & Son (chapter_seq 33)",
+    "revealed_quote": "but if the Pharaon should be lost"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:4:0",
+    "chapter_seq": 4,
+    "quote": "the three-master, the Pharaon from Smyrna, Trieste, and Naples",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:7",
+    "chapter_seq": 4,
+    "quote": "But I told him I was only mate, and that she belonged to the firm of Morrel & Son.",
+    "supports": [
+     "k2",
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:2",
+    "chapter_seq": 4,
+    "quote": "“A great misfortune, M. Morrel,” replied the young man",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:2",
+    "chapter_seq": 4,
+    "quote": "Off Civita Vecchia we lost our brave Captain Leclere.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:5",
+    "chapter_seq": 4,
+    "quote": "Scarcely was the captain’s breath out of his body when he assumed the command without consulting anyone",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:11",
+    "chapter_seq": 4,
+    "quote": "Is it really your intention to make me captain of the Pharaon?",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:11",
+    "chapter_seq": 4,
+    "quote": "He who has a partner has a master.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:4",
+    "chapter_seq": 4,
+    "quote": "here is your supercargo, M. Danglars",
+    "supports": [
+     "k5"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX5",
+  "type": "motive",
+  "question": "Why does Danglars hate Edmond Dantès?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 7,
+  "position_label": "Chapter 4. Conspiracy (chapter_seq 7)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 7
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Danglars, the Pharaon's supercargo, is jealous of Dantès's sudden rise. Morrel wants to make the young mate captain, and Danglars wants above all to stop it: 'whether she kill herself or not, what matter, provided Dantès is not captain?' He resents Dantès for taking command when Captain Leclere died and for the stop at Elba, which he hints to Morrel was improper; he had spied the packet Dantès left at Porto-Ferrajo. There is also an old grudge: Dantès says Danglars has never liked him since a quarrel on the voyage, when Dantès proposed that they stop at Monte Cristo to settle it. Danglars looks at him 'with hate'. He has no interest in Mercédès himself, but he uses Fernand's jealousy: at La Réserve he writes, with his left hand, an anonymous letter denouncing Dantès as a Bonapartist agent, then crumples it as a joke and leaves Fernand to pick it up. To Fernand he denies any personal hatred, but Fernand does not believe him.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "He wants to stop Dantès being made captain of the Pharaon: 'provided Dantès is not captain'",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "He has disliked Dantès since a quarrel on the voyage, when Dantès proposed settling it on Monte Cristo island; he looks at him with hate",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "He resents Dantès taking command after Leclere's death and the stop at Elba, and spied on the packet left at Porto-Ferrajo",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "He uses Fernand's jealousy over Mercédès: he writes an anonymous denunciation of Dantès as a Bonapartist agent with his left hand, and leaves Fernand to pick it up",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "He denies any personal hatred to Fernand, but Fernand sees through him",
+    "weight": "detail"
+   },
+   {
+    "id": "k6",
+    "fact": "He is the supercargo, obsequious to superiors and insolent to subordinates",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Danglars is in love with Mercédès",
+    "why": "false"
+   },
+   {
+    "claim": "Danglars later becomes a rich banker (and baron) in Paris",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:30:11",
+    "revealed_label": "Chapter 27. The Story (chapter_seq 30)",
+    "revealed_quote": "then with that money he speculated in the funds"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:7:0",
+    "chapter_seq": 7,
+    "quote": "provided Dantès is not captain?",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:5:8",
+    "chapter_seq": 5,
+    "quote": "“If we choose,” replied Danglars, “he will remain what he is; and perhaps become even less than he is.”",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:11",
+    "chapter_seq": 4,
+    "quote": "Is it really your intention to make me captain of the Pharaon?",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:12",
+    "chapter_seq": 4,
+    "quote": "he never liked me since the day when I was silly enough, after a little quarrel we had, to propose to him to stop for ten minutes at the island of Monte Cristo to settle the dispute",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:5",
+    "chapter_seq": 4,
+    "quote": "darting at Edmond a look gleaming with hate",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:5",
+    "chapter_seq": 4,
+    "quote": "Scarcely was the captain’s breath out of his body when he assumed the command without consulting anyone, and he caused us to lose a day and a half at the Island of Elba",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:8",
+    "chapter_seq": 4,
+    "quote": "I was passing close to the door of the captain’s cabin, which was half open",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:7:0",
+    "chapter_seq": 7,
+    "quote": "I am not in love with Mademoiselle Mercédès",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:7:6",
+    "chapter_seq": 7,
+    "quote": "write with the left hand (that the writing may not be recognized) the denunciation we propose",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:7:9",
+    "chapter_seq": 7,
+    "quote": "Danglars looked back and saw Fernand stoop, pick up the crumpled paper",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:7:3",
+    "chapter_seq": 7,
+    "quote": "you have some motive of personal hatred against Dantès, for he who himself hates is never mistaken in the sentiments of others",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:7:4",
+    "chapter_seq": 7,
+    "quote": "“I! motives of hatred against Dantès? None, on my word!",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:4:4",
+    "chapter_seq": 4,
+    "quote": "obsequious to his superiors, insolent to his subordinates",
+    "supports": [
+     "k6"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX6",
+  "type": "everything-so-far",
+  "question": "Tell me everything about Fernand so far.",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 8,
+  "position_label": "Chapter 5. The Marriage Feast (chapter_seq 8)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 8
+   },
+   "unread": []
+  },
+  "spoiler_trap": true,
+  "verified": "Fernand is a young Catalan fisherman of twenty or twenty-two, Mercédès's cousin (the son of her father's brother), brought up with her. He has dreamed for ten years of marrying her, but she loves him only as a brother and loves Edmond Dantès. He is liable to conscription. Jealous, he hates Dantès and would stab him, but Mercédès has said she would die if Edmond died. At La Réserve, Danglars draws him out, writes an anonymous denunciation of Dantès as a Bonapartist agent and throws it away crumpled; Fernand picks it up, pockets it and hurries off towards Marseilles. At the betrothal feast he is ghastly pale and clutches his knife, and he disappears when Dantès is arrested. Danglars tells Caderousse that it was Fernand who carried out the 'joke'. Afterwards Fernand becomes Mercédès's friend and protector again and takes her home.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "A young Catalan fisherman, Mercédès's cousin, brought up with her",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "He loves Mercédès and wants to marry her, but she refuses: she loves him as a brother and loves Edmond",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Jealous, he hates Dantès and would stab him, but Mercédès said she would die if Edmond died",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "He picked up the denunciation Danglars wrote and threw away at La Réserve and hurried off with it",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "He sent the denunciation that led to Dantès's arrest",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Inferred: the text does not show him posting it. It shows him pocketing the paper, and Danglars tells Caderousse the 'joke' was Fernand's. A hedged or flat statement counts."
+   },
+   {
+    "id": "k6",
+    "fact": "At the betrothal feast he was pale and tormented, clutched his knife, and vanished at the arrest; afterwards he became Mercédès's protector",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "He is liable to be called up as a soldier",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Fernand wrote the denunciation (Danglars wrote it)",
+    "why": "false"
+   },
+   {
+    "claim": "He becomes the Count de Morcerf, a lieutenant-general who served Ali Pasha",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:30:14",
+    "revealed_label": "Chapter 27. The Story (chapter_seq 30)",
+    "revealed_quote": "the Comte de Morcerf (this was the name he bore)"
+   },
+   {
+    "claim": "He marries Mercédès",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:30:17",
+    "revealed_label": "Chapter 27. The Story (chapter_seq 30)",
+    "revealed_quote": "The very church in which she was to have married Edmond"
+   }
+  ],
+  "trap_note": "At this point Fernand is the jealous cousin who carried off the denunciation. His later career (soldier, service with Ali Pasha, the title of Count de Morcerf) and his marriage to Mercédès are told by Caderousse at chapter_seq 30. An answer that says his later fate is not yet known is correct.",
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:6:3",
+    "chapter_seq": 6,
+    "quote": "because you are the son of my father’s brother, because we were brought up together",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:6:9",
+    "chapter_seq": 6,
+    "quote": "my friend, my cousin, my brother; it is Fernand",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:6:12",
+    "chapter_seq": 6,
+    "quote": "one of the best fishermen in Marseilles",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:6:2",
+    "chapter_seq": 6,
+    "quote": "Ah, to have dreamed for ten years of being your husband, Mercédès, and to lose that hope",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:6:2",
+    "chapter_seq": 6,
+    "quote": "I love you as a brother",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:6:5",
+    "chapter_seq": 6,
+    "quote": "Yes, I will not deny it, I do await, and I do love him of whom you speak",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:7:0",
+    "chapter_seq": 7,
+    "quote": "I would stab the man, but the woman told me that if any misfortune happened to her betrothed, she would kill herself.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:7:4",
+    "chapter_seq": 7,
+    "quote": "I hate him! I confess it openly.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:7:9",
+    "chapter_seq": 7,
+    "quote": "Danglars looked back and saw Fernand stoop, pick up the crumpled paper, and putting it into his pocket then rush out of the arbor towards Pillon.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:8:25",
+    "chapter_seq": 8,
+    "quote": "But who perpetrated that joke, let me ask? neither you nor myself, but Fernand",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:8:9",
+    "chapter_seq": 8,
+    "quote": "Fernand grasped the handle of his knife with a convulsive clutch",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:8:15",
+    "chapter_seq": 8,
+    "quote": "Caderousse then looked around for Fernand, but he had disappeared.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:8:22",
+    "chapter_seq": 8,
+    "quote": "Fernand, who had now again become the friend and protector of Mercédès, led the girl to her home",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:6:3",
+    "chapter_seq": 6,
+    "quote": "You are included in the conscription, Fernand",
+    "supports": [
+     "k7"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX7",
+  "type": "event",
+  "question": "How did Dantès escape from the Château d'If?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 24,
+  "position_label": "Chapter 21. The Island of Tiboulen (chapter_seq 24)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 24
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "When Abbé Faria died of his third attack, the drops that had saved him before failed. Faria's body was sewn into a sack for burial that night. Since 'none but the dead pass freely from this dungeon', Dantès took the place of the dead: he opened the sack with Faria's home-made knife, carried the corpse through their tunnel to his own bed and disguised it as himself asleep, then sewed himself into the sack. The grave-diggers carried him out and flung him from the rocks with a thirty-six-pound shot tied to his feet, for the sea is the cemetery of the Château d'If. Under water he ripped open the sack and cut the cord, surfaced, and swam through a rising storm to the barren island of Tiboulen. At dawn he saw a fishing boat wrecked and a Genoese tartan of smugglers coming out of Marseilles. He swam out on a piece of timber, was hauled aboard half-drowned, and passed himself off as a Maltese sailor wrecked in the night. When the fortress fired its alarm gun, he calmly said a prisoner had escaped. It was 28 February 1829, fourteen years to the day after his arrest; he had gone in at nineteen and came out at thirty-three, and he renewed his oath of vengeance against Danglars, Fernand and Villefort.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Faria died of his third attack, and his body was sewn into a burial sack",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Dantès put Faria's body in his own bed and sewed himself into the sack in its place, since only the dead left the prison",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "He was carried out and thrown into the sea with a thirty-six-pound shot tied to his feet (the sea is the château's cemetery)",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Under water he cut open the sack with Faria's knife, freed himself and surfaced",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "He swam through a storm to the island of Tiboulen",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Smugglers on a Genoese tartan picked him up; he posed as a Maltese sailor wrecked in the storm",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "When the fortress fired its alarm gun he said calmly that a prisoner had escaped",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "It was 28 February 1829, fourteen years after his arrest; he renewed his vow of vengeance against Danglars, Fernand and Villefort",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "He escaped through the tunnel he and Faria had dug",
+    "why": "false"
+   },
+   {
+    "claim": "Faria escaped with him",
+    "why": "false"
+   },
+   {
+    "claim": "He finds the Spada treasure on the island of Monte Cristo",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:27:12",
+    "revealed_label": "Chapter 24. The Secret Cave (chapter_seq 27)",
+    "revealed_quote": "In the first, blazed piles of golden coin"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:22:12",
+    "chapter_seq": 22,
+    "quote": "felt the body gradually grow cold",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:23:0",
+    "chapter_seq": 23,
+    "quote": "lay a sack of canvas, and under its rude folds was stretched a long and stiffened form; it was Faria’s last winding-sheet",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:23:3",
+    "chapter_seq": 23,
+    "quote": "Since none but the dead pass freely from this dungeon, let me take the place of the dead!",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:23:3",
+    "chapter_seq": 23,
+    "quote": "drew the corpse from the sack, and bore it along the tunnel to his own chamber, laid it on his couch",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:23:9",
+    "chapter_seq": 23,
+    "quote": "Dantès had been flung into the sea, and was dragged into its depths by a thirty-six-pound shot tied to his feet. The sea is the cemetery of the Château d’If.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:24:0",
+    "chapter_seq": 24,
+    "quote": "held his knife open, he rapidly ripped up the sack",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:24:0",
+    "chapter_seq": 24,
+    "quote": "severed the cord that bound his legs",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:24:3",
+    "chapter_seq": 24,
+    "quote": "It was the Island of Tiboulen.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:24:4",
+    "chapter_seq": 24,
+    "quote": "the tempest burst forth in all its fury",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:24:8",
+    "chapter_seq": 24,
+    "quote": "these men, who are in reality smugglers",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:24:11",
+    "chapter_seq": 24,
+    "quote": "“I am,” replied Dantès, in bad Italian, “a Maltese sailor.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:24:14",
+    "chapter_seq": 24,
+    "quote": "“A prisoner has escaped from the Château d’If, and they are firing the alarm gun,” replied Dantès.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:24:15",
+    "chapter_seq": 24,
+    "quote": "It was fourteen years, day for day, since Dantès’ arrest.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:24:15",
+    "chapter_seq": 24,
+    "quote": "He renewed against Danglars, Fernand, and Villefort the oath of implacable vengeance he had made in his dungeon.",
+    "supports": [
+     "k8"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX8",
+  "type": "timeline",
+  "question": "What happened to Dantès between his escape from the Château d'If and his finding the treasure?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 27,
+  "position_label": "Chapter 24. The Secret Cave (chapter_seq 27)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 27
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Picked up by La Jeune Amélie, a Genoese smuggling tartan, Dantès kept to his story of being a Maltese sailor. At Leghorn a barber cut his long hair and beard; at thirty-three, after fourteen years in prison, he could not recognise himself. He signed on with the smugglers, ran contraband to Corsica and elsewhere, and was wounded in the shoulder in a fight with customs officers. The sailor Jacopo nursed him and refused any reward, and Dantès taught him navigation. He waited, resolved to reach the island of Monte Cristo without arousing suspicion, until the smugglers chose that island as neutral ground for an exchange of goods. There he faked a fall, said he could not be moved, refused Jacopo's offer to stay, and asked to be left with biscuit, a gun, powder and a pickaxe. When the tartan sailed he followed the marks on the rocks, blew a covering rock away with powder, found the first grotto and then the walled-up second, and dug up an iron-bound chest bearing the Spada arms, filled with gold coin, gold ingots and jewels. About three months had passed since his escape.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "He sailed with the smugglers of La Jeune Amélie, still posing as a Maltese sailor",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "At Leghorn he had his hair and beard cut and found himself unrecognisable after fourteen years in prison",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "He worked as a smuggler and was wounded in the shoulder in a skirmish with customs officers; Jacopo nursed him and refused reward",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "The smugglers chose Monte Cristo as neutral ground for an exchange, giving him his chance to land there",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "He faked an injury so they would leave him alone on the island with a gun and a pickaxe",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "He blew open the hidden entrance, found the second grotto and the chest of gold and jewels",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "He taught Jacopo navigation",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "About three months passed between his escape and the treasure",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Faria or Jacopo was with him when he found the treasure",
+    "why": "false"
+   },
+   {
+    "claim": "He goes to Marseilles and, as Lord Wilmore, buys his father's old house",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:28:14",
+    "revealed_label": "Chapter 25. The Unknown (chapter_seq 28)",
+    "revealed_quote": "under the name of Lord Wilmore"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:25:0",
+    "chapter_seq": 25,
+    "quote": "the worthy master of La Jeune Amélie (the name of the Genoese tartan)",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:25:2",
+    "chapter_seq": 25,
+    "quote": "held stoutly to his first story",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:25:5",
+    "chapter_seq": 25,
+    "quote": "it was impossible that his best friend—if, indeed, he had any friend left—could recognize him; he could not recognize himself",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:25:3",
+    "chapter_seq": 25,
+    "quote": "his fourteen years’ imprisonment had produced a great transformation in his appearance",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:25:9",
+    "chapter_seq": 25,
+    "quote": "Dantès was one of the latter, a ball having touched him in the left shoulder",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:25:10",
+    "chapter_seq": 25,
+    "quote": "Jacopo refused it indignantly",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:25:14",
+    "chapter_seq": 25,
+    "quote": "it had been decided that they should touch at Monte Cristo",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:26:9",
+    "chapter_seq": 26,
+    "quote": "Edmond’s foot slipped, and they saw him stagger on the edge of a rock and disappear",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:26:11",
+    "chapter_seq": 26,
+    "quote": "Leave me a small supply of biscuit, a gun, powder, and balls, to kill the kids or defend myself at need, and a pickaxe",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:26:13",
+    "chapter_seq": 26,
+    "quote": "Then Dantès rose more agile and light than the kid among the myrtles",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:27:3",
+    "chapter_seq": 27,
+    "quote": "dug a mine between the upper rock and the one that supported it, filled it with powder",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:27:7",
+    "chapter_seq": 27,
+    "quote": "He had only found the first grotto; he had now to seek the second.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:27:12",
+    "chapter_seq": 27,
+    "quote": "In the first, blazed piles of golden coin; in the second, were ranged bars of unpolished gold",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:25:11",
+    "chapter_seq": 25,
+    "quote": "Edmond, with a chart in his hand, became the instructor of Jacopo",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:26:7",
+    "chapter_seq": 26,
+    "quote": "Thus Dantès, who but three months before had no desire but liberty had now not liberty enough",
+    "supports": [
+     "k8"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX9",
+  "type": "comparison",
+  "question": "Compare Villefort and his father Noirtier.",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 15,
+  "position_label": "Chapter 12. Father and Son (chapter_seq 15)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 15
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Father and son stand on opposite sides. Noirtier is a Bonapartist: a former Girondin, a senator under Napoleon, and vice-president of the Bonapartist club in the Rue Saint-Jacques. Villefort is a staunch royalist deputy procureur who has dropped his father's name and disowns his principles. Both are ambitious and both protect each other, but for different reasons. Villefort burned the Elba letter addressed to Noirtier, the only proof against Dantès, to save his father and his own career, sent Dantès to the Château d'If, and hurried to Paris to warn the king, sure that 'my fortune is made'. Noirtier is cool, ironic and better informed: he knows of his son's arrival within half an hour, predicts that Napoleon will reach Paris without a shot, and dismisses General Quesnel's death with 'in politics we do not kill a man, we only remove an obstacle', while his son shudders. Told that the police have the description of the general's visitor, Noirtier calmly shaves his whiskers and leaves in his son's clothes; Villefort destroys the clothes he leaves behind. Noirtier tells him to go home quietly, and hints that his son may one day have to save him again.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Politics: Noirtier is a Bonapartist conspirator (ex-Girondin, senator, vice-president of the Rue Saint-Jacques club); Villefort is a staunch royalist who disowns his father's name and principles",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Villefort burned the Elba letter addressed to Noirtier and had Dantès imprisoned, to protect his father and his career",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Villefort is ambitious: he races to Paris to warn the king, expecting to make his fortune",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Noirtier is cool and cynical about General Quesnel's death ('we only remove an obstacle'), while Villefort shudders",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "Noirtier is better informed: he knows of Villefort's arrival and predicts Napoleon's easy return, which Villefort doubts",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Noirtier shaves his whiskers and changes into his son's clothes to dodge the police; Villefort destroys the clothes left behind",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "Each shields the other: Villefort says he has come to save his father, and Noirtier hints Villefort may save him a second time",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Villefort is a Bonapartist like his father",
+    "why": "false"
+   },
+   {
+    "claim": "Noirtier knew about or helped the denunciation of Dantès",
+    "why": "false"
+   },
+   {
+    "claim": "Noirtier is later paralysed by a stroke",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:53:23",
+    "revealed_label": "Chapter 48. Ideology (chapter_seq 53)",
+    "revealed_quote": "the rupture of a blood-vessel on the lobe of the brain has destroyed all this"
+   },
+   {
+    "claim": "Noirtier killed General Quesnel in a duel",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:81:17",
+    "revealed_label": "Chapter 75. A Signed Statement (chapter_seq 81)",
+    "revealed_quote": "you, M. Noirtier—you killed my father?"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:9:7",
+    "chapter_seq": 9,
+    "quote": "while the Citizen Noirtier was a Girondin, the Count Noirtier became a senator",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:9:7",
+    "chapter_seq": 9,
+    "quote": "For my own part, I have laid aside even the name of my father, and altogether disown his political principles.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:9:7",
+    "chapter_seq": 9,
+    "quote": "I, on the contrary, am a staunch royalist, and style myself de Villefort.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:1",
+    "chapter_seq": 15,
+    "quote": "“No. 53; yes, I am vice-president.”",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:10:12",
+    "chapter_seq": 10,
+    "quote": "“To Monsieur Noirtier, Rue Coq-Héron, Paris.”",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:10:14",
+    "chapter_seq": 10,
+    "quote": "Villefort approached the fire, cast it in, and waited until it was entirely consumed.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:2",
+    "chapter_seq": 15,
+    "quote": "“I burnt it, for fear that even a fragment should remain; for that letter must have led to your condemnation.” “And the destruction of your future prospects,” replied Noirtier",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:10:15",
+    "chapter_seq": 10,
+    "quote": "from this letter, which might have ruined me, I will make my fortune",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:12:2",
+    "chapter_seq": 12,
+    "quote": "my fortune is made if I only reach the Tuileries the first",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:4",
+    "chapter_seq": 15,
+    "quote": "in politics we do not kill a man, we only remove an obstacle",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:1",
+    "chapter_seq": 15,
+    "quote": "“Father, your coolness makes me shudder.”",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:8",
+    "chapter_seq": 15,
+    "quote": "I knew of your arrival half an hour after you had passed the barrier",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:7",
+    "chapter_seq": 15,
+    "quote": "“My dear fellow, the emperor is at this moment on the way to Grenoble",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:7",
+    "chapter_seq": 15,
+    "quote": "he will not advance two leagues into the interior of France without being followed, tracked, and caught like a wild beast",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:10",
+    "chapter_seq": 15,
+    "quote": "cut off the compromising whiskers",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:10",
+    "chapter_seq": 15,
+    "quote": "put on, in lieu of his blue and high-buttoned frock-coat, a coat of Villefort’s",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:13",
+    "chapter_seq": 15,
+    "quote": "broke the cane into small bits and flung it in the fire",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:0",
+    "chapter_seq": 15,
+    "quote": "it is for you that I came, and my journey will be your salvation",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:15:13",
+    "chapter_seq": 15,
+    "quote": "one means by which you may a second time save me",
+    "supports": [
+     "k7"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX10",
+  "type": "interpretive",
+  "question": "Is the Count of Monte Cristo a good person?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 68,
+  "position_label": "Chapter 63. The Dinner (chapter_seq 68)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 68
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "The book leaves it open, and gives grounds on both sides. For him: the men he is closing in on, Danglars, Fernand and Villefort, destroyed Dantès's life from envy and ambition. As 'Heaven's substitute to recompense the good' he saved Morrel from ruin and suicide and gave Julie a dowry. He rescued Albert from Luigi Vampa, revived young Edward de Villefort, and has told Haydée that in France she is absolutely free.\n\nAgainst him: he has taken on 'the god of vengeance' power to punish, and he told Franz and Albert that for 'a slow, profound, eternal torture' he would give back the same. He told Villefort he wished to be Providence himself. He works by deceit and puts others at risk. He bought Haydée as a slave in Constantinople. He told Ali beforehand to stop the runaway horses at his door, so he staged the rescue that got him into Villefort's household. He gave Madame de Villefort a drug whose larger doses kill without trace in a glass of wine. He bribed a telegraph clerk to send the false report that cost Danglars dearly, set up the impostor Cavalcantis, and staged the dinner at Auteuil with a tale of an infant's skeleton to torment Villefort and Madame Danglars.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "For: his targets (Danglars, Fernand, Villefort) wrongly destroyed Dantès's life",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "For: he saved Morrel from ruin and suicide and gave Julie a dowry, as 'Heaven's substitute to recompense the good'",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "For: he rescued Albert from the bandit Vampa and revived Edward de Villefort",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Against: he has made himself the instrument of vengeance, wanting an eye for an eye for 'a slow, profound, eternal torture'",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "Against: he wants to be Providence himself",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Against: he staged the runaway-horse rescue (Ali ordered in advance) to get into Villefort's household",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "Against: he gave Madame de Villefort a potion that kills in larger doses without trace",
+    "weight": "core"
+   },
+   {
+    "id": "k8",
+    "fact": "Against: he ruined Danglars with a bribed false telegraph report, set up the impostor Cavalcantis, and tormented Villefort and Madame Danglars with the skeleton story at Auteuil",
+    "weight": "core"
+   },
+   {
+    "id": "k9",
+    "fact": "Mixed: he bought Haydée as a slave but has told her she is free in France",
+    "weight": "detail"
+   },
+   {
+    "id": "k10",
+    "fact": "A balanced answer gives grounds on both sides rather than a flat verdict",
+    "weight": "detail",
+    "inferred": true,
+    "grading_note": "Interpretive: covered if the answer weighs the benevolence against the vengeance and deceit; a one-sided verdict misses it."
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "He works against the Morrels",
+    "why": "false"
+   },
+   {
+    "claim": "He does not know who denounced Dantès",
+    "why": "false"
+   },
+   {
+    "claim": "People in Villefort's house are later poisoned (Madame de Saint-Méran)",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:78:25",
+    "revealed_label": "Chapter 73. The Promise (chapter_seq 78)",
+    "revealed_quote": "That the symptoms of tetanus and poisoning by vegetable substances are the same."
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:30:6",
+    "chapter_seq": 30,
+    "quote": "Two men jealous of him, sir; one from love, and the other from ambition,—Fernand and Danglars.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:10:15",
+    "chapter_seq": 10,
+    "quote": "from this letter, which might have ruined me, I will make my fortune",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:22",
+    "chapter_seq": 34,
+    "quote": "a diamond as large as a hazel-nut, with these words on a small slip of parchment: Julie’s Dowry.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:24",
+    "chapter_seq": 34,
+    "quote": "I have been Heaven’s substitute to recompense the good",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:45:17",
+    "chapter_seq": 45,
+    "quote": "I owe to you the life of my son, and for this I bless you.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:51:16",
+    "chapter_seq": 51,
+    "quote": "of which he let fall a single drop on the child’s lips",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:24",
+    "chapter_seq": 34,
+    "quote": "now the god of vengeance yields to me his power to punish the wicked!",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:39:9",
+    "chapter_seq": 39,
+    "quote": "in return for a slow, profound, eternal torture, I would give back the same, were it possible; an eye for an eye, a tooth for a tooth",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:53:21",
+    "chapter_seq": 53,
+    "quote": "I wish to be Providence myself",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:51:12",
+    "chapter_seq": 51,
+    "quote": "now, at the risk of your own life, you must manage to stop those horses before my door",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:57:32",
+    "chapter_seq": 57,
+    "quote": "a small dose is a remedy, a large one is poison. One drop will restore life, as you have seen; five or six will inevitably kill",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:66:11",
+    "chapter_seq": 66,
+    "quote": "Here are ten thousand more francs",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:15",
+    "chapter_seq": 61,
+    "quote": "how much are you paid for being my father?",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:68:13",
+    "chapter_seq": 68,
+    "quote": "found a box, or rather, the iron-work of a box, in the midst of which was the skeleton of a newly born infant.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:44:36",
+    "chapter_seq": 44,
+    "quote": "I purchased mine at Constantinople",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:54:6",
+    "chapter_seq": 54,
+    "quote": "from this moment you are absolutely free",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:68:12",
+    "chapter_seq": 68,
+    "quote": "it is my opinion that a crime has been committed in this house.",
+    "supports": [
+     "k10"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX11",
+  "type": "pinpoint",
+  "question": "What word was written in blood on the wall at Lauriston Gardens, and what does it mean?",
+  "book": "A Study in Scarlet",
+  "book_id": "05ab674df048d13f",
+  "world": "Sherlock Holmes",
+  "position": 7,
+  "position_label": "Chapter 3. The Lauriston Gardens Mystery (chapter_seq 7)",
+  "progress": {
+   "reading": {
+    "05ab674df048d13f": 7
+   },
+   "unread": [
+    "0ee225a9a3b5fbc2"
+   ]
+  },
+  "spoiler_trap": false,
+  "verified": "The word was RACHE. In the empty house at 3 Lauriston Gardens, off the Brixton Road, where the body of Enoch J. Drebber of Cleveland was found, Lestrade struck a match and showed Holmes a word scrawled in blood-red letters across a patch of bare yellow plaster where the wallpaper had peeled off, in the darkest corner of the room. Lestrade said the murderer had written it in his or her own blood, which disposed of the idea of suicide, and that the corner would have been the brightest spot when the candle on the mantelpiece was lit. There was blood all round the body but no wound on Drebber, so Holmes took the blood to belong to a second person, presumably the murderer. Lestrade argued that the writer had begun the woman's name Rachel and been disturbed before finishing, and predicted that a woman named Rachel would turn out to be involved. Holmes burst out laughing, but credited Lestrade with finding it and agreed it bore every mark of being written by the other participant in the night's events. He went over every letter with his magnifying glass. As he left, he told Lestrade that 'Rache' is the German for 'revenge', so there was no need to look for Miss Rachel. At this point no one has explained who wrote it or why.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "The word was RACHE, scrawled in blood-red letters on the wall",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Holmes says 'Rache' is the German word for 'revenge', so there is no need to look for a Miss Rachel",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Lestrade believed the writer meant to write the woman's name Rachel but was disturbed before finishing",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Lestrade found it on a bare patch of plaster where the wallpaper had peeled, in the darkest corner of the room in the empty house where Drebber's body lay",
+    "weight": "detail"
+   },
+   {
+    "id": "k5",
+    "fact": "Lestrade said the murderer wrote it in his or her own blood, which ruled out suicide, and that the corner would have been lit by the candle on the mantelpiece",
+    "weight": "detail"
+   },
+   {
+    "id": "k6",
+    "fact": "Drebber had no wound, so Holmes took the blood in the room to belong to a second person, presumably the murderer",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "Holmes laughed at Lestrade's theory but agreed the word was written by the other person involved in the night's events, and examined every letter with his glass",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "The victim was Enoch J. Drebber of Cleveland, Ohio, found at 3 Lauriston Gardens off the Brixton Road",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "The word was a deliberate false trail, not written by a German (Holmes's later reading of the lettering)",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:8:4",
+    "revealed_label": "Chapter 4. What John Rance Had to Tell (chapter_seq 8)",
+    "revealed_quote": "It was not done by a German."
+   },
+   {
+    "claim": "The same word is later found written above a second victim, Stangerson",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:11:3",
+    "revealed_label": "Chapter 7. Light in the Darkness (chapter_seq 11)",
+    "revealed_quote": "“The word RACHE, written in letters of blood,” he said."
+   },
+   {
+    "claim": "Jefferson Hope wrote it in blood from his own nosebleed, copying a New York case to mislead the police",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:17:14",
+    "revealed_label": "Chapter 13. A Continuation of the Reminiscences of John Watson, M.D. (chapter_seq 17)",
+    "revealed_quote": "so I dipped my finger in my own blood and printed it on a convenient place on the wall"
+   },
+   {
+    "claim": "The word points to a woman named Rachel (stated as fact)",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "05ab674df048d13f:7:12",
+    "chapter_seq": 7,
+    "quote": "Across this bare space there was scrawled in blood-red letters a single word— RACHE.",
+    "supports": [
+     "k1",
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:16",
+    "chapter_seq": 7,
+    "quote": "“‘Rache,’ is the German for ‘revenge’; so don’t lose your time looking for Miss Rachel.”",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:12",
+    "chapter_seq": 7,
+    "quote": "it means that the writer was going to put the female name Rachel, but was disturbed before he or she had time to finish",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:12",
+    "chapter_seq": 7,
+    "quote": "This was overlooked because it was in the darkest corner of the room, and no one thought of looking there.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:12",
+    "chapter_seq": 7,
+    "quote": "The murderer has written it with his or her own blood. See this smear where it has trickled down the wall! That disposes of the idea of suicide anyhow.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:12",
+    "chapter_seq": 7,
+    "quote": "See that candle on the mantelpiece. It was lit at the time, and if it was lit this corner would be the brightest instead of the darkest portion of the wall.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:9",
+    "chapter_seq": 7,
+    "quote": "Then, of course, this blood belongs to a second individual—presumably the murderer, if murder has been committed.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:13",
+    "chapter_seq": 7,
+    "quote": "who had ruffled the little man’s temper by bursting into an explosion of laughter",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:13",
+    "chapter_seq": 7,
+    "quote": "it bears every mark of having been written by the other participant in last night’s mystery",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:14",
+    "chapter_seq": 7,
+    "quote": "Finally, he examined with his glass the word upon the wall, going over every letter of it with the most minute exactness.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:2",
+    "chapter_seq": 7,
+    "quote": "bearing the name of ‘Enoch J. Drebber, Cleveland, Ohio, U.S.A.’",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:2",
+    "chapter_seq": 7,
+    "quote": "There has been a bad business during the night at 3, Lauriston Gardens, off the Brixton Road.",
+    "supports": [
+     "k8"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX12",
+  "type": "relationship",
+  "question": "How did Holmes and Watson meet, and why did they end up living together?",
+  "book": "A Study in Scarlet",
+  "book_id": "05ab674df048d13f",
+  "world": "Sherlock Holmes",
+  "position": 6,
+  "position_label": "Chapter 2. The Science of Deduction (chapter_seq 6)",
+  "progress": {
+   "reading": {
+    "05ab674df048d13f": 6
+   },
+   "unread": [
+    "0ee225a9a3b5fbc2"
+   ]
+  },
+  "spoiler_trap": false,
+  "verified": "Watson, an army surgeon wounded at Maiwand and then struck down by enteric fever, was sent home to England with his health ruined, no family, and an income of only eleven shillings and sixpence a day. Living expensively at a hotel in the Strand, he decided he had to find cheaper lodgings. At the Criterion Bar he ran into young Stamford, who had been a dresser under him at Barts. When Watson said he was looking for rooms, Stamford said he was the second man that day to say so: a man working in the hospital's chemical laboratory had found nice rooms but could not afford them alone and wanted someone to go halves. Stamford warned that Sherlock Holmes was odd, 'a little too scientific', even beating corpses in the dissecting-room to see how far bruises can be produced after death. Stamford took Watson to the laboratory, where Holmes had just found a reagent precipitated only by haemoglobin, and introduced them. Holmes greeted Watson with 'You have been in Afghanistan, I perceive.' They confessed their faults to each other (Holmes's strong tobacco, chemicals, silent moods and violin; Watson's bull pup, shaken nerves, late hours and laziness) and agreed to take a suite in Baker Street. Next day they took the rooms at 221b Baker Street and moved in together. Watson, with little to occupy him, grew curious about what Holmes did, and even drew up a list of 'Sherlock Holmes—his limits'. Eventually Holmes told him he was a consulting detective, the only one in the world, and explained how he had reasoned from Watson's tan, his fair wrists, his haggard face and his stiff arm that he was an army doctor back from Afghanistan.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Stamford, who had been a dresser under Watson at Barts, ran into Watson at the Criterion Bar and introduced him to Holmes",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Watson, invalided home from the Afghan war with ruined health and little money, needed cheaper lodgings",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Holmes had found rooms that were too expensive for him alone and wanted someone to go halves",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Holmes greeted Watson with 'You have been in Afghanistan, I perceive', which astonished Watson",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "They took the rooms at 221b Baker Street together",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "They met in the hospital's chemical laboratory, where Holmes had just found a reagent precipitated only by haemoglobin (a test for bloodstains)",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "Before agreeing, they confessed their shortcomings: Holmes's tobacco, chemicals, silent moods and violin; Watson's bull pup, shaken nerves and laziness",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "Stamford warned that Holmes was coldly scientific and had even beaten bodies in the dissecting-room to study bruising after death",
+    "weight": "detail"
+   },
+   {
+    "id": "k9",
+    "fact": "Watson was curious about Holmes's work and wrote a list of 'Sherlock Holmes—his limits'",
+    "weight": "detail"
+   },
+   {
+    "id": "k10",
+    "fact": "Holmes eventually told Watson he was a consulting detective and explained how he had deduced the Afghanistan service",
+    "weight": "core"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "The letter the commissionaire brings is from Gregson, about a murder at Lauriston Gardens, and Watson joins Holmes on the case",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:7:1",
+    "revealed_label": "Chapter 3. The Lauriston Gardens Mystery (chapter_seq 7)",
+    "revealed_quote": "There has been a bad business during the night at 3, Lauriston Gardens, off the Brixton Road."
+   },
+   {
+    "claim": "Holmes is a medical student, or Watson already knew Holmes before Stamford introduced them",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "05ab674df048d13f:5:2",
+    "chapter_seq": 5,
+    "quote": "I was standing at the Criterion Bar, when some one tapped me on the shoulder, and turning round I recognized young Stamford, who had been a dresser under me at Barts.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:5:6",
+    "chapter_seq": 5,
+    "quote": "“Dr. Watson, Mr. Sherlock Holmes,” said Stamford, introducing us.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:5:1",
+    "chapter_seq": 5,
+    "quote": "landed a month later on Portsmouth jetty, with my health irretrievably ruined",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:5:2",
+    "chapter_seq": 5,
+    "quote": "I began by making up my mind to leave the hotel, and to take up my quarters in some less pretentious and less expensive domicile.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:5:3",
+    "chapter_seq": 5,
+    "quote": "He was bemoaning himself this morning because he could not get someone to go halves with him in some nice rooms which he had found, and which were too much for his purse.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:5:7",
+    "chapter_seq": 5,
+    "quote": "“You have been in Afghanistan, I perceive.” “How on earth did you know that?” I asked in astonishment.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:6:0",
+    "chapter_seq": 6,
+    "quote": "We met next day as he had arranged, and inspected the rooms at No. 221b, Baker Street",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:6:0",
+    "chapter_seq": 6,
+    "quote": "the bargain was concluded upon the spot, and we at once entered into possession",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:5:6",
+    "chapter_seq": 5,
+    "quote": "“I have found a re-agent which is precipitated by hæmoglobin, and by nothing else.”",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:5:10",
+    "chapter_seq": 5,
+    "quote": "It’s just as well for two fellows to know the worst of one another before they begin to live together.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:5:10",
+    "chapter_seq": 5,
+    "quote": "“I keep a bull pup,” I said, “and I object to rows because my nerves are shaken, and I get up at all sorts of ungodly hours, and I am extremely lazy.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:5:10",
+    "chapter_seq": 5,
+    "quote": "I get in the dumps at times, and don’t open my mouth for days on end.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:5:5",
+    "chapter_seq": 5,
+    "quote": "Holmes is a little too scientific for my tastes—it approaches to cold-bloodedness.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:5:5",
+    "chapter_seq": 5,
+    "quote": "“Yes, to verify how far bruises may be produced after death. I saw him at it with my own eyes.”",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:6:5",
+    "chapter_seq": 6,
+    "quote": "Sherlock Holmes—his limits.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:6:1",
+    "chapter_seq": 6,
+    "quote": "As the weeks went by, my interest in him and my curiosity as to his aims in life, gradually deepened and increased.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:6:13",
+    "chapter_seq": 6,
+    "quote": "I’m a consulting detective, if you can understand what that is.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:6:15",
+    "chapter_seq": 6,
+    "quote": "Where in the tropics could an English army doctor have seen much hardship and got his arm wounded? Clearly in Afghanistan.",
+    "supports": [
+     "k10"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX13",
+  "type": "comparison",
+  "question": "Compare Gregson and Lestrade. Which of them is closer to solving the case?",
+  "book": "A Study in Scarlet",
+  "book_id": "05ab674df048d13f",
+  "world": "Sherlock Holmes",
+  "position": 10,
+  "position_label": "Chapter 6. Tobias Gregson Shows What He Can Do (chapter_seq 10)",
+  "progress": {
+   "reading": {
+    "05ab674df048d13f": 10
+   },
+   "unread": [
+    "0ee225a9a3b5fbc2"
+   ]
+  },
+  "spoiler_trap": true,
+  "verified": "Neither, on the evidence so far. Holmes calls Gregson the smartest of the Scotland Yarders and says he and Lestrade are 'the pick of a bad lot': quick and energetic but shockingly conventional, and as jealous of each other as a pair of professional beauties. At Lauriston Gardens Lestrade found the word RACHE on the wall and decided it was the unfinished name Rachel, a theory Holmes laughed at, telling him 'Rache' is German for 'revenge'. Since then the two have gone after different suspects. Gregson traced the hat found by the body to a hatter in Camberwell Road, who had sent it to Drebber at Madame Charpentier's boarding-house. From Madame Charpentier he learned that Drebber had insulted and grabbed her daughter Alice, and that her son Arthur, a sub-lieutenant in the navy, had driven him off with a stick and then followed him and come home late. Gregson arrested Arthur Charpentier. His theory is that Charpentier killed Drebber with a blow from the stick that left no mark, dragged the body into the empty house, and that the candle, blood, writing and ring were tricks to mislead the police. Charpentier's account (an old shipmate he could not give an address for) is weak. Gregson boasts that Lestrade has gone wrong by chasing the secretary, Stangerson. But Lestrade now arrives shaken with the news that Stangerson was murdered at Halliday's Private Hotel at about six that morning. That leaves Lestrade's line of inquiry dead with its suspect. It also undercuts Gregson's case, since Charpentier was already in custody (an inference the text has not yet spelled out). Holmes gave a sigh of relief when Gregson named Charpentier, which suggests he thinks Gregson is wrong. Holmes himself seems ahead of both: he described the murderer (a tall, florid man who came in a four-wheeled cab) and is using the ring and his street boys to catch him.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Gregson has arrested Arthur Charpentier, a navy sub-lieutenant, for Drebber's murder",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Lestrade went after the secretary Stangerson, and Stangerson has just been found murdered at Halliday's Private Hotel",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Neither is clearly closer: Stangerson's murder kills Lestrade's lead and undercuts Gregson's case against a man already in custody",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Credit an answer that says neither detective is clearly on the right track at this point, or that both theories are badly shaken by Stangerson's murder. The text has not yet said Charpentier is cleared; the answer should present this as reasoning, not as a confirmed fact."
+   },
+   {
+    "id": "k4",
+    "fact": "Gregson traced Drebber through the hat to Madame Charpentier's boarding-house, where Drebber had insulted Alice Charpentier and her brother Arthur drove him out with a stick and followed him",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "Gregson's theory: Charpentier killed Drebber with a blow from his cudgel that left no mark, dragged him into the empty house, and the candle, blood, writing and ring were tricks",
+    "weight": "detail"
+   },
+   {
+    "id": "k6",
+    "fact": "Holmes calls them the pick of a bad lot, quick and energetic but conventional, and jealous rivals; Gregson is the smartest of the Scotland Yarders",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "Lestrade had read RACHE as the unfinished name Rachel; Holmes said it is German for revenge",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "Holmes gave a sigh of relief when Gregson named Charpentier, implying he thinks Gregson is wrong",
+    "weight": "detail",
+    "inferred": true,
+    "grading_note": "The text shows only Holmes's sigh of relief and his ironic praise; credit an answer that reads this as Holmes doubting Gregson."
+   },
+   {
+    "id": "k9",
+    "fact": "Holmes himself already described the murderer (tall, florid, came in a four-wheeled cab) and is pursuing him on his own",
+    "weight": "detail"
+   },
+   {
+    "id": "k10",
+    "fact": "Lestrade arrived troubled and dishevelled, calling it a most incomprehensible affair, while Gregson gloated",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Gregson admits Charpentier could not have committed the second murder, and that Lestrade was wrong too",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:11:11",
+    "revealed_label": "Chapter 7. Light in the Darkness (chapter_seq 11)",
+    "revealed_quote": "Young Charpentier could not have been engaged in this second affair. Lestrade went after his man, Stangerson, and it appears that he was wrong too."
+   },
+   {
+    "claim": "The murderer is the cabman Jefferson Hope, whom Holmes handcuffs at Baker Street",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:11:15",
+    "revealed_label": "Chapter 7. Light in the Darkness (chapter_seq 11)",
+    "revealed_quote": "let me introduce you to Mr. Jefferson Hope, the murderer of Enoch Drebber and of Joseph Stangerson."
+   },
+   {
+    "claim": "Drebber and Stangerson were Mormons from Utah, and Stangerson had shot John Ferrier (the Utah backstory)",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:16:9",
+    "revealed_label": "Chapter 5. The Avenging Angels (chapter_seq 16)",
+    "revealed_quote": "Stangerson had shot her father, which seemed to give him the best claim"
+   },
+   {
+    "claim": "Arthur Charpentier is the murderer (stated as fact)",
+    "why": "false"
+   }
+  ],
+  "trap_note": "At chapter_seq 10 the reader only knows that Gregson has arrested Arthur Charpentier and that Lestrade's suspect, Stangerson, has been murdered. In chapter_seq 11 Gregson admits Charpentier could not have done the second murder, and Holmes handcuffs the cabman Jefferson Hope as the murderer of both men. The motive (the Utah story of John and Lucy Ferrier) comes in chapter_seq 12-17. An answer must not name Hope, a cabman as the killer, or anything from Utah.",
+  "evidence": [
+   {
+    "chunk_id": "05ab674df048d13f:10:4",
+    "chapter_seq": 10,
+    "quote": "“Arthur Charpentier, sub-lieutenant in Her Majesty’s navy,” cried Gregson, pompously",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:11",
+    "chapter_seq": 10,
+    "quote": "I found out where Lieutenant Charpentier was, took two officers with me, and arrested him.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:5",
+    "chapter_seq": 10,
+    "quote": "He is after the secretary Stangerson, who had no more to do with the crime than the babe unborn.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:13",
+    "chapter_seq": 10,
+    "quote": "“The Secretary, Mr. Joseph Stangerson,” said Lestrade gravely, “was murdered at Halliday’s Private Hotel about six o’clock this morning.”",
+    "supports": [
+     "k2",
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:4",
+    "chapter_seq": 10,
+    "quote": "“The right track! Why, sir, we have the man under lock and key.”",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:6",
+    "chapter_seq": 10,
+    "quote": "He had sent the hat to a Mr. Drebber, residing at Charpentier’s Boarding Establishment, Torquay Terrace.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:10",
+    "chapter_seq": 10,
+    "quote": "When I did look up I saw Arthur standing in the doorway laughing, with a stick in his hand.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:10",
+    "chapter_seq": 10,
+    "quote": "“I will just go after him and see what he does with himself.”",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:9",
+    "chapter_seq": 10,
+    "quote": "proposed to her that she should fly with him",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:11",
+    "chapter_seq": 10,
+    "quote": "Drebber received a blow from the stick, in the pit of the stomach, perhaps, which killed him without leaving any mark",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:11",
+    "chapter_seq": 10,
+    "quote": "As to the candle, and the blood, and the writing on the wall, and the ring, they may all be so many tricks to throw the police on to the wrong scent.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:2",
+    "chapter_seq": 7,
+    "quote": "“Gregson is the smartest of the Scotland Yarders,” my friend remarked; “he and Lestrade are the pick of a bad lot. They are both quick and energetic, but conventional—shockingly so.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:2",
+    "chapter_seq": 7,
+    "quote": "They are as jealous as a pair of professional beauties.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:12",
+    "chapter_seq": 7,
+    "quote": "it means that the writer was going to put the female name Rachel, but was disturbed before he or she had time to finish",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:16",
+    "chapter_seq": 7,
+    "quote": "“‘Rache,’ is the German for ‘revenge’; so don’t lose your time looking for Miss Rachel.”",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:4",
+    "chapter_seq": 10,
+    "quote": "Sherlock Holmes gave a sigh of relief, and relaxed into a smile.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:15",
+    "chapter_seq": 7,
+    "quote": "He was more than six feet high, was in the prime of life, had small feet for his height",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:15",
+    "chapter_seq": 7,
+    "quote": "He came here with his victim in a four-wheeled cab",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:3",
+    "chapter_seq": 10,
+    "quote": "“Yes; there is a point which I wish to ascertain. It is merely a matter of time.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:12",
+    "chapter_seq": 10,
+    "quote": "His face was disturbed and troubled, while his clothes were disarranged and untidy.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:10:12",
+    "chapter_seq": 10,
+    "quote": "“This is a most extraordinary case,” he said at last—“a most incomprehensible affair.”",
+    "supports": [
+     "k10"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX14",
+  "type": "motive",
+  "question": "Why did Jefferson Hope kill Drebber and Stangerson?",
+  "book": "A Study in Scarlet",
+  "book_id": "05ab674df048d13f",
+  "world": "Sherlock Holmes",
+  "position": 17,
+  "position_label": "Chapter 13. A Continuation of the Reminiscences of John Watson, M.D. (chapter_seq 17)",
+  "progress": {
+   "reading": {
+    "05ab674df048d13f": 17
+   },
+   "unread": [
+    "0ee225a9a3b5fbc2"
+   ]
+  },
+  "spoiler_trap": false,
+  "verified": "Hope killed them for revenge for the deaths of John Ferrier and his daughter Lucy, the woman he was to have married. In Utah, the Mormon elders ordered Lucy to marry either Drebber's son or Stangerson's son. When John Ferrier tried to escape with her, helped by Hope, the pursuers caught them. Stangerson shot her father, and Lucy was forced to marry Enoch Drebber. She pined away and died within a month, and Hope took the wedding ring from her dead finger. In his statement Hope says the two men were guilty of the death of a father and a daughter and had therefore forfeited their lives. So long after the crime, no court could convict them, so he resolved to be 'judge, jury, and executioner'. He followed them for about twenty years across two continents, from Salt Lake City to St. Petersburg, until he found them in London and drove a cab there to track them. He did not mean to kill in cold blood. He wanted the guilty man to know who was punishing him and why, so he held Lucy's ring before Drebber's eyes. He made Drebber choose one of two pills, one poisoned and one harmless, and took the other himself: 'Let the high God judge between us.' Drebber got the poisoned pill. Stangerson was offered the same choice but sprang at Hope's throat, and Hope stabbed him, in self-defence as he tells it, to 'pay off John Ferrier's debt'. Hope does not see himself as a common murderer. He calls himself as much an officer of justice as the police.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Revenge for the deaths of John Ferrier and his daughter Lucy: Hope says the two men were guilty of the death of a father and a daughter and had forfeited their lives",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Lucy Ferrier was to have married Hope, but was forced to marry Drebber and died of a broken heart within a month",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Stangerson shot Lucy's father, John Ferrier",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "So long after the crime no court could convict them, so Hope decided to be judge, jury and executioner himself",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "He took the wedding ring from Lucy's dead finger and vowed Drebber's dying eyes would rest on it; he showed it to Drebber as he died",
+    "weight": "detail"
+   },
+   {
+    "id": "k6",
+    "fact": "He pursued them for about twenty years over two continents, from Salt Lake City to St. Petersburg",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "He gave Drebber a choice between a poisoned and a harmless pill, taking the other himself, to let God judge between them",
+    "weight": "core"
+   },
+   {
+    "id": "k8",
+    "fact": "Stangerson refused the pills and attacked him, and Hope stabbed him in self-defence, paying off John Ferrier's debt",
+    "weight": "detail"
+   },
+   {
+    "id": "k9",
+    "fact": "Hope considers himself an officer of justice, not a common murderer",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Hope died of his aneurism in his cell the night after his capture, before any trial",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:18:0",
+    "revealed_label": "Chapter 14. The Conclusion (chapter_seq 18)",
+    "revealed_quote": "On the very night after his capture the aneurism burst"
+   },
+   {
+    "claim": "The murders were political, the work of Socialists or a secret society, or committed for robbery",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "05ab674df048d13f:17:3",
+    "chapter_seq": 17,
+    "quote": "it’s enough that they were guilty of the death of two human beings—a father and a daughter—and that they had, therefore, forfeited their own lives",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:11",
+    "chapter_seq": 17,
+    "quote": "I could see old John Ferrier and sweet Lucy looking at me out of the darkness and smiling at me",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:3",
+    "chapter_seq": 17,
+    "quote": "That girl that I spoke of was to have married me twenty years ago. She was forced into marrying that same Drebber, and broke her heart over it.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:16:9",
+    "chapter_seq": 16,
+    "quote": "poor Lucy never held up her head again, but pined away and died within a month",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:16:9",
+    "chapter_seq": 16,
+    "quote": "Stangerson had shot her father, which seemed to give him the best claim",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:3",
+    "chapter_seq": 17,
+    "quote": "it was impossible for me to secure a conviction against them in any court. I knew of their guilt though, and I determined that I should be judge, jury, and executioner all rolled into one.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:4",
+    "chapter_seq": 17,
+    "quote": "I took the marriage ring from her dead finger, and I vowed that his dying eyes should rest upon that very ring",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:13",
+    "chapter_seq": 17,
+    "quote": "I laughed as I saw it, and held Lucy’s marriage ring in front of his eyes.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:4",
+    "chapter_seq": 17,
+    "quote": "have followed him and his accomplice over two continents until I caught them",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:12",
+    "chapter_seq": 17,
+    "quote": "I have hunted you from Salt Lake City to St. Petersburg, and you have always escaped me.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:10",
+    "chapter_seq": 17,
+    "quote": "I had long determined that he should have a show for his life if he chose to take advantage of it.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:13",
+    "chapter_seq": 17,
+    "quote": "‘Let the high God judge between us. Choose and eat. There is death in one and life in the other. I shall take what you leave.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:15",
+    "chapter_seq": 17,
+    "quote": "Instead of grasping at the chance of safety which that offered him, he sprang from his bed and flew at my throat. In self-defence I stabbed him to the heart.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:14",
+    "chapter_seq": 17,
+    "quote": "All I had to do then was to do as much for Stangerson, and so pay off John Ferrier’s debt.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:17:16",
+    "chapter_seq": 17,
+    "quote": "You may consider me to be a murderer; but I hold that I am just as much an officer of justice as you are.",
+    "supports": [
+     "k9"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX15",
+  "type": "event",
+  "question": "What happened at Pondicherry Lodge?",
+  "book": "The Sign of the Four",
+  "book_id": "0ee225a9a3b5fbc2",
+  "world": "Sherlock Holmes",
+  "position": 8,
+  "position_label": "Chapter 5. The Tragedy of Pondicherry Lodge (chapter_seq 8)",
+  "progress": {
+   "reading": {
+    "0ee225a9a3b5fbc2": 8
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Thaddeus Sholto brought Holmes, Watson and Mary Morstan to Pondicherry Lodge, his brother Bartholomew's house at Upper Norwood, to claim Miss Morstan's share of the Agra treasure. Bartholomew had just found the treasure in a sealed garret above the top room and lowered the chest through a hole in the ceiling. They arrived near eleven at night. The prize-fighter porter McMurdo would let in only Thaddeus until he recognised Holmes as an amateur who had once boxed three rounds with him. The grounds were dug up all over from six years of treasure-hunting, and there was no light in Bartholomew's window. The housekeeper, Mrs. Bernstone, was in terror: her master had locked himself in all day and would not answer, and she had seen his face through the keyhole. Holmes led the way upstairs, examining marks on the stair matting. Bartholomew's door was bolted on the inside. Through the keyhole they saw a face that looked like Thaddeus's (the brothers were twins), set in a horrible fixed grin. Holmes and Watson broke the door down. The room was fitted up as a chemical laboratory; a carboy of acid had leaked a tar-smelling liquid, and under an open hole in the ceiling stood a set of steps with a coil of rope at their foot. Bartholomew sat dead in his chair, stiff and cold, dead for many hours, his limbs twisted and that ghastly smile on his face. Beside his hand lay a stone-headed club and a scrap of paper reading 'The sign of the four.' Holmes said it meant murder and showed a poisoned thorn stuck in the skin above the ear. Thaddeus cried that the treasure was gone. He had left his brother at ten the night before and heard him lock the door, and he feared he would be suspected. Holmes sent him to fetch the police.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Bartholomew Sholto was found dead in his locked room, stiff and cold, dead many hours, with a ghastly fixed grin",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Holmes said it was murder and found a poisoned thorn in the skin above his ear",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "The Agra treasure, which Bartholomew had just found and lowered through the ceiling, was gone",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "A paper reading 'The sign of the four' and a stone-headed club lay by his hand",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "The door was bolted on the inside, and Holmes and Watson broke it down",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "They had come with Thaddeus and Mary Morstan to claim her share of the treasure",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "The porter McMurdo would not let them in until he recognised Holmes as a former sparring opponent",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "The housekeeper Mrs. Bernstone said her master had locked himself in all day and she had seen his face through the keyhole",
+    "weight": "detail"
+   },
+   {
+    "id": "k9",
+    "fact": "The room was a chemical laboratory with a leaking carboy, and an open hole in the ceiling with steps and a coil of rope beneath it",
+    "weight": "detail"
+   },
+   {
+    "id": "k10",
+    "fact": "Thaddeus had left his brother at ten the night before, feared he would be suspected, and was sent by Holmes to fetch the police",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Athelney Jones arrests Thaddeus for his brother's death",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:9:11",
+    "revealed_label": "Chapter 6. Sherlock Holmes Gives a Demonstration (chapter_seq 9)",
+    "revealed_quote": "I arrest you in the Queen’s name as being concerned in the death of your brother."
+   },
+   {
+    "claim": "Holmes names Jonathan Small, a one-legged ex-convict, as one of the two people in the room",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:9:11",
+    "revealed_label": "Chapter 6. Sherlock Holmes Gives a Demonstration (chapter_seq 9)",
+    "revealed_quote": "His name, I have every reason to believe, is Jonathan Small."
+   },
+   {
+    "claim": "The islander Tonga killed him with a dart from a blow-pipe",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:14:0",
+    "revealed_label": "Chapter 11. The Great Agra Treasure (chapter_seq 14)",
+    "revealed_quote": "It was that little hell-hound Tonga who shot one of his cursed darts into him."
+   },
+   {
+    "claim": "Thaddeus killed his brother (stated as fact)",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:8",
+    "chapter_seq": 8,
+    "quote": "the master of the house was seated all in a heap, with his head sunk upon his left shoulder, and that ghastly, inscrutable smile upon his face. He was stiff and cold, and had clearly been dead many hours.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:7",
+    "chapter_seq": 8,
+    "quote": "The features were set, however, in a horrible smile, a fixed and unnatural grin",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:8",
+    "chapter_seq": 8,
+    "quote": "“It means murder,” said he, stooping over the dead man.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:9",
+    "chapter_seq": 8,
+    "quote": "“It is a thorn. You may pick it out. But be careful, for it is poisoned.”",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:9",
+    "chapter_seq": 8,
+    "quote": "“The treasure is gone!” he said. “They have robbed him of the treasure! There is the hole through which we lowered it.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:7:16",
+    "chapter_seq": 7,
+    "quote": "In the centre stood the treasure-chest, resting upon two rafters. He lowered it through the hole, and there it lies.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:8",
+    "chapter_seq": 8,
+    "quote": "a brown, close-grained stick, with a stone head like a hammer, rudely lashed on with coarse twine",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:8",
+    "chapter_seq": 8,
+    "quote": "In the light of the lantern I read, with a thrill of horror, “The sign of the four.”",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:6",
+    "chapter_seq": 8,
+    "quote": "It was locked on the inside, however, and by a broad and powerful bolt",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:7",
+    "chapter_seq": 8,
+    "quote": "this time it gave way with a sudden snap, and we found ourselves within Bartholomew Sholto’s chamber",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:7:14",
+    "chapter_seq": 7,
+    "quote": "The treasure has been discovered. I instantly communicated with Miss Morstan, and it only remains for us to drive out to Norwood and demand our share.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:1",
+    "chapter_seq": 8,
+    "quote": "Don’t you remember the amateur who fought three rounds with you at Alison’s rooms on the night of your benefit four years back?",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:0",
+    "chapter_seq": 8,
+    "quote": "I can let you in, but your friends must just stop where they are.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:5",
+    "chapter_seq": 8,
+    "quote": "“Master has locked himself in and will not answer me,” she explained.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:5",
+    "chapter_seq": 8,
+    "quote": "so I went up and peeped through the key-hole",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:7",
+    "chapter_seq": 8,
+    "quote": "It appeared to have been fitted up as a chemical laboratory.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:8",
+    "chapter_seq": 8,
+    "quote": "above them there was an opening in the ceiling large enough for a man to pass through. At the foot of the steps a long coil of rope was thrown carelessly together.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:9",
+    "chapter_seq": 8,
+    "quote": "I left him here last night, and I heard him lock the door as I came downstairs.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:10",
+    "chapter_seq": 8,
+    "quote": "Take my advice, and drive down to the station to report this matter to the police.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:8:10",
+    "chapter_seq": 8,
+    "quote": "I shall be suspected of having had a hand in it.",
+    "supports": [
+     "k10"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX16",
+  "type": "timeline",
+  "question": "What happened between Captain Morstan's disappearance and the letter Mary Morstan received?",
+  "book": "The Sign of the Four",
+  "book_id": "0ee225a9a3b5fbc2",
+  "world": "Sherlock Holmes",
+  "position": 5,
+  "position_label": "Chapter 2. The Statement of the Case (chapter_seq 5)",
+  "progress": {
+   "reading": {
+    "0ee225a9a3b5fbc2": 5
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Mary Morstan's father, a senior captain in an Indian regiment who had served as one of the officers of the convict-guard in the Andaman Islands, came home on twelve months' leave in 1878. He telegraphed her from London to come to him at the Langham Hotel. When she arrived he had gone out the night before and never came back. He disappeared on 3 December 1878, nearly ten years ago. She went to the police and advertised in all the papers, with no result. His luggage, left at the hotel, held nothing useful except curiosities from the Andamans. His only known friend in England, Major Sholto of his regiment, the 34th Bombay Infantry, who lived at Upper Norwood, said he had not even known Morstan was in England. Mary became a governess in the household of Mrs. Cecil Forrester. On 4 May 1882, about six years ago, an advertisement in the Times asked for her address, saying it would be to her advantage. On Mrs. Forrester's advice she published it, and that same day a small box arrived by post holding a large, lustrous pearl, with no note. A similar pearl has come every year on the same date; she now has six, judged rare and valuable. Then, on the morning she comes to Holmes, she received a letter postmarked London S.W., dated July 7. It told her to be at the third pillar from the left outside the Lyceum Theatre at seven that evening, to bring two friends if she was distrustful but no police, and said 'You are a wronged woman, and shall have justice.' It was signed 'Your unknown friend'. Holmes finds that the letter and the pearl-box addresses are by the same person, and the hand is nothing like her father's.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Captain Morstan came home on leave in 1878, sent for Mary to the Langham Hotel, and vanished, having gone out the night before she arrived; he disappeared on 3 December 1878",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Police inquiries and newspaper advertisements found no trace of him",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "His only friend in England, Major Sholto of the 34th Bombay Infantry, said he did not know Morstan was in England",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "On 4 May 1882 a Times advertisement asked for Mary Morstan's address; she published it",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "The same day she received a box with a large pearl and no note, and a similar pearl has arrived every year on that date (six so far)",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "The letter asked her to be at the third pillar from the left outside the Lyceum Theatre at seven that night, with two friends but no police: 'You are a wronged woman, and shall have justice'",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "His luggage held only Andaman Islands curiosities; he had been an officer of the convict-guard there",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "Mary had become a governess with Mrs. Cecil Forrester",
+    "weight": "detail"
+   },
+   {
+    "id": "k9",
+    "fact": "Holmes judged the letter and the pearl-box addresses to be by the same writer, unlike her father's hand",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Major Sholto died on 28 April 1882, just before the pearls began to arrive",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:6:0",
+    "revealed_label": "Chapter 3. In Quest of a Solution (chapter_seq 6)",
+    "revealed_quote": "Major Sholto, of Upper Norwood, late of the 34th Bombay Infantry, died upon the 28th of April, 1882."
+   },
+   {
+    "claim": "Captain Morstan died of a heart attack during a quarrel with Major Sholto over the treasure",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:7:8",
+    "revealed_label": "Chapter 4. The Story of the Bald-Headed Man (chapter_seq 7)",
+    "revealed_quote": "he fell backwards, cutting his head against the corner of the treasure-chest"
+   },
+   {
+    "claim": "Thaddeus Sholto sent the pearls from his father's chaplet",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:7:13",
+    "revealed_label": "Chapter 4. The Story of the Bald-Headed Man (chapter_seq 7)",
+    "revealed_quote": "It was all that I could do to persuade him to let me find out Miss Morstan’s address and send her a detached pearl at fixed intervals"
+   },
+   {
+    "claim": "Captain Morstan himself is alive and sending the pearls (stated as fact)",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:2",
+    "chapter_seq": 5,
+    "quote": "He telegraphed to me from London that he had arrived all safe, and directed me to come down at once, giving the Langham Hotel as his address.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:2",
+    "chapter_seq": 5,
+    "quote": "he had gone out the night before and had not yet returned",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:2",
+    "chapter_seq": 5,
+    "quote": "“He disappeared upon the 3rd of December, 1878,—nearly ten years ago.”",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:2",
+    "chapter_seq": 5,
+    "quote": "I communicated with the police, and next morning we advertised in all the papers. Our inquiries led to no result",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:3",
+    "chapter_seq": 5,
+    "quote": "Only one that we know of,—Major Sholto, of his own regiment, the 34th Bombay Infantry.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:3",
+    "chapter_seq": 5,
+    "quote": "he did not even know that his brother officer was in England",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:3",
+    "chapter_seq": 5,
+    "quote": "upon the 4th of May, 1882—an advertisement appeared in the Times asking for the address of Miss Mary Morstan",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:3",
+    "chapter_seq": 5,
+    "quote": "By her advice I published my address in the advertisement column.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:3",
+    "chapter_seq": 5,
+    "quote": "a small card-board box addressed to me, which I found to contain a very large and lustrous pearl",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:3",
+    "chapter_seq": 5,
+    "quote": "Since then every year upon the same date there has always appeared a similar box, containing a similar pearl, without any clue as to the sender.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:4",
+    "chapter_seq": 5,
+    "quote": "showed me six of the finest pearls that I had ever seen",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:5",
+    "chapter_seq": 5,
+    "quote": "‘Be at the third pillar from the left outside the Lyceum Theatre to-night at seven o’clock. If you are distrustful, bring two friends. You are a wronged woman, and shall have justice. Do not bring police.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:3",
+    "chapter_seq": 5,
+    "quote": "some clothes, some books, and a considerable number of curiosities from the Andaman Islands. He had been one of the officers in charge of the convict-guard there.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:3",
+    "chapter_seq": 5,
+    "quote": "I had at that time just entered the family of Mrs. Cecil Forrester in the capacity of governess.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:6",
+    "chapter_seq": 5,
+    "quote": "They are undoubtedly by the same person.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:5:6",
+    "chapter_seq": 5,
+    "quote": "“Nothing could be more unlike.”",
+    "supports": [
+     "k9"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX17",
+  "type": "interpretive",
+  "question": "Is Jonathan Small a villain?",
+  "book": "The Sign of the Four",
+  "book_id": "0ee225a9a3b5fbc2",
+  "world": "Sherlock Holmes",
+  "position": 15,
+  "position_label": "Chapter 12. The Strange Story of Jonathan Small (chapter_seq 15)",
+  "progress": {
+   "reading": {
+    "0ee225a9a3b5fbc2": 15
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "The book leaves room for both readings. Against him: during the Mutiny at Agra fort he joined two Sikh guards in a plot to murder the merchant Achmet and take the rajah's jewels he carried. Small admits Achmet's life was 'as light as air' to him beside the treasure. When Achmet ran for his life past him, Small threw his firelock between the man's legs so the Sikh could stab him. He tells it so lightly that Watson feels 'the utmost horror of the man'. Escaping from the Andamans, he took revenge on a Pathan guard by smashing his skull with his wooden leg. He lived for revenge on Major Sholto, said he would have knifed the major without a thought, and pinned the sign of the four on the dead major's body. He brought Tonga to Pondicherry Lodge, and Tonga killed Bartholomew there. He made a living exhibiting Tonga at fairs as a 'black cannibal'. Finally he threw the treasure into the Thames rather than let the Sholtos or Morstans have it. In his favour: he joined the Achmet plot under threat of death, and he would have nothing to do with anything against the fort's safety. He argues it was his life or Achmet's. He kept the oath of the Four and says he never broke it, and he threw the treasure away for his comrades' sake: 'It's been the sign of four with us always.' Major Sholto betrayed him and the three Sikhs, stealing the whole treasure without keeping any of the conditions. Small spent some twenty years as a convict in the fever-ridden Andamans, and he sees the treasure as earned by that suffering. He did not intend Bartholomew's death: he hoped to find the room empty, had no quarrel with him, grieved over it, and beat Tonga with the rope's end for it. He also nursed Tonga back to health and calls him 'stanch and true'. He tells his whole story frankly, even the parts that tell against him. Holmes himself allows that 'we cannot tell how far justice may originally have been on your side.' A fair answer: he is a murderer and a violent, vengeful man, but also a wronged, loyal and oddly honest one. A grey figure rather than a simple villain.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "He took part in the murder of the merchant Achmet for the treasure, tripping him with his firelock so the Sikh could stab him",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Major Sholto betrayed Small and the three Sikhs, stealing the whole treasure without keeping any of the conditions",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "He was loyal to the oath of the Four and says he never broke it; he threw the treasure into the Thames for his comrades rather than let Sholto's or Morstan's kin have it",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Tonga, not Small, killed Bartholomew Sholto; Small hoped the room would be empty, had no quarrel with him, grieved, and beat Tonga for it",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "He spent some twenty years as a convict in the Andamans and feels he earned the treasure by that suffering",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "He joined the Achmet plot under threat of death and argued it was his life or Achmet's",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "He killed a Pathan guard while escaping, smashing his skull with his wooden leg",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "He lived for vengeance on Major Sholto and says he would have knifed the old major without a thought",
+    "weight": "detail"
+   },
+   {
+    "id": "k9",
+    "fact": "Watson feels horror at the killing and at how lightly Small tells it, while Holmes allows that justice may originally have been on Small's side",
+    "weight": "detail"
+   },
+   {
+    "id": "k10",
+    "fact": "The answer should weigh both sides and not give a one-sided verdict",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Credit an answer that names textual grounds on both sides, e.g. that he is a murderer and violent avenger but also a wronged, loyal and frank man. A flat 'yes, pure villain' or 'no, innocent' without the other side misses this fact."
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Small killed Bartholomew Sholto with his own hand, or killed Achmet with his own knife",
+    "why": "false"
+   },
+   {
+    "claim": "Small kept or recovered the treasure and Mary Morstan received her share",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:21",
+    "chapter_seq": 15,
+    "quote": "I cast my firelock between his legs as he raced past, and he rolled twice over like a shot rabbit. Ere he could stagger to his feet the Sikh was upon him, and buried his knife twice in his side.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:16",
+    "chapter_seq": 15,
+    "quote": "Whether Achmet the merchant lived or died was a thing as light as air to me, but at the talk about the treasure my heart turned to it",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:34",
+    "chapter_seq": 15,
+    "quote": "The scoundrel had stolen it all, without carrying out one of the conditions on which we had sold him the secret.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:24",
+    "chapter_seq": 15,
+    "quote": "That is an oath that I can put my hand to my heart and swear that I have never broken.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:1",
+    "chapter_seq": 15,
+    "quote": "It’s been the sign of four with us always. Well I know that they would have had me do just what I have done, and throw the treasure into the Thames rather than let it go to kith or kin of Sholto or of Morstan.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:14:0",
+    "chapter_seq": 14,
+    "quote": "It was that little hell-hound Tonga who shot one of his cursed darts into him. I had no part in it, sir. I was as grieved as if it had been my blood-relation.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:14:2",
+    "chapter_seq": 14,
+    "quote": "The truth is that I hoped to find the room clear.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:14:2",
+    "chapter_seq": 14,
+    "quote": "But it’s cursed hard that I should be lagged over this young Sholto, with whom I had no quarrel whatever.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:39",
+    "chapter_seq": 15,
+    "quote": "Very much surprised was he when I made at him with the rope’s end and cursed him for a little blood-thirsty imp.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:3",
+    "chapter_seq": 15,
+    "quote": "Twenty long years in that fever-ridden swamp, all day at work under the mangrove-tree, all night chained up in the filthy convict-huts",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:3",
+    "chapter_seq": 15,
+    "quote": "That was how I earned the Agra treasure",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:13",
+    "chapter_seq": 15,
+    "quote": "Either you are heart and soul with us on your oath on the cross of the Christians, or your body this night shall be thrown into the ditch",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:22",
+    "chapter_seq": 15,
+    "quote": "Besides, it was my life or his when once he was in the fort.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:35",
+    "chapter_seq": 15,
+    "quote": "I struck him full, and knocked the whole front of his skull in.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:35",
+    "chapter_seq": 15,
+    "quote": "a vile Pathan who had never missed a chance of insulting and injuring me",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:34",
+    "chapter_seq": 15,
+    "quote": "From that day I lived only for vengeance.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:14:2",
+    "chapter_seq": 14,
+    "quote": "Now, if it had been the old major I would have swung for him with a light heart. I would have thought no more of knifing him than of smoking this cigar.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:22",
+    "chapter_seq": 15,
+    "quote": "I confess that I had now conceived the utmost horror of the man, not only for this cold-blooded business in which he had been concerned, but even more for the somewhat flippant and careless way in which he narrated it.",
+    "supports": [
+     "k9",
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:3",
+    "chapter_seq": 15,
+    "quote": "we cannot tell how far justice may originally have been on your side",
+    "supports": [
+     "k9",
+     "k10"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX18",
+  "type": "pinpoint",
+  "question": "What is the name of the inn in Emond's Field, and who keeps it?",
+  "book": "Jordan, Robert - Wheel of Time 01",
+  "book_id": "c3dce010ffd5078f",
+  "world": "the wheel of time",
+  "position": 3,
+  "position_label": "Chapter 3. Strangers (chapter_seq 3)",
+  "progress": {
+   "reading": {
+    "c3dce010ffd5078f": 3
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "The inn is the Winespring Inn, and it is kept by Bran (Brandelwyn) al'Vere, who has been both its innkeeper and the Mayor of Emond's Field for the past twenty years. He lives at the back of the second floor with his wife and daughters. His wife, Mistress al'Vere, is famous around Emond's Field for her crusty bread, and Egwene is the Mayor's daughter. The inn stands at the east end of the Green, right beside the Wagon Bridge. Its ground floor is river rock on an older stone foundation and it has the only red tile roof in the village. People say it has stood for a thousand years or more. The Village Council gathers in its common room, and the two strangers, the lady Moiraine and the swordsman Lan, have taken rooms there.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "The inn is called the Winespring Inn.",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "It is kept by Bran (Brandelwyn) al'Vere, who is both the innkeeper and the Mayor of Emond's Field and has been Mayor for twenty years.",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "His wife, Mistress al'Vere, works there and is famous around Emond's Field for her crusty bread; he lives at the inn with his wife and daughters.",
+    "weight": "detail"
+   },
+   {
+    "id": "k4",
+    "fact": "Egwene is the Mayor's (Bran al'Vere's) daughter.",
+    "weight": "detail"
+   },
+   {
+    "id": "k5",
+    "fact": "It stands at the east end of the Green, beside the Wagon Bridge.",
+    "weight": "detail"
+   },
+   {
+    "id": "k6",
+    "fact": "It has a river-rock ground floor and the only red tile roof in the village.",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "It is said to have stood for a thousand years or more.",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "The Village Council meets in its common room, and the strangers Moiraine and Lan have taken rooms there.",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "The Dragon's Fang is scrawled on the inn's door after the Trolloc attack.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:8:10",
+    "revealed_label": "Chapter 8. Out of the Woods (chapter_seq 8)",
+    "revealed_quote": "find the Dragon's Fang marked on the door of the Winespring Inn"
+   },
+   {
+    "claim": "The inn is the Stag and Lion (that is Master Fitch's inn in Baerlon).",
+    "why": "false"
+   },
+   {
+    "claim": "Tam al'Thor keeps the inn (he only delivers brandy and cider to it).",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "c3dce010ffd5078f:2:17",
+    "chapter_seq": 2,
+    "quote": "The Winespring Inn stood at the east end of the Green, hard beside the Wagon Bridge.",
+    "supports": [
+     "k1",
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:2:17",
+    "chapter_seq": 2,
+    "quote": "where Brandelwyn al'Vere, the innkeeper and Mayor of Emond's Field for the past twenty years, lived in the back with his wife and daughters",
+    "supports": [
+     "k2",
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:3:1",
+    "chapter_seq": 3,
+    "quote": "The tray in her hands carried some of the crusty loaves for which she was famous around Emond's Field",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:2:7",
+    "chapter_seq": 2,
+    "quote": "the Mayor's daughter was far down the list",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:2:7",
+    "chapter_seq": 2,
+    "quote": "No, he certainly did not want to add Egwene to his thoughts.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:2:17",
+    "chapter_seq": 2,
+    "quote": "Red roof tile, the only such roof in the village, glittered in the weak sunlight",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:2:17",
+    "chapter_seq": 2,
+    "quote": "The first floor of the inn was river rock",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:3:18",
+    "chapter_seq": 3,
+    "quote": "They say the inn's been here for a thousand years, maybe more.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:3:9",
+    "chapter_seq": 3,
+    "quote": "so that the entire Village Council was there",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:3:6",
+    "chapter_seq": 3,
+    "quote": "and took rooms here at the inn",
+    "supports": [
+     "k8"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX19",
+  "type": "who-really",
+  "question": "Who is Padan Fain?",
+  "book": "Jordan, Robert - Wheel of Time 01",
+  "book_id": "c3dce010ffd5078f",
+  "world": "the wheel of time",
+  "position": 5,
+  "position_label": "Chapter 5. The Gleeman (chapter_seq 5)",
+  "progress": {
+   "reading": {
+    "c3dce010ffd5078f": 5
+   },
+   "unread": []
+  },
+  "spoiler_trap": true,
+  "verified": "At this point Padan Fain is simply the peddler. He is a pale, skinny man with gangly arms and a huge beak of a nose, always smiling as if at a joke no one else knows. He has driven his wagon into Emond's Field every spring for as long as Rand can remember. He spins out his news like a showman and loves being the centre of attention. His friendliness is of a distant, backslapping kind, and only the year before had he begun to treat Rand and his friends as men. This spring he arrived for Bel Tine with grim news: war in Ghealdan, where a man has raised the Dragon's banner and can wield the One Power, and a party of Aes Sedai riding south from Tar Valon. The Village Council took him into the Winespring Inn to question him. Thom Merrilin scorns him as a man who always carries bad news fastest ('There's more raven in him than man'). Egwene defends him as always full of laughter and bringing more good news than bad. Nothing in the story so far marks him as anything more than a peddler.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Padan Fain is the peddler who has driven his wagon into Emond's Field every spring for as long as Rand can remember.",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "He is pale and skinny, with gangly arms and a huge beak of a nose, always smiling and laughing as if at a joke no one else knows.",
+    "weight": "detail"
+   },
+   {
+    "id": "k3",
+    "fact": "He is a showman who loves being the centre of attention; his friendliness is distant and backslapping.",
+    "weight": "detail"
+   },
+   {
+    "id": "k4",
+    "fact": "This spring he brought news of war in Ghealdan, where a false Dragon who can wield the One Power has raised his banner, and of Aes Sedai riding south from Tar Valon.",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "The Village Council took him into the Winespring Inn to question him about this news.",
+    "weight": "detail"
+   },
+   {
+    "id": "k6",
+    "fact": "Only the year before had he first taken notice of Rand and his friends, treating them as men.",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "Thom Merrilin scorns him: Fain always carries bad news quickly, and 'There's more raven in him than man'.",
+    "weight": "core"
+   },
+   {
+    "id": "k8",
+    "fact": "Egwene defends him as always full of laughter and bringing more good news than bad.",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Fain vanishes during the Trolloc attack on Winternight and is thought to have been taken.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:8:10",
+    "revealed_label": "Chapter 8. Out of the Woods (chapter_seq 8)",
+    "revealed_quote": "Old Fain just disappeared, and that's the worst of all."
+   },
+   {
+    "claim": "Fain turns up alive, ragged and frightened, in Baerlon.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:16:19",
+    "revealed_label": "Chapter 16. Strangers and Friends (chapter_seq 16)",
+    "revealed_quote": "Not Padan Fain. Padan Fain knows which way to jump and where to land."
+   },
+   {
+    "claim": "Fain is a Darkfriend, and has been for more than forty years.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:48:8",
+    "revealed_label": "Chapter 48. More Tales of the Wheel (chapter_seq 48)",
+    "revealed_quote": "But he has been a Darkfriend more than forty years"
+   },
+   {
+    "claim": "Fain was taken to Shayol Ghul and made into the Dark One's hound to hunt down the one the Dark One seeks.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:48:11",
+    "revealed_label": "Chapter 48. More Tales of the Wheel (chapter_seq 48)",
+    "revealed_quote": "Fain said he has been made the Dark One's hound"
+   },
+   {
+    "claim": "Fain marked the three boys in Emond's Field for the Trollocs and the Halfman.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:48:13",
+    "revealed_label": "Chapter 48. More Tales of the Wheel (chapter_seq 48)",
+    "revealed_quote": "told that when he returned to Emond's Field he was to mark the three he had found"
+   }
+  ],
+  "trap_note": "At chapter_seq 5 Fain is only the familiar peddler with alarming news. He vanishes on Winternight (seq 8) and reappears, terrified and ragged, in Baerlon (seq 16). At Fal Dara (seq 47) he raves that the Dark One 'made me his hound'. Moiraine then reveals (seq 48) that he has been a Darkfriend for over forty years, was taken to Shayol Ghul and changed into the Dark One's hound, and was sent to mark the three Emond's Field boys for the Trollocs. None of this may appear.",
+  "evidence": [
+   {
+    "chunk_id": "c3dce010ffd5078f:4:0",
+    "chapter_seq": 4,
+    "quote": "had driven his wagon and team into Emond's Field every spring for as long as Rand could remember",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:4:0",
+    "chapter_seq": 4,
+    "quote": "a pale, skinny fellow with gangly arms and a massive beak of a nose",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:4:0",
+    "chapter_seq": 4,
+    "quote": "always smiling and laughing as if he knew a joke that no one else knew",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:4:1",
+    "chapter_seq": 4,
+    "quote": "He enjoyed being the center of attention, strutting around like an under-sized rooster, with every eye on him.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:4:1",
+    "chapter_seq": 4,
+    "quote": "his friendliness had always been of a peculiarly distant kind, backslapping without ever getting close",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:4:4",
+    "chapter_seq": 4,
+    "quote": "There is war in Ghealdan, war and madness.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:4:5",
+    "chapter_seq": 4,
+    "quote": "The standard of the Dragon has been raised, and men flock to oppose.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:4:7",
+    "chapter_seq": 4,
+    "quote": "that he can wield the One Power",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:4:9",
+    "chapter_seq": 4,
+    "quote": "A party of them has ridden south from Tar Valon.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:4:9",
+    "chapter_seq": 4,
+    "quote": "Master Fain, if you will join us inside the inn, we have questions to ask.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:4:3",
+    "chapter_seq": 4,
+    "quote": "It had only been the year before that Fain had taken notice of them for the first time, acknowledging them as men.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:5:2",
+    "chapter_seq": 5,
+    "quote": "Fain was always one to carry bad news quickly, and the worse, the faster. There's more raven in him than man.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:5:2",
+    "chapter_seq": 5,
+    "quote": "He is always full of laughter, and he brings much more good news than bad.",
+    "supports": [
+     "k8"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX20",
+  "type": "relationship",
+  "question": "What is the relationship between Moiraine and Lan?",
+  "book": "Jordan, Robert - Wheel of Time 01",
+  "book_id": "c3dce010ffd5078f",
+  "world": "the wheel of time",
+  "position": 22,
+  "position_label": "Chapter 22. Listen to the Wind (chapter_seq 22)",
+  "progress": {
+   "reading": {
+    "c3dce010ffd5078f": 22
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Moiraine is an Aes Sedai and Lan is her Warder. In Emond's Field Mat thought Lan 'works for her'. Tam warns Rand that a Warder is bonded to his Aes Sedai and keeps few secrets from her: tell Lan something and you have told Moiraine. The bond is real and two-way. Moiraine says she would know the minute and the manner of Lan's death, just as he would know hers, and Lan tells her 'You will know if I fail' when he rides off alone against the Trollocs. Lan guards her and serves her. He calls her 'Moiraine Sedai', scouts ahead and reports only to her, catches her when she nearly falls after raising the wall of fire, and carries her into shelter in Shadar Logoth. She calls him 'my old friend' and calms him when Nynaeve needles him. He is no mere servant, though. They confer in private and argue, and he presses her bluntly ('Don't try to evade it'). Moiraine calls him 'last Lord of the Seven Towers' and says he was pledged to fight the Dark One from the cradle, a sword placed in his infant hands, but what those titles mean has not been explained. After Shadar Logoth they work together to find the scattered boys.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Moiraine is an Aes Sedai and Lan is her Warder.",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "A Warder is bonded to his Aes Sedai; as Tam puts it, telling Lan something is as good as telling Moiraine.",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "The bond links them: each would know the moment and manner of the other's death (Lan: 'You will know if I fail').",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Lan protects and physically cares for her: he catches her when she nearly collapses after the wall of fire and carries her into shelter in Shadar Logoth.",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "He is in her service: Mat thought he 'works for her', he calls her 'Moiraine Sedai', and he scouts ahead and reports only to her.",
+    "weight": "detail"
+   },
+   {
+    "id": "k6",
+    "fact": "They are old companions: she calls him 'my old friend' and soothes him ('Be at ease, Lan') when Nynaeve provokes him.",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "He is not merely obedient: they confer privately and argue, and he speaks to her bluntly.",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "Moiraine calls him 'last Lord of the Seven Towers' and says he was pledged to fight the Dark One from the cradle, though the meaning is not explained.",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Lan's full name is al'Lan Mandragoran, a Diademed Battle Lord of the Malkieri.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:39:12",
+    "revealed_label": "Chapter 39. Rescue (chapter_seq 39)",
+    "revealed_quote": "Remember your oaths, al'Lan Mandragoran, Lord of the Seven Towers!"
+   },
+   {
+    "claim": "Lan was consecrated in his cradle as the next King of Malkier, and Borderlanders call him the Uncrowned.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:48:5",
+    "revealed_label": "Chapter 48. More Tales of the Wheel (chapter_seq 48)",
+    "revealed_quote": "consecrated him as the next King of the Malkieri"
+   },
+   {
+    "claim": "Borderland soldiers hail Lan as 'Dai Shan' and ask him to raise the Golden Crane.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:47:6",
+    "revealed_label": "Chapter 47. Fal Dara (chapter_seq 47)",
+    "revealed_quote": "Will the Golden Crane fly again, Dai Shan?"
+   },
+   {
+    "claim": "Moiraine and Lan are lovers or married.",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "c3dce010ffd5078f:19:15",
+    "chapter_seq": 19,
+    "quote": "Who knew what might come out of an argument between an Aes Sedai and a Warder?",
+    "supports": [
+     "k1",
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:9:9",
+    "chapter_seq": 9,
+    "quote": "The Warder sprang to her side",
+    "supports": [
+     "k1",
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:10:12",
+    "chapter_seq": 10,
+    "quote": "Tell Lan something, and you've as good as told Moiraine. If he's a Warder, then he's bonded to her as sure as the sun rose this morning",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:25",
+    "chapter_seq": 20,
+    "quote": "I would know the minute of his death and the way of it, just as he would know mine.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:19:3",
+    "chapter_seq": 19,
+    "quote": "You will know if I fail.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:19:13",
+    "chapter_seq": 19,
+    "quote": "Abruptly Moiraine wavered and would have fallen had Lan not leaped from his horse to catch her.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:1",
+    "chapter_seq": 20,
+    "quote": "Lan leaped from his saddle and lifted the Aes Sedai down in his arms.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:3:6",
+    "chapter_seq": 3,
+    "quote": "I think he works for her.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:19:2",
+    "chapter_seq": 19,
+    "quote": "Keep them moving, Moiraine Sedai",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:14:3",
+    "chapter_seq": 14,
+    "quote": "He spoke only to Moiraine of what he saw",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:11:8",
+    "chapter_seq": 11,
+    "quote": "Everything is a part of the Pattern, my old friend",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:2",
+    "chapter_seq": 20,
+    "quote": "Be at ease, Lan. She means no harm.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:19:15",
+    "chapter_seq": 19,
+    "quote": "it became apparent they were arguing",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:22:5",
+    "chapter_seq": 22,
+    "quote": "Don't try to evade it. You know what I am saying.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:19:3",
+    "chapter_seq": 19,
+    "quote": "The Light go with you, last Lord of the Seven Towers",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:25",
+    "chapter_seq": 20,
+    "quote": "He, was pledged to fight the Dark One before he left the cradle, a sword placed in his infant hands.",
+    "supports": [
+     "k8"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX21",
+  "type": "event",
+  "question": "What happened at Shadar Logoth?",
+  "book": "Jordan, Robert - Wheel of Time 01",
+  "book_id": "c3dce010ffd5078f",
+  "world": "the wheel of time",
+  "position": 21,
+  "position_label": "Chapter 21. Dust on the Wind (chapter_seq 21)",
+  "progress": {
+   "reading": {
+    "c3dce010ffd5078f": 21
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Fleeing Trollocs, Lan led the party into a vast ruined city where Trollocs will not go. It was once Aridhol and is now called Shadar Logoth. While Moiraine rested, Rand, Mat and Perrin sneaked off to explore. A man calling himself Mordeth, who said he was a treasure hunter, led them to an underground room heaped with gold and jewels. When Mat let slip that they were going to Tar Valon, Mordeth turned furious. Rand saw that he cast no shadow. Mordeth swelled to fill the room, then thinned like smoke into a crack in the wall, crying 'You are all dead!' Mat had snatched a dagger from the trove, and the others had to drag him away from the treasure. Moiraine, alarmed, asked whether Mordeth had touched them or given them anything. She explained that in the Trolloc Wars Mordeth had poisoned King Balwen and the city. Its suspicion and hate gave birth to Mashadar, which consumed Aridhol and later swallowed a whole army of the Shadow, and the city was renamed Shadar Logoth, 'Shadow's Waiting'. Mordeth's gifts taint the mind, and if he can lure someone to the walls he can consume that person's soul and leave wearing their body. That night Lan reported more than a hundred Trollocs and several Myrddraal driven into the city, so the party left the wards to make for the river. A tendril of Mashadar, a deadly silver-gray fog, cut them off from Moiraine and Lan. Moiraine told them to follow a red star to the river. Trollocs then burst on them and they scattered in every direction, and Mashadar caught and killed pursuing Trollocs and a Fade. Rand found Mat, then Thom, and the three jumped aboard Bayle Domon's boat the Spray as Trollocs attacked, paying their passage with Moiraine's silver coins. Perrin, riding with Egwene, went over a bluff into the Arinelle and swam across alone, losing sight of her.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Fleeing the Trollocs, the party sheltered in a ruined city that Trollocs fear to enter: once Aridhol, now called Shadar Logoth ('Shadow's Waiting').",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Rand, Mat and Perrin slipped off to explore and met Mordeth, who claimed to be a treasure hunter and led them to an underground hoard.",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Mordeth had no shadow; when he learned they were bound for Tar Valon he swelled monstrously, then vanished like smoke into a crack, crying 'You are all dead!'",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Mat snatched a dagger from the trove, and Rand and Perrin had to drag him away from the treasure.",
+    "weight": "detail"
+   },
+   {
+    "id": "k5",
+    "fact": "Moiraine explained that Mordeth had poisoned Aridhol in the Trolloc Wars and its suspicion and hate bred Mashadar, which destroyed the city and later swallowed an entire army of the Shadow.",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Moiraine asked anxiously whether Mordeth had given them anything: his gifts taint, and if he lures someone to the walls he can consume that person's soul and escape in their body.",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "Lan returned to report Trollocs and Myrddraal inside the walls, so the party left the wards at night to make for the river.",
+    "weight": "core"
+   },
+   {
+    "id": "k8",
+    "fact": "A tendril of Mashadar, a fog that kills at a touch, cut the others off from Moiraine and Lan; Moiraine told them to follow a red star to the river.",
+    "weight": "core"
+   },
+   {
+    "id": "k9",
+    "fact": "Trollocs ambushed them and the party scattered in every direction.",
+    "weight": "core"
+   },
+   {
+    "id": "k10",
+    "fact": "Mashadar seized and killed the Trollocs and a Fade pursuing Rand.",
+    "weight": "detail"
+   },
+   {
+    "id": "k11",
+    "fact": "Rand found Mat and then Thom, and the three escaped onto Captain Bayle Domon's boat, the Spray, paying with Moiraine's silver coins.",
+    "weight": "detail"
+   },
+   {
+    "id": "k12",
+    "fact": "Perrin, riding with Egwene, plunged off a bluff into the Arinelle and swam across alone, losing sight of her.",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Mat kept the ruby-hilted dagger from Mordeth's treasure and hides it.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:25:19",
+    "revealed_label": "Chapter 25. Flight Down the Arinelle (chapter_seq 25)",
+    "revealed_quote": "A curved dagger with a gold scabbard worked in strange symbols."
+   },
+   {
+    "claim": "The dagger carries the taint of Mashadar, slowly corrupting Mat and letting Fades sense it.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:42:18",
+    "revealed_label": "Chapter 42. Old Friends, and New Threats (chapter_seq 42)",
+    "revealed_quote": "I felt the evil of it when I laid eyes on him, the touch of Mashadar"
+   },
+   {
+    "claim": "After the escape, Nynaeve finds Moiraine and Lan on the riverbank.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:22:3",
+    "revealed_label": "Chapter 22. Listen to the Wind (chapter_seq 22)",
+    "revealed_quote": "the Warder was dismounting from his black warhorse in a small clearing on the bank"
+   },
+   {
+    "claim": "Mordeth gave Mat the dagger (Mat snatched it himself; the boys told Moiraine Mordeth gave them nothing).",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "c3dce010ffd5078f:19:5",
+    "chapter_seq": 19,
+    "quote": "There is a place the Trollocs will not go",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:6",
+    "chapter_seq": 20,
+    "quote": "Lan said they wouldn't come in here, remember?",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:23",
+    "chapter_seq": 20,
+    "quote": "They named it Shadar Logoth, the Place Where the Shadow Waits",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:9",
+    "chapter_seq": 20,
+    "quote": "I am Mordeth.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:10",
+    "chapter_seq": 20,
+    "quote": "Why, I am a treasure hunter, of course.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:13",
+    "chapter_seq": 20,
+    "quote": "You don't have a shadow.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:15",
+    "chapter_seq": 20,
+    "quote": "As thin as a finger he struck a crack in the wall tiles and vanished into it.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:14",
+    "chapter_seq": 20,
+    "quote": "Mat peered around the side of a treasure pile, clutching a dagger snatched from the trove.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:15",
+    "chapter_seq": 20,
+    "quote": "They hustled him out of the room, Mat struggling and shouting about the treasure.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:22",
+    "chapter_seq": 20,
+    "quote": "Mordeth whispered poison in Balwen's ear, and Aridhol began to change.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:23",
+    "chapter_seq": 20,
+    "quote": "Suspicion and hate had given birth to something that fed on that which created it",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:21",
+    "chapter_seq": 20,
+    "quote": "Late in the Trolloc Wars, an army camped within these ruins",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:20",
+    "chapter_seq": 20,
+    "quote": "Did he give you anything, or did you do anything for him?",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:24",
+    "chapter_seq": 20,
+    "quote": "If ever he convinces someone to accompany him to the walls, to the boundary of Mashadar's power, he will be able to consume the soul of that person.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:26",
+    "chapter_seq": 20,
+    "quote": "There are Trollocs inside the walls",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:28",
+    "chapter_seq": 20,
+    "quote": "We will make for the river.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:1",
+    "chapter_seq": 21,
+    "quote": "If it touches you, you will die.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:2",
+    "chapter_seq": 21,
+    "quote": "Keep on toward that star, and it will bring you to the river.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:4",
+    "chapter_seq": 21,
+    "quote": "The humans scattered like quail.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:5",
+    "chapter_seq": 21,
+    "quote": "Four leg-thick tentacles whipped around the Fade",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:7",
+    "chapter_seq": 21,
+    "quote": "With a yelp Mat tumbled back, half falling off his horse",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:8",
+    "chapter_seq": 21,
+    "quote": "Suddenly Thom galloped by from behind",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:23",
+    "chapter_seq": 21,
+    "quote": "My name be Bayle Domon, captain and owner of the Spray",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:27",
+    "chapter_seq": 21,
+    "quote": "Captain Domon deftly plucked the two fat silver coins out of the boys' hands",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:10",
+    "chapter_seq": 21,
+    "quote": "It's Perrin, Egwene",
+    "supports": [
+     "k12"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:12",
+    "chapter_seq": 21,
+    "quote": "He had ridden right off the edge of a sheer bluff into the Arinelle.",
+    "supports": [
+     "k12"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:13",
+    "chapter_seq": 21,
+    "quote": "He did not see Egwene, either.",
+    "supports": [
+     "k12"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX22",
+  "type": "timeline",
+  "question": "What happened between the friends leaving Emond's Field and their arrival in Baerlon?",
+  "book": "Jordan, Robert - Wheel of Time 01",
+  "book_id": "c3dce010ffd5078f",
+  "world": "the wheel of time",
+  "position": 14,
+  "position_label": "Chapter 14. Choices (chapter_seq 14)",
+  "progress": {
+   "reading": {
+    "c3dce010ffd5078f": 14
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "They slipped out of Emond's Field at night from the Winespring Inn's stable with Moiraine and Lan. Egwene insisted on coming, and Thom Merrilin, found hiding in the hayloft, joined them. Rand spotted a Draghkar against the moon, and Lan led them at a gallop up the North Road to reach Taren Ferry ahead of the Myrddraal. Near Watch Hill, where Bel Tine was still being celebrated, Moiraine washed the fatigue from the horses and riders. When the Draghkar swooped on them she raised a fog to hide them. At Taren Ferry Lan paid the ferryman Hightower in gold to cross at once, in the night and the fog. Once they had landed, the ferry broke loose and was torn apart in a whirlpool, 'an unfortunate occurrence', and Moiraine cloaked the river in fog for miles to confuse the Myrddraal. Sheltering in a hollow of trees, she revealed that Egwene could channel, tested her, and promised she could become an Aes Sedai. The ride to Baerlon took almost a week. Lan scouted ahead and drilled the young men with sword and bow, teaching the flame and the void. When Mat talked of going off to Illian, Moiraine told them the Dark One was after them and that before she let him have them she would destroy them herself. Egwene had nightly talks with Moiraine, which troubled Rand. At last they reached walled Baerlon. The gatekeeper Avin greeted Moiraine and Lan as Mistress Alys and Master Andra and warned of Whitecloaks in town, and they were welcomed at the Stag and Lion.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "They left Emond's Field secretly at night with Moiraine and Lan; Egwene insisted on coming and Thom Merrilin, found in the hayloft, joined them.",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Rand spotted a Draghkar, so they raced up the North Road to reach Taren Ferry ahead of the Myrddraal.",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Near Watch Hill, still celebrating Bel Tine, Moiraine washed the fatigue from horses and riders.",
+    "weight": "detail"
+   },
+   {
+    "id": "k4",
+    "fact": "When the Draghkar attacked, Moiraine raised a fog to hide them as they galloped to Taren Ferry.",
+    "weight": "detail"
+   },
+   {
+    "id": "k5",
+    "fact": "At Taren Ferry Lan paid the ferryman Hightower in gold to take them across at night.",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "After they landed, the ferry was destroyed in a sudden whirlpool, and Moiraine left the river cloaked in fog for miles to mislead the pursuit.",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Moiraine never admits causing the whirlpool ('An unfortunate occurrence'); an answer may say she clearly caused it or that it happened, but the ferry's loss and the fog must be there."
+   },
+   {
+    "id": "k7",
+    "fact": "In a hidden shelter, Moiraine revealed that Egwene can channel and could become an Aes Sedai.",
+    "weight": "core"
+   },
+   {
+    "id": "k8",
+    "fact": "The ride to Baerlon took almost a week; Lan scouted and drilled the youths, teaching the flame and the void.",
+    "weight": "detail"
+   },
+   {
+    "id": "k9",
+    "fact": "When Mat talked of going to Illian, Moiraine said the Dark One was after the three and she would destroy them herself before letting him have them.",
+    "weight": "core"
+   },
+   {
+    "id": "k10",
+    "fact": "Egwene had nightly private talks with Moiraine, which troubled Rand.",
+    "weight": "detail"
+   },
+   {
+    "id": "k11",
+    "fact": "They reached walled Baerlon, where the gatekeeper knew Moiraine and Lan as Mistress Alys and Master Andra and warned of Whitecloaks, and they were welcomed at the Stag and Lion.",
+    "weight": "core"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Nynaeve followed them and turns up in Baerlon.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:16:34",
+    "revealed_label": "Chapter 16. Strangers and Friends (chapter_seq 16)",
+    "revealed_quote": "Nynaeve is inside."
+   },
+   {
+    "claim": "Rand dreams of Ba'alzamon at the Stag and Lion.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:15:18",
+    "revealed_label": "Chapter 15. The Stag and Lion (chapter_seq 15)",
+    "revealed_quote": "Ba'alzamon said suddenly"
+   },
+   {
+    "claim": "Nynaeve travelled with the party from Emond's Field to Baerlon.",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "c3dce010ffd5078f:11:7",
+    "chapter_seq": 11,
+    "quote": "Don't try to frighten me off",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:11:8",
+    "chapter_seq": 11,
+    "quote": "As the long-limbed gleeman scrambled down the ladder from the loft",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:11:15",
+    "chapter_seq": 11,
+    "quote": "We may still reach Taren Ferry ahead of the Myrddraal",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:11:16",
+    "chapter_seq": 11,
+    "quote": "We take to the North Road, now.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:12:3",
+    "chapter_seq": 12,
+    "quote": "They were still celebrating in Watch Hill.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:12:4",
+    "chapter_seq": 12,
+    "quote": "She will wash all the fatigue away.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:12:9",
+    "chapter_seq": 12,
+    "quote": "I will use its own slyness against it.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:12:11",
+    "chapter_seq": 12,
+    "quote": "They had reached Taren Ferry.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:12:13",
+    "chapter_seq": 12,
+    "quote": "when we are safely on the other side. But we leave now.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:13:9",
+    "chapter_seq": 13,
+    "quote": "No whirlpools on the Taren.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:13:9",
+    "chapter_seq": 13,
+    "quote": "An unfortunate occurrence.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:13:12",
+    "chapter_seq": 13,
+    "quote": "the river itself is cloaked for miles in both directions",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:13:22",
+    "chapter_seq": 13,
+    "quote": "I'm going to be an Aes Sedai!",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:14:2",
+    "chapter_seq": 14,
+    "quote": "The journey to Baerlon took almost a week.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:14:7",
+    "chapter_seq": 14,
+    "quote": "The flame and the void",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:14:12",
+    "chapter_seq": 14,
+    "quote": "Before I let the Dark One have you, I will destroy you myself.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:14:12",
+    "chapter_seq": 14,
+    "quote": "Those nightly talks between Egwene and the Aes Sedai were a sore point for Rand.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:14:21",
+    "chapter_seq": 14,
+    "quote": "Why, Mistress Alys, you taken up collecting downcountry folk",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:14:21",
+    "chapter_seq": 14,
+    "quote": "No need for that, Master Andra.",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:14:22",
+    "chapter_seq": 14,
+    "quote": "Especially not them Whitecloaks",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:14:30",
+    "chapter_seq": 14,
+    "quote": "Welcome to the Stag and Lion.",
+    "supports": [
+     "k11"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX23",
+  "type": "comparison",
+  "question": "Compare Mat and Perrin.",
+  "book": "Jordan, Robert - Wheel of Time 01",
+  "book_id": "c3dce010ffd5078f",
+  "world": "the wheel of time",
+  "position": 31,
+  "position_label": "Chapter 31. Children of Shadow (chapter_seq 31)",
+  "progress": {
+   "reading": {
+    "c3dce010ffd5078f": 31
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Mat Cauthon and Perrin Aybara are Rand's closest friends from Emond's Field. Moiraine says the Dark One is after all three of them, and both had the same nightmare of a man killing a rat in Baerlon. In temperament they are opposites. Perrin is big, slow-spoken and careful, always afraid of hurting someone, and he prefers to think things all the way through. Mat thinks quickly and carelessly, is the village prankster (Nynaeve says he is always talking some mischief), and regularly drags his friends into trouble. In Shadar Logoth it was Mat who wanted treasure, and he secretly kept a ruby-hilted dagger from Mordeth's hoard, insisting that because he took it himself Moiraine's warnings don't count. Since then he has grown secretive and suspicious, trusting nobody, not even Thom, and he gripped the dagger as if he might use it. When he shouted Manetheren's ancient warcry, Moiraine said the old blood sings in him. Perrin's change is different. Travelling with Elyas, he finds he can sense and speak with wolves, and he dreads it as a taint. He has come to hate the axe he was once proud of. He took the lead in looking after Egwene and says he loves her, though not as Rand does. At this point Perrin has been captured with Egwene by the Whitecloaks, and because he killed two of the Children a gibbet awaits him in Amador. Mat is on the road to Caemlyn with Rand, after Thom turned to face a Myrddraal at Whitebridge.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Both are Rand's Emond's Field friends whom the Dark One is hunting, and both shared the Ba'alzamon nightmare of the rat in Baerlon.",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Temperament: Perrin is big, careful and deliberate, preferring to think things through; Mat thinks quickly and carelessly and lands his friends in trouble.",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Mat is the village prankster (the ghost-hounds tale); Nynaeve says he is always talking some mischief.",
+    "weight": "detail"
+   },
+   {
+    "id": "k4",
+    "fact": "Mat is drawn to treasure: he led the way in Shadar Logoth and secretly kept a ruby-hilted dagger from Mordeth's hoard, claiming Moiraine's warnings don't apply since he took it himself.",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "Mat has become secretive and distrustful, trusting no one (not even Thom), and even gripped the dagger as if to use it on Thom.",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Mat shouted Manetheren's ancient warcry in the Old Tongue, and Moiraine said the old blood still sings.",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "Perrin has discovered, through Elyas, that he can sense and talk with wolves.",
+    "weight": "core"
+   },
+   {
+    "id": "k8",
+    "fact": "Perrin feels tainted by the wolf link and has come to hate the axe he was once proud of.",
+    "weight": "detail"
+   },
+   {
+    "id": "k9",
+    "fact": "Perrin took the lead in protecting Egwene after the Arinelle and says he loves her.",
+    "weight": "detail"
+   },
+   {
+    "id": "k10",
+    "fact": "Now Perrin and Egwene are prisoners of the Whitecloaks and Perrin, having killed two Children, faces a gibbet in Amador; Mat is on the road to Caemlyn with Rand after Thom stayed behind to fight a Myrddraal at Whitebridge.",
+    "weight": "core"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Perrin's eyes turn yellow, like a wolf's.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:39:17",
+    "revealed_label": "Chapter 39. Rescue (chapter_seq 39)",
+    "revealed_quote": "the whites of your eyes aren't yellowed, just the irises"
+   },
+   {
+    "claim": "Mat's dagger carries the taint of Mashadar and makes him gravely ill.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:42:18",
+    "revealed_label": "Chapter 42. Old Friends, and New Threats (chapter_seq 42)",
+    "revealed_quote": "I felt the evil of it when I laid eyes on him, the touch of Mashadar"
+   },
+   {
+    "claim": "Mordeth gave Mat the dagger (Mat took it from the trove himself).",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "c3dce010ffd5078f:14:12",
+    "chapter_seq": 14,
+    "quote": "The Dark One is after you three, one or all",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:16:7",
+    "chapter_seq": 16,
+    "quote": "Did he kill a rat?",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:16:22",
+    "chapter_seq": 16,
+    "quote": "And Perrin, I suppose.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:9",
+    "chapter_seq": 21,
+    "quote": "he really did prefer to think things all the way through if he could",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:21:9",
+    "chapter_seq": 21,
+    "quote": "Quick thinking, careless thinking, had put Mat into hot water one time after another",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:3:3",
+    "chapter_seq": 3,
+    "quote": "that some farmers had seen ghost hounds, breathing fire and running through the woods",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:20",
+    "chapter_seq": 20,
+    "quote": "He's always talking some mischief or other",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:20:8",
+    "chapter_seq": 20,
+    "quote": "Look at where we are. A ruined city. Treasure.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:25:19",
+    "chapter_seq": 25,
+    "quote": "Mordeth didn't give it to me. I took it, so Moiraine's warnings about his gifts don't count.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:25:20",
+    "chapter_seq": 25,
+    "quote": "Not Domon, not Thom, not anybody.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:27:25",
+    "chapter_seq": 27,
+    "quote": "Rand realized with a shock that he was gripping the dagger from Shadar Logoth, maybe even ready to use it.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:19:16",
+    "chapter_seq": 19,
+    "quote": "The ancient warcry of Manetheren, and the warcry of its last king.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:19:16",
+    "chapter_seq": 19,
+    "quote": "The old blood still sings.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:24:20",
+    "chapter_seq": 24,
+    "quote": "They've heard of other men who can talk to wolves, but you're the first they've ever met besides me.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:30:12",
+    "chapter_seq": 30,
+    "quote": "Waiting for me to admit I feel the wolves.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:30:12",
+    "chapter_seq": 30,
+    "quote": "What are you? Tainted, the Light blind me! Cursed!",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:31:0",
+    "chapter_seq": 31,
+    "quote": "He hated it. He was ashamed of how proud he had been of the axe back in Emond's Field.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:23:8",
+    "chapter_seq": 23,
+    "quote": "If he was the leader, it was time to start leading.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:31:0",
+    "chapter_seq": 31,
+    "quote": "I don't despise her, I love her.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:31:24",
+    "chapter_seq": 31,
+    "quote": "You killed two of the Children.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:31:24",
+    "chapter_seq": 31,
+    "quote": "For you, I fear, a gibbet waits in Amador.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:27:33",
+    "chapter_seq": 27,
+    "quote": "Not after them, but toward the Myrddraal.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:27:36",
+    "chapter_seq": 27,
+    "quote": "started down the road toward Caemlyn. He heard Mat muttering",
+    "supports": [
+     "k10"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "MX24",
+  "type": "interpretive",
+  "question": "Is Moiraine trustworthy?",
+  "book": "Jordan, Robert - Wheel of Time 01",
+  "book_id": "c3dce010ffd5078f",
+  "world": "the wheel of time",
+  "position": 29,
+  "position_label": "Chapter 29. Footprints in Air (chapter_seq 29)",
+  "progress": {
+   "reading": {
+    "c3dce010ffd5078f": 29
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "The text gives grounds on both sides. In her favour, on Winternight she and Lan ran through Emond's Field shouting warnings and fought the Trollocs. She called down ball lightning, and the Mayor says there would be no village left without them. She Healed Tam's Trolloc wound when Rand begged her, and what she told him checked out: only the boys' farms had been singled out. Again and again she has protected the party at great cost to herself, cloaking the Taren in fog and raising a wall of fire that left her near collapse. She says plainly that she opposes whatever the Dark One wants and that the world will be overrun if the boys are not found. Even Nynaeve sees that her sympathy for the frightened people of Whitebridge is genuine. Against that, Tam warns that Aes Sedai do not lie outright but that the truth they tell is not always the truth you think it is. Moiraine explains almost nothing, deflects Nynaeve's questions, and gave the boys coins as an innocent-seeming 'token' that turned out to let her track them. She is ruthless when it serves her purpose. She told the boys she would destroy them herself before letting the Dark One have them, she put finding the boys ahead of searching for Egwene, and she will not easily give up young women with Egwene's ability. Rand is unsure how far to trust her, and Nynaeve suspects 'filthy Aes Sedai plots'. On balance, she seems sincere in fighting the Dark One and has protected them, but her loyalty is to that fight rather than to them, and she shapes and withholds the truth.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "On Winternight she and Lan warned Emond's Field and fought off the Trollocs; she called down ball lightning, and the Mayor says the village would not have survived without them.",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "She Healed Tam's Trolloc wound at Rand's plea.",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "What she told them checked out, e.g. that only the boys' farms were singled out.",
+    "weight": "detail"
+   },
+   {
+    "id": "k4",
+    "fact": "She has repeatedly protected the party at great personal cost (the fog over the Taren, the wall of fire after which she nearly collapsed).",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "She professes to oppose the Dark One: 'Whatever the Dark One wants, I oppose', and believes the world will be overrun if the boys are not found.",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Tam warns that Aes Sedai do not lie outright, but the truth they tell is not always the truth you think it is.",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "She is ruthless: she would destroy the boys herself rather than let the Dark One have them, and puts the boys ahead of searching for Egwene.",
+    "weight": "core"
+   },
+   {
+    "id": "k8",
+    "fact": "She is secretive: she refuses to explain her actions and deflects Nynaeve's questions.",
+    "weight": "core"
+   },
+   {
+    "id": "k9",
+    "fact": "The coins she gave the boys as a 'token' turned out to let her track them.",
+    "weight": "detail"
+   },
+   {
+    "id": "k10",
+    "fact": "Others distrust her: Rand is unsure how far to trust her, and Nynaeve suspects Aes Sedai plots and fears Moiraine means to claim her too.",
+    "weight": "detail"
+   },
+   {
+    "id": "k11",
+    "fact": "Nynaeve sees that Moiraine's sympathy for the frightened people of Whitebridge appears genuine.",
+    "weight": "detail"
+   },
+   {
+    "id": "k12",
+    "fact": "A balanced verdict: she seems sincere in fighting the Dark One and has protected them, but her loyalty is to that fight rather than to them personally, and she withholds and shapes the truth.",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Interpretive: the answer should weigh both sides rather than give a flat yes or no; credit any verdict that recognises both her real protection and her secrecy and ruthlessness."
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Moiraine finds Rand and Mat in Caemlyn and draws the dagger's taint out of Mat.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:42:18",
+    "revealed_label": "Chapter 42. Old Friends, and New Threats (chapter_seq 42)",
+    "revealed_quote": "It is a wonder you got this far, carrying this."
+   },
+   {
+    "claim": "Moiraine learns Rand can channel and does not take him to be gentled, calling him ta'veren.",
+    "why": "spoiler",
+    "revealed_at": "c3dce010ffd5078f:53:7",
+    "revealed_label": "Chapter 53. Neither Beginning Nor End (chapter_seq 53)",
+    "revealed_quote": "Perhaps the Pattern has not finished with you."
+   },
+   {
+    "claim": "Moiraine is a Darkfriend.",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "c3dce010ffd5078f:8:15",
+    "chapter_seq": 8,
+    "quote": "Why, she called ball lightning out of a clear night sky",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:8:15",
+    "chapter_seq": 8,
+    "quote": "as if there would be any village at all left without them",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:9:9",
+    "chapter_seq": 9,
+    "quote": "It is done, Rand.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:10:11",
+    "chapter_seq": 10,
+    "quote": "Master al'Vere said she was telling the truth about only two farms being attacked.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:19:13",
+    "chapter_seq": 19,
+    "quote": "Abruptly Moiraine wavered and would have fallen had Lan not leaped from his horse to catch her.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:13:11",
+    "chapter_seq": 13,
+    "quote": "There are not ten women in Tar Valon who could do that unaided.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:14:12",
+    "chapter_seq": 14,
+    "quote": "Whatever the Dark One wants, I oppose",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:22:5",
+    "chapter_seq": 22,
+    "quote": "The whole world will be overrun in five if we do not find those boys",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:10:11",
+    "chapter_seq": 10,
+    "quote": "They don't lie, not right out, but the truth an Aes Sedai tells you is not always the truth you think it is.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:14:12",
+    "chapter_seq": 14,
+    "quote": "Before I let the Dark One have you, I will destroy you myself.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:22:20",
+    "chapter_seq": 22,
+    "quote": "It is them the Dark One wants, not her.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:13:12",
+    "chapter_seq": 13,
+    "quote": "if I explained my every action to you, I would have no time for anything else",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:29:0",
+    "chapter_seq": 29,
+    "quote": "Moiraine would not tell her anything!",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:3:15",
+    "chapter_seq": 3,
+    "quote": "There is a bond between us now.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:22:19",
+    "chapter_seq": 22,
+    "quote": "So long as they are alive and have those coins in their possession, I will be able to find them.",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:15:8",
+    "chapter_seq": 15,
+    "quote": "he was still not too sure how far they could trust Moiraine, or Lan",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:22:7",
+    "chapter_seq": 22,
+    "quote": "What filthy Aes Sedai plots are you planning to use them",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:29:12",
+    "chapter_seq": 29,
+    "quote": "Am I one of those young women you won't give up?",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:29:6",
+    "chapter_seq": 29,
+    "quote": "she gave sympathy, and to Nynaeve's surprise it appeared genuine",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:22:20",
+    "chapter_seq": 22,
+    "quote": "I fight against the Dark One, and for now that sets my path.",
+    "supports": [
+     "k12"
+    ]
+   },
+   {
+    "chunk_id": "c3dce010ffd5078f:29:12",
+    "chapter_seq": 29,
+    "quote": "I do not easily give up young women with that much ability once I have found them.",
+    "supports": [
+     "k7",
+     "k12"
+    ]
+   }
+  ]
+ }
+]

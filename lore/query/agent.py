@@ -19,6 +19,7 @@ from lore.inference.ollama import OllamaProvider
 from lore.ingest.registry import book_rows, list_books
 from lore.query import deep as deep_module
 from lore.query import recap as recap_module
+from lore.query import storymap as storymap_module
 from lore.query import scene as scene_module
 from lore.query import visible as visible_module
 from lore.query import processing as processing_module
@@ -490,7 +491,7 @@ def _retrieval(plan) -> list:
 
 
 async def _parts(question, vector, models: QueryModels, kuzu,
-                 book_ids: Collection[str] | None = None, history=None):
+                 book_ids: Collection[str] | None = None, history=None, position=None):
     """(retrieval part, its vector) pairs, whether decomposition succeeded, and
     the Plan (each part's kind and lenses, and the planned depth). The plan is
     None when decomposition did not run or failed: every part is then factual
@@ -515,8 +516,10 @@ async def _parts(question, vector, models: QueryModels, kuzu,
                 "MATCH (b:Book) RETURN b.id, b.title")
                 if row[1] and row[0] in book_ids})
         # `history` only when given: a decomposer call without it is unchanged.
+        # `history` and `position` only when given: a call without them is unchanged.
         planned = await decompose_plan(question, models.decompose, book_titles=graphed,
-                                       **({"history": history} if history else {}))
+                                       **({"history": history} if history else {}),
+                                       **({"position": position} if position else {}))
     decomposed = planned is not None
     rparts = _retrieval(planned)
     asked = planned.standalone if planned is not None and planned.standalone else question
@@ -529,6 +532,13 @@ async def _parts(question, vector, models: QueryModels, kuzu,
         vectors.update(zip(fresh, await models.embed([QUERY_PREFIX + p for p in fresh])))
     return ([(part, vectors[part]) for part in parts], decomposed, planned,
             (asked, vectors[asked]))
+
+
+def _reading_place(scopes: list[Scope]) -> str | None:
+    """Where the reader is ("up to chapter 9 (Heading) of <book>"), for the
+    decomposer (decompose.POSITION_AWARE); None with no reading position."""
+    places = [s.position.place() for s in scopes if s.position is not None]
+    return "; ".join(places) or None
 
 
 # The check step's detail when its verdicts were not applied: the call
@@ -650,6 +660,24 @@ async def _deep(conn, kuzu, lance, question, models, vector, plan, scopes, neare
         vector=vector, plan=plan, named_ids=ctx.named_in_question, book_names=ctx.book_names,
         book_ids=visible_module.restrict(scope.books, named) if named else None,
         on_event=on_event)
+
+
+async def _storymap(conn, kuzu, lance, question, models, vector, scopes, nearest, titles,
+                    books, on_event, kind: str = "factual") -> Answer | None:
+    """The story-map answer (storymap.py), or None when it does not apply: the
+    question is about more than one world (or none near it), or the story map
+    path found nothing to write. The caller then answers in the ordinary way."""
+    live = [si for si in range(len(scopes))
+            if max((_cosine(row) for row in nearest[(si, tuple(vector))]),
+                   default=float("-inf")) >= RELEVANCE_FLOOR]
+    if len(live) != 1:
+        return None
+    scope = scopes[live[0]]
+    ctx = _scope_context(scope, kuzu, question, titles)
+    named = books_named(question, ctx.titles)
+    return await storymap_module.answer_storymap(
+        conn, kuzu, lance, question, models, scope=scope, titles=ctx.titles, books=books,
+        named_ids=ctx.named_in_question, book_ids=named or None, kind=kind, on_event=on_event)
 
 
 async def _recap(conn, kuzu, lance, question, models, vector, recap, scopes, nearest, titles,
@@ -825,7 +853,8 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
     emit(on_event, "step", name="split", state="start", part=None, detail=None)
     parts, decomposed, plan, (asked, asked_vector) = await _parts(
         question, vector, models, kuzu, union(scopes),
-        history=history if decompose_module.FOLLOWUPS else None)
+        history=history if decompose_module.FOLLOWUPS else None,
+        position=_reading_place(scopes) if decompose_module.POSITION_AWARE else None)
     if asked != question:
         # A follow-up, rewritten to stand alone: from here on it is the question.
         question, vector = asked, asked_vector
@@ -863,6 +892,19 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
                                 scopes, nearest, titles, books, on_event)
         if recapped is not None:
             return recapped
+    if storymap_module.STORY_MAP:
+        # The whole visible story, read once, then written up as the arcs that
+        # answer the question: for a judgement or a comparison, the grounds on
+        # each side and a position; plain models: it announces its own steps.
+        # A lookup of one datum goes the ordinary way, decided from its words
+        # before anything of the map is built or asked.
+        kind = storymap_module.question_kind(
+            question, [p.kind for p in plan.parts] if plan is not None else [])
+        if storymap_module.maps(question, kind):
+            mapped = await _storymap(conn, kuzu, lance, question, plain_models, vector,
+                                     scopes, nearest, titles, books, on_event, kind=kind)
+            if mapped is not None:
+                return mapped
     if decompose_module.DEEP and depth == "deep" and not shaped_plan:
         deeper = await _deep(conn, kuzu, lance, question, plain_models, vector, plan,
                              scopes, nearest, titles, books, on_event)

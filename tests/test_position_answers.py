@@ -115,6 +115,7 @@ async def test_a_book_of_unknown_order_joins_only_when_marked_read(config):
     assert "MARK-hb3" in prompt_of(calls) and {"w_pip", "w_lan"} <= {s.id for s in answer.seeds}
 
 
+@pytest.mark.usefixtures("ordinary_pipeline")  # pins the ordinary pipeline, which this tests
 async def test_the_timeline_and_graph_evidence_are_cut_at_the_position(config):
     position(config, chapter=2)
     _answer, calls = await ask(config)

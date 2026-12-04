@@ -35,6 +35,7 @@ from typing import Sequence
 
 from lore.query import decompose
 from lore.query.models import ProseSentence
+from lore.query.sentences import SENTENCE_END
 
 # A reading per interpretive part is the short answer. Before the check a part
 # may have a spare (the check may drop the first); after it, one is kept.
@@ -291,7 +292,7 @@ INTERPRETIVE_WORDING = re.compile(
     r"|\bstands?\s+out\b|\bon\s+balance\b|\bperhaps\b"
     r"|\bevidence\s+(?:is|leans|points)\b|\bi\s+would\s+say\b", re.I)
 
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z“\"'])")
+_SENTENCE_END = SENTENCE_END  # lore/query/sentences.py
 
 
 def _single(text: str) -> bool:

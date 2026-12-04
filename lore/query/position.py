@@ -25,16 +25,21 @@ class Position:
     title: str
     series: str | None  # set only when the book's order within it is known
     series_index: float | None
-    chapter: int
+    chapter: int  # chapter_seq: the order, never shown
     seq: int
+    # The chapter as the book numbers it (BookInfo.chapter_number), None outside
+    # the story; what a label shows.
+    number: int | None = None
 
     def label(self, detail: bool = False) -> str:
-        """"Title, book 2 of Series, chapter 5"; `detail` adds the chunk's
-        place in the chapter, so two facts of one chapter can be ordered."""
+        """"Title, book 2 of Series, chapter 5", the chapter as the book numbers
+        it (none for front or back matter); `detail` adds the chunk's place in
+        the chapter, so two facts of one chapter can be ordered."""
         parts = [self.title]
         if self.series is not None and self.series_index is not None:
             parts.append(f"book {self.series_index:g} of {self.series}")
-        parts.append(f"chapter {self.chapter}")
+        if self.number is not None:
+            parts.append(f"chapter {self.number}")
         if detail:
             parts.append(f"passage {self.seq + 1} in the chapter")
         return ", ".join(parts)
@@ -57,6 +62,14 @@ class StoryOrder:
         shown = "; ".join(", ".join(u) + (" (in that order)" if len(u) > 1 else "")
                           for u in self.units)
         return f"Relative story order is unknown between: {shown}."
+
+
+def chapter_words(books: Mapping[str, BookInfo] | None, book_id: str, chapter_seq: int) -> str:
+    """", chapter N" with the book's own chapter number, "" outside the story;
+    the chapter_seq for a book known only by title."""
+    info = (books or {}).get(book_id)
+    number = info.chapter_number(chapter_seq) if info is not None else chapter_seq
+    return f", chapter {number}" if number is not None else ""
 
 
 def _series_key(series: str | None) -> str:
@@ -113,7 +126,8 @@ def order_passages(passages: Iterable[Passage],
             n=passage.n, book_id=passage.book_id, title=b.title,
             series=b.series.strip() if usable and b.series else None,
             series_index=b.series_index if usable else None,
-            chapter=passage.chapter_seq, seq=_seq(passage.chunk_id))
+            chapter=passage.chapter_seq, seq=_seq(passage.chunk_id),
+            number=b.chapter_number(passage.chapter_seq))
     ordered = sorted(positions.values(), key=lambda q: (
         rank[q.book_id], position_in_run[q.book_id], q.chapter, q.seq, q.n))
     return StoryOrder(ordered=ordered, positions=positions,

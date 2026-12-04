@@ -510,3 +510,7 @@ async def test_no_clear_verdict_stays_and_the_sections_openings_follow_it(config
     reading = Prose(sentences=[S("Fact one.", [1]), S("Fact two.", [2])])
     answer, events = await ask(config, LensModels(ONE_PART, reading, quotes=QUOTE_OF))
     assert answer.short_answer[0].text == interpret.NO_VERDICT_LINE
+
+
+# These test the paths the story map stands in front of (conftest).
+pytestmark = pytest.mark.usefixtures("ordinary_pipeline")

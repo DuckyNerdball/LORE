@@ -25,6 +25,17 @@ class BookInfo:
     title: str
     series: str | None = None
     series_index: float | None = None
+    # (chapter_seq, the book's own chapter number) for each story chapter, the
+    # reader's numbering (front matter not counted; registry.story_chapters).
+    # Empty when unknown: a chapter is then named by its chapter_seq.
+    chapters: tuple[tuple[int, int], ...] = ()
+
+    def chapter_number(self, chapter_seq: int) -> int | None:
+        """The chapter as the reader counts it; None for a section outside the
+        story (front or back matter); chapter_seq itself when nothing is known."""
+        if not self.chapters:
+            return chapter_seq
+        return dict(self.chapters).get(int(chapter_seq))
 
 
 @dataclass(frozen=True)

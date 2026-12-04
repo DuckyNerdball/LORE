@@ -1,0 +1,4020 @@
+[
+ {
+  "id": "RV1",
+  "type": "everything-so-far",
+  "question": "tell me everything we know about hermine (currently mme danglars) so far",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 73,
+  "position_label": "Chapter 68. A Summer Ball (chapter_seq 73)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 73
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Hermine, born de Servieux, was a young widow, Madame de Nargonne, when she became Villefort's lover. She lived at the house at Auteuil, which belonged to Villefort's father-in-law, M. de Saint-Méran, and was known there only as 'the Baroness'. There, in the red damask room, she gave birth to Villefort's child. The baby seemed dead, so Villefort put it in a chest and buried it in the garden that night. As he was burying it, Bertuccio, a Corsican who had sworn a vendetta against him over his brother's murder, stabbed him. Bertuccio dug up the chest, found the new-born boy still warm and brought him back to life. He left the child at the foundling hospital with half of the linen it was wrapped in, which was marked with an H and an N under a baron's coronet: her own initial and her first husband's name. His sister-in-law Assunta later reclaimed the boy and raised him in Corsica as Benedetto. Benedetto grew up vicious, tortured Assunta for her money and vanished. That child is now in Paris as 'Andrea Cavalcanti': Bertuccio recognised him at the Count's dinner, and Caderousse calls him Benedetto. Madame Danglars does not know this.\n\nThe secret has come back to her through the Count of Monte Cristo. He bought the Auteuil house, showed his guests the red room and the hidden staircase, and claimed that his workmen had dug up a newly born infant's skeleton in a box under the trees. She fainted, and Bertuccio recognised her as 'the woman of the garden'. The next day Villefort told her in his office that nothing had been found and that the child may have lived. A baby with the H-marked linen was brought to the hospital that night and claimed six months later by a woman who was lost at Châlons. He believes Monte Cristo knows their secret.\n\nHer marriage is hollow. Danglars says they have not been husband and wife for four years. He hints that her first husband died of grief on finding her six months pregnant after a nine months' absence, and he names Villefort among the men who 'trembled' before him. She is Lucien Debray's lover and speculates on his political news. A false telegraph report about Don Carlos, which the Count had bribed a signalman to send, cost Danglars 700,000 francs, and he now demands that she pay a share. Danglars now prefers Andrea Cavalcanti to Albert de Morcerf as a husband for their daughter Eugénie.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Before marrying Danglars she was a young widow, Madame de Nargonne (born Hermine de Servieux), and Villefort's secret lover",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "She gave birth to Villefort's child at the house at Auteuil (Saint-Méran's house, in the red damask room)",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Villefort thought the baby dead, put it in a chest and buried it in the garden; it was in fact alive",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Bertuccio, pursuing a vendetta against Villefort, stabbed him as he buried it, dug up the chest and revived the baby",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "Bertuccio left the boy at the foundling hospital with half the linen marked H and N under a baron's coronet; Assunta reclaimed him and raised him as Benedetto",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "That child, Benedetto, is now passing as 'Andrea Cavalcanti'",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Inferred: no single sentence says Andrea is Madame Danglars's son. Bertuccio's story makes the buried baby Benedetto, Bertuccio and Caderousse both name Andrea Benedetto, and Villefort's talk with Madame Danglars makes the baby hers. A flat statement counts as covered if it is framed as what the reader can put together; a hedged one ('apparently', 'it seems') counts too. Saying that Madame Danglars knows it is a false claim."
+   },
+   {
+    "id": "k7",
+    "fact": "At the Count's dinner at Auteuil he claimed an infant's skeleton had been dug up in the garden; she fainted, and Bertuccio recognised her as the woman of the garden",
+    "weight": "core"
+   },
+   {
+    "id": "k8",
+    "fact": "Villefort then told her nothing had been found, the child may be alive (claimed from the hospital by a woman lost at Châlons), and Monte Cristo must know their secret",
+    "weight": "core"
+   },
+   {
+    "id": "k9",
+    "fact": "Benedetto grew up vicious and tortured his foster mother Assunta for her money",
+    "weight": "detail"
+   },
+   {
+    "id": "k10",
+    "fact": "Danglars hints that her first husband, M. de Nargonne, died of grief on finding her six months pregnant after a nine months' absence, and names Villefort",
+    "weight": "detail"
+   },
+   {
+    "id": "k11",
+    "fact": "She is estranged from Danglars, is Lucien Debray's lover and speculates on his news; a false report about Don Carlos cost Danglars 700,000 francs and he demands she share the loss",
+    "weight": "detail"
+   },
+   {
+    "id": "k12",
+    "fact": "The false Don Carlos report was the Count's doing: he bribed a telegraph signalman",
+    "weight": "detail",
+    "inferred": true,
+    "grading_note": "Inferred, but close to explicit: the Count bribes the signalman, the false telegram reaches the minister, Debray rushes to the baroness, and the Count remarks on his twenty-five-thousand-franc discovery; no sentence says outright that the Count caused Danglars's loss. Accept a flat or hedged statement."
+   },
+   {
+    "id": "k13",
+    "fact": "Danglars prefers Andrea Cavalcanti to Albert de Morcerf as a husband for their daughter Eugénie",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Madame Danglars knows, or suspects, that Andrea Cavalcanti is her son",
+    "why": "false"
+   },
+   {
+    "claim": "The infant's skeleton really was found in the garden / the child died",
+    "why": "false"
+   },
+   {
+    "claim": "Andrea (Benedetto) declares in court that his father is M. de Villefort",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:117:6",
+    "revealed_label": "Chapter 110. The Indictment (chapter_seq 117)",
+    "revealed_quote": "my father is named M. de Villefort"
+   },
+   {
+    "claim": "Benedetto murders Caderousse",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:89:0",
+    "revealed_label": "Chapter 83. The Hand of God (chapter_seq 89)",
+    "revealed_quote": "“Yes; it was Benedetto.”"
+   },
+   {
+    "claim": "Danglars or Bertuccio is the child's father",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:30:11",
+    "chapter_seq": 30,
+    "quote": "a widow, a Madame de Nargonne, daughter of M. de Servieux, the king’s chamberlain",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:59:0",
+    "chapter_seq": 59,
+    "quote": "signed “Baronne Danglars, née Hermine de Servieux.”",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:8",
+    "chapter_seq": 72,
+    "quote": "When I returned to Paris, I learned that you, the widow of M. de Nargonne, had married M. Danglars.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:17",
+    "chapter_seq": 72,
+    "quote": "did you ever reveal to anyone our connection?",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:8",
+    "chapter_seq": 48,
+    "quote": "The house belonged, as the concierge informed your excellency, to M. de Saint-Méran, Villefort’s father-in-law.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:9",
+    "chapter_seq": 48,
+    "quote": "it was reported to be let to a young widow, known only by the name of ‘the Baroness.’",
+    "supports": [
+     "k1",
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:7",
+    "chapter_seq": 72,
+    "quote": "You recollect that sad night, when you were half-expiring on that bed in the red damask room, while I, scarcely less agitated than you, awaited your delivery.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:6",
+    "chapter_seq": 72,
+    "quote": "that poor innocent offspring of mine, which I never even kissed",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:7",
+    "chapter_seq": 72,
+    "quote": "The child was born, was given to me—motionless, breathless, voiceless; we thought it dead.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:7",
+    "chapter_seq": 72,
+    "quote": "I placed it in the chest, which was to take the place of a coffin; I descended to the garden, I dug a hole, and then flung it down in haste.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:14",
+    "chapter_seq": 72,
+    "quote": "you buried my child alive?",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:7",
+    "chapter_seq": 48,
+    "quote": "From this moment I declare the vendetta against you",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:12",
+    "chapter_seq": 48,
+    "quote": "I rushed on him and plunged my knife into his breast",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:13",
+    "chapter_seq": 48,
+    "quote": "In a second I had disinterred the box",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:13",
+    "chapter_seq": 48,
+    "quote": "at the expiration of a quarter of an hour, it began to breathe, and cried feebly",
+    "supports": [
+     "k3",
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:14",
+    "chapter_seq": 48,
+    "quote": "after having taken the precaution of cutting the linen in two pieces",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:15",
+    "chapter_seq": 48,
+    "quote": "An H and an N, surmounted by a baron’s coronet.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:16",
+    "chapter_seq": 72,
+    "quote": "Monsieur de Nargonne was a baron, and my name is Hermine.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:18",
+    "chapter_seq": 48,
+    "quote": "had set off for Paris, and had reclaimed it.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:15",
+    "chapter_seq": 48,
+    "quote": "have called it Benedetto",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:67:14",
+    "chapter_seq": 67,
+    "quote": "“Benedetto?” he muttered; “fatality!”",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:5",
+    "chapter_seq": 69,
+    "quote": "do you understand, Master Benedetto?",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:68:13",
+    "chapter_seq": 68,
+    "quote": "found a box, or rather, the iron-work of a box, in the midst of which was the skeleton of a newly born infant.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:68:11",
+    "chapter_seq": 68,
+    "quote": "Here Madame Danglars, instead of being calmed by the soft picture, uttered a groan and fainted.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:67:13",
+    "chapter_seq": 67,
+    "quote": "“The woman of the garden!—she that was enceinte—she who was walking while she waited for——”",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:6",
+    "chapter_seq": 72,
+    "quote": "found neither skeleton nor chest, because neither of them was there!",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:14",
+    "chapter_seq": 72,
+    "quote": "the child was, perhaps, alive, and the assassin may have saved it!",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:16",
+    "chapter_seq": 72,
+    "quote": "A woman, about six months after, came to claim it with the other half of the napkin.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:16",
+    "chapter_seq": 72,
+    "quote": "They traced her to Châlons, and there they lost her.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:15",
+    "chapter_seq": 72,
+    "quote": "it is he who is in possession of our secret.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:15",
+    "chapter_seq": 49,
+    "quote": "“‘Put her to torture and she’ll soon tell us where her money is. ’",
+    "supports": [
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:70:17",
+    "chapter_seq": 70,
+    "quote": "died of grief or anger at finding, after an absence of nine months, that you had been enceinte six.",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:70:15",
+    "chapter_seq": 70,
+    "quote": "there is none of your friends, from M. de Villefort to M. Debray, who has not trembled before me.",
+    "supports": [
+     "k10",
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:70:12",
+    "chapter_seq": 70,
+    "quote": "during the last four years that we have ceased to be husband and wife",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:70:12",
+    "chapter_seq": 70,
+    "quote": "you take a fancy to study diplomacy with the minister’s secretary",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:70:10",
+    "chapter_seq": 70,
+    "quote": "by this false report I have lost 700,000 francs.",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:70:10",
+    "chapter_seq": 70,
+    "quote": "the fourth of 700,000 francs is 175,000 francs.",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:66:11",
+    "chapter_seq": 66,
+    "quote": "Here are ten thousand more francs",
+    "supports": [
+     "k12"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:66:12",
+    "chapter_seq": 66,
+    "quote": "Five minutes after the new telegram reached the minister, Debray had the horses put to his carriage, and drove to Danglars’ house.",
+    "supports": [
+     "k11",
+     "k12"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:66:12",
+    "chapter_seq": 66,
+    "quote": "she ran to her husband, who immediately hastened to his agent, and ordered him to sell at any price",
+    "supports": [
+     "k11"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:66:13",
+    "chapter_seq": 66,
+    "quote": "I have just made a discovery for twenty-five thousand francs",
+    "supports": [
+     "k12"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:71:13",
+    "chapter_seq": 71,
+    "quote": "“I prefer M. Andrea Cavalcanti to M. Albert de Morcerf.”",
+    "supports": [
+     "k13"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:58:27",
+    "chapter_seq": 58,
+    "quote": "he bowed to the baroness and her daughter",
+    "supports": [
+     "k13"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "RV2",
+  "type": "who-really",
+  "question": "Who is the Count of Monte Cristo really?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 73,
+  "position_label": "Chapter 68. A Summer Ball (chapter_seq 73)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 73
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "He is Edmond Dantès. Dantès was the young Marseilles sailor whom Danglars, Fernand and Villefort sent to the Château d'If in 1815. After fourteen years he escaped by sewing himself into the sack meant for the dead Abbé Faria and being thrown into the sea. He then found the Spada treasure that Faria had left him on the island of Monte Cristo. Since then he has worked under several names. As Lord Wilmore he bought his father's old house in Marseilles. As an abbé, the Abbé Busoni, he drew the story of the betrayal out of Caderousse at the Pont du Gard inn and gave him a diamond; the same Busoni later recommended Bertuccio as the Count's steward. As the clerk of Thomson & French and as 'Sinbad the Sailor' he saved Morrel from ruin. Watching Morrel's rescue, he declared that he would now take the god of vengeance's power to punish the wicked. 'Sinbad' is also the name he gave Franz in the grotto on Monte Cristo, and Franz knows the Count to be that man. In Paris he has made himself part of the lives of the men who ruined him: Danglars the banker, Fernand (now Count de Morcerf) and Villefort, the King's attorney. He is quietly working against them, for example with the infant's skeleton story at Auteuil, the false telegraph report that cost Danglars dearly, and his hint that Danglars should ask Yanina about Fernand. Mercédès turned pale on meeting him, and he turned paler still when Maximilian told him that Morrel's last words were 'it was Edmond Dantès'.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "He is Edmond Dantès, the sailor betrayed and imprisoned in the Château d'If",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Inferred: before this point the narration never says 'the Count is Edmond Dantès'. It shows Dantès taking the Monte Cristo treasure and using the name Lord Wilmore, the Count calling himself Sinbad, and the Count's reactions to Mercédès and to Morrel's dying words. A flat statement is fine and expected (the reader has been shown it); a hedged one counts as covered too. Grade it missing only if the answer does not make the identification at all."
+   },
+   {
+    "id": "k2",
+    "fact": "Dantès escaped after fourteen years by taking Faria's place in the burial sack and being thrown into the sea",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "He found the Spada treasure Faria had told him of on the island of Monte Cristo",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "As Lord Wilmore he bought his father's old house in Marseilles",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "He was the Abbé Busoni who drew the betrayal story out of Caderousse and gave him the diamond; Busoni also sent Bertuccio to the Count",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Inferred: the abbé murmurs 'Oh, Faria, Faria' and knows Dantès's history; the narration never says 'the abbé was Dantès'. Accept a flat or hedged statement."
+   },
+   {
+    "id": "k6",
+    "fact": "As the Thomson & French clerk and 'Sinbad the Sailor' he saved Morrel; the Count is the Sinbad Franz met on Monte Cristo",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Inferred from the letters signed Sinbad, Franz's recognition and Albert's remark; accept flat or hedged."
+   },
+   {
+    "id": "k7",
+    "fact": "After rewarding Morrel he vowed to punish the wicked",
+    "weight": "core"
+   },
+   {
+    "id": "k8",
+    "fact": "In Paris he is close to and working against Danglars, Fernand (Morcerf) and Villefort, the men who ruined Dantès",
+    "weight": "core"
+   },
+   {
+    "id": "k9",
+    "fact": "Mercédès turned pale on meeting him; Morrel's dying words 'it was Edmond Dantès' made him pale",
+    "weight": "detail"
+   },
+   {
+    "id": "k10",
+    "fact": "He also set up the false Cavalcantis through letters signed Busoni and Sinbad/Wilmore",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Mercédès calls him 'Edmond' to his face / he admits to her who he is",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:95:1",
+    "revealed_label": "Chapter 89. The Night (chapter_seq 95)",
+    "revealed_quote": "Edmond, it is not Madame de Morcerf who is come to you, it is Mercédès."
+   },
+   {
+    "claim": "The Count is the Abbé Faria, or Faria is still alive",
+    "why": "false"
+   },
+   {
+    "claim": "Lord Wilmore and the Abbé Busoni are real, separate people (stated as fact rather than as what the Count tells others)",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:30:6",
+    "chapter_seq": 30,
+    "quote": "Oh, Faria, Faria, how well did you judge men and things!",
+    "supports": [
+     "k1",
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:25:7",
+    "chapter_seq": 25,
+    "quote": "he had waited fourteen years for his liberty",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:23:2",
+    "chapter_seq": 23,
+    "quote": "getting inside the sack, placed himself in the posture in which the dead body had been laid",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:23:8",
+    "chapter_seq": 23,
+    "quote": "Dantès had been flung into the sea",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:21:0",
+    "chapter_seq": 21,
+    "quote": "this paper is my treasure, of which, from this day forth, one-half belongs to you.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:27:12",
+    "chapter_seq": 27,
+    "quote": "In the first, blazed piles of golden coin",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:28:14",
+    "chapter_seq": 28,
+    "quote": "under the name of Lord Wilmore (the name and title inscribed on his passport), purchased the small dwelling",
+    "supports": [
+     "k1",
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:19",
+    "chapter_seq": 30,
+    "quote": "Here, my friend, take this diamond, it is yours.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:47:6",
+    "chapter_seq": 47,
+    "quote": "he sent you to me, with a letter of recommendation",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:11",
+    "chapter_seq": 34,
+    "quote": "“Sinbad the Sailor.”",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:33:7",
+    "chapter_seq": 33,
+    "quote": "in all, 287,500 francs.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:24",
+    "chapter_seq": 34,
+    "quote": "“Jacopo, Jacopo, Jacopo!”",
+    "supports": [
+     "k1",
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:35:25",
+    "chapter_seq": 35,
+    "quote": "I am generally called ‘Sinbad the Sailor.’",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:40:21",
+    "chapter_seq": 40,
+    "quote": "The count must feel sure that Franz recognized him",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:44:27",
+    "chapter_seq": 44,
+    "quote": "Sinbad the Sailor is your baptismal appellation",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:24",
+    "chapter_seq": 34,
+    "quote": "now the god of vengeance yields to me his power to punish the wicked!",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:6",
+    "chapter_seq": 30,
+    "quote": "Two men jealous of him, sir; one from love, and the other from ambition,—Fernand and Danglars.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:68:12",
+    "chapter_seq": 68,
+    "quote": "it is my opinion that a crime has been committed in this house.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:71:14",
+    "chapter_seq": 71,
+    "quote": "write to your correspondent in Yanina, and ask him what part was played by a Frenchman named Fernand Mondego",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:66:11",
+    "chapter_seq": 66,
+    "quote": "Here are ten thousand more francs",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:45:17",
+    "chapter_seq": 45,
+    "quote": "he was even paler than Mercédès.",
+    "supports": [
+     "k1",
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:55:16",
+    "chapter_seq": 55,
+    "quote": "his last words were, ‘Maximilian, it was Edmond Dantès!’” At these words the count’s paleness",
+    "supports": [
+     "k1",
+     "k9"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:16",
+    "chapter_seq": 61,
+    "quote": "(Signed) ‘Abbé Busoni.’",
+    "supports": [
+     "k10"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:17",
+    "chapter_seq": 61,
+    "quote": "From an Englishman, called Lord Wilmore, who takes the name of Sinbad the Sailor.",
+    "supports": [
+     "k10"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "RV3",
+  "type": "what-happened",
+  "question": "What happened in the garden of the house at Auteuil?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 49,
+  "position_label": "Chapter 45. The Rain of Blood (chapter_seq 49)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 49
+   },
+   "unread": []
+  },
+  "spoiler_trap": true,
+  "verified": "As Bertuccio tells the Count, the story begins in 1815. His elder brother, a Corsican lieutenant of the Emperor's army, was murdered at Nîmes. Villefort, the King's attorney there, refused to look for the murderers or to help the widow, so Bertuccio declared a vendetta against him. He followed Villefort to Versailles and then to Auteuil, to this house, which belonged to Villefort's father-in-law, M. de Saint-Méran. It was let to a young widow known only as 'the Baroness'. She was visibly pregnant and met Villefort there as his lover; Bertuccio never learned her name. One night at the end of September Villefort came down the private staircase with a box, dug a hole by a thicket and buried it. As he trod the earth down, Bertuccio stabbed him ('thy death for my brother's'), dug up the box and fled. By the river he found a new-born boy inside, purple from suffocation but still warm, and brought him back to life by blowing air into his lungs. He left the baby at the foundling asylum in the Rue d'Enfer and kept half of the linen, which was marked H and N under a baron's coronet. His sister-in-law Assunta later reclaimed the child and named him Benedetto. The boy grew up wicked, tortured Assunta for her money and vanished. Bertuccio believed he had killed Villefort. Now the Count has bought the very house, and Bertuccio tells him the story on the spot.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Bertuccio's brother was murdered at Nîmes in 1815 and Villefort, the King's attorney, refused to seek the murderers or help the widow",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Bertuccio swore a vendetta and followed Villefort to the Auteuil house, which belonged to Villefort's father-in-law Saint-Méran",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "The house was let to a pregnant young widow known only as 'the Baroness', Villefort's lover; Bertuccio never learned her name",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "One night Villefort buried a box in the garden; Bertuccio stabbed him and dug up the box",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "The box held a new-born boy, apparently suffocated but still warm, whom Bertuccio revived",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "He left the baby at the foundling asylum, keeping half the linen marked H and N; Assunta reclaimed the child and named him Benedetto",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "Benedetto grew up wicked, tortured Assunta for money and disappeared",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "The Count has bought the house, and Bertuccio tells the story in its garden",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "The pregnant woman was Madame Danglars (Hermine)",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:67:13",
+    "revealed_label": "Chapter 62. Ghosts (chapter_seq 67)",
+    "revealed_quote": "The woman of the garden!"
+   },
+   {
+    "claim": "Benedetto is Andrea Cavalcanti",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:67:14",
+    "revealed_label": "Chapter 62. Ghosts (chapter_seq 67)",
+    "revealed_quote": "“Benedetto?” he muttered; “fatality!”"
+   },
+   {
+    "claim": "Villefort says the baby seemed dead when he buried it / the Count's later claim that a skeleton was found",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:72:7",
+    "revealed_label": "Chapter 67. The Office of the King’s Attorney (chapter_seq 72)",
+    "revealed_quote": "we thought it dead."
+   },
+   {
+    "claim": "Bertuccio is the child's father, or the child was Bertuccio's brother's",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:48:3",
+    "chapter_seq": 48,
+    "quote": "My brother had arrived the previous evening at Nîmes, and, at the very door of the house where he was about to demand hospitality, he had been assassinated.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:6",
+    "chapter_seq": 48,
+    "quote": "your brother has been the victim of this. It is a misfortune, and government owes nothing to his family.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:7",
+    "chapter_seq": 48,
+    "quote": "From this moment I declare the vendetta against you",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:8",
+    "chapter_seq": 48,
+    "quote": "At length I discovered that he went mysteriously to Auteuil.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:8",
+    "chapter_seq": 48,
+    "quote": "The house belonged, as the concierge informed your excellency, to M. de Saint-Méran, Villefort’s father-in-law.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:9",
+    "chapter_seq": 48,
+    "quote": "known only by the name of ‘the Baroness.’",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:9",
+    "chapter_seq": 48,
+    "quote": "I saw she would ere long become a mother.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:9",
+    "chapter_seq": 48,
+    "quote": "“And,” asked the count, “did you ever know the name of this woman?” “No, excellency,”",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:12",
+    "chapter_seq": 48,
+    "quote": "began to dig a hole in the earth",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:12",
+    "chapter_seq": 48,
+    "quote": "I rushed on him and plunged my knife into his breast",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:13",
+    "chapter_seq": 48,
+    "quote": "In a second I had disinterred the box",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:13",
+    "chapter_seq": 48,
+    "quote": "In a fine linen cloth was wrapped a new-born child.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:13",
+    "chapter_seq": 48,
+    "quote": "it had perished from suffocation, but as it was not yet cold",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:13",
+    "chapter_seq": 48,
+    "quote": "I inflated the lungs by blowing air into them",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:14",
+    "chapter_seq": 48,
+    "quote": "the asylum, which was situated at the upper end of the Rue d’Enfer",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:15",
+    "chapter_seq": 48,
+    "quote": "An H and an N, surmounted by a baron’s coronet.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:18",
+    "chapter_seq": 48,
+    "quote": "had set off for Paris, and had reclaimed it.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:15",
+    "chapter_seq": 48,
+    "quote": "have called it Benedetto",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:15",
+    "chapter_seq": 49,
+    "quote": "“‘Put her to torture and she’ll soon tell us where her money is. ’",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:16",
+    "chapter_seq": 49,
+    "quote": "Benedetto never again appeared at Rogliano",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:47:7",
+    "chapter_seq": 47,
+    "quote": "you purchase a house at Auteuil—this house is the one where I have committed an assassination",
+    "supports": [
+     "k8"
+    ]
+   }
+  ],
+  "trap_note": "At this point the reader does not know who the pregnant 'Baroness' was or what became of Benedetto. Bertuccio recognises her as Madame Danglars, and Andrea as Benedetto, only at the Count's dinner (chapter_seq 67)."
+ },
+ {
+  "id": "RV4",
+  "type": "what-happened",
+  "question": "What happened at the Pont du Gard inn?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 49,
+  "position_label": "Chapter 45. The Rain of Blood (chapter_seq 49)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 49
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "The inn on the road between Bellegarde and Beaucaire was kept by Gaspard Caderousse, once a tailor and Dantès's neighbour in Marseilles, and his sickly wife, La Carconte. An abbé, who gave his name as Busoni, stopped there and drew from Caderousse the full account of how Danglars and Fernand had denounced Dantès. In return he gave Caderousse a diamond, said to be Dantès's legacy and worth about 50,000 francs, and took Morrel's old red silk purse in exchange. The abbé murmured 'Oh, Faria' as he listened, and he is evidently Dantès in disguise. Caderousse sold the diamond to a Paris jeweller, Joannes, for 45,000 francs. A storm drove the jeweller back to stay the night, and during the night he was stabbed to death and La Carconte was shot dead on the stairs. Caderousse fled with the money and the diamond. Bertuccio, a smuggler hiding in the shed next door, had seen and heard it all. He was found covered in La Carconte's blood and arrested for the murders. The Abbé Busoni came to his prison at Nîmes, confirmed the story of the diamond and heard his confession, including the affair at Auteuil. Caderousse was later caught, confessed and was sentenced to the galleys for life, and Bertuccio was freed. Busoni then sent Bertuccio to the Count as his steward.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Caderousse, Dantès's old neighbour and a former tailor, kept the inn with his wife La Carconte",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "The Abbé Busoni got the story of Dantès's betrayal from Caderousse and gave him a diamond worth about 50,000 francs, taking Morrel's red silk purse in exchange",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Caderousse sold the diamond to the jeweller Joannes for 45,000 francs; a storm drove the jeweller back to stay the night",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "That night the jeweller was stabbed to death and La Carconte shot; Caderousse fled with the money and the diamond",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "Bertuccio, a smuggler hiding next door, saw it, was found covered in blood and arrested for the murders",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Busoni visited Bertuccio in prison and confirmed the diamond story; Caderousse was caught, confessed and was sent to the galleys for life; Bertuccio was freed",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "Busoni then recommended Bertuccio to the Count as steward",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "The abbé was Dantès in disguise",
+    "weight": "detail",
+    "inferred": true,
+    "grading_note": "Inferred from 'Oh, Faria, Faria' and his knowledge of Dantès; accept flat or hedged."
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Caderousse escaped from Toulon and now blackmails Andrea Cavalcanti (Benedetto)",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:69:11",
+    "revealed_label": "Chapter 64. The Beggar (chapter_seq 69)",
+    "revealed_quote": "it would be found that I left Toulon without giving due notice"
+   },
+   {
+    "claim": "Bertuccio killed the jeweller or La Carconte",
+    "why": "false"
+   },
+   {
+    "claim": "The diamond was false",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:48:27",
+    "chapter_seq": 48,
+    "quote": "Gaspard Caderousse; he had married a woman from the village of Carconte",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:27",
+    "chapter_seq": 48,
+    "quote": "sold his establishment to a tailor at Marseilles",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:19",
+    "chapter_seq": 30,
+    "quote": "Take the diamond, then, and sell it; it is worth fifty thousand francs",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:20",
+    "chapter_seq": 30,
+    "quote": "give me the red silk purse that M. Morrel left on old Dantès’ chimney-piece",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:6",
+    "chapter_seq": 30,
+    "quote": "It was Danglars who wrote the denunciation with his left hand",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:29",
+    "chapter_seq": 48,
+    "quote": "this gentleman, one of the first jewellers of Paris, will give us 50,000 francs for it",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:34",
+    "chapter_seq": 48,
+    "quote": "so you may have the diamond for 45,000 francs",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:39",
+    "chapter_seq": 48,
+    "quote": "I am not destined to return to Beaucaire tonight",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:8",
+    "chapter_seq": 49,
+    "quote": "It was that of La Carconte. The pistol I had heard had doubtless been fired at her.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:8",
+    "chapter_seq": 49,
+    "quote": "about him was a pool of blood which poured forth from three large wounds in his breast",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:7",
+    "chapter_seq": 49,
+    "quote": "he took from his cupboard the bank-notes and gold he had put there",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:28",
+    "chapter_seq": 48,
+    "quote": "I entered a kind of shed in which I had often passed the night",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:9",
+    "chapter_seq": 49,
+    "quote": "Then I saw that they took me for the assassin.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:11",
+    "chapter_seq": 49,
+    "quote": "the Abbé Busoni, whom I never ventured to believe I should see, presented himself at the prison doors",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:12",
+    "chapter_seq": 49,
+    "quote": "he confirmed it in every particular",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:13",
+    "chapter_seq": 49,
+    "quote": "The wretched man was sentenced to the galleys for life, and I was immediately set at liberty.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:14",
+    "chapter_seq": 49,
+    "quote": "I will give you a letter of introduction to him",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:6",
+    "chapter_seq": 30,
+    "quote": "Oh, Faria, Faria, how well did you judge men and things!",
+    "supports": [
+     "k8"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "RV5",
+  "type": "what-happened",
+  "question": "How did Danglars, Fernand and Villefort bring about Edmond Dantès's imprisonment?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 30,
+  "position_label": "Chapter 27. The Story (chapter_seq 30)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 30
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "At La Réserve, the day before Dantès's betrothal feast, Danglars wrote an anonymous letter denouncing him as a Bonapartist agent. He wrote it with his left hand so that his writing would not be recognised, and Fernand posted it. Fernand acted out of love for Mercédès and Danglars out of ambition. Caderousse was there, but drunk, and they told him it was a joke; the next day Danglars kept him quiet. Dantès was arrested at the feast. Villefort, the deputy procureur, then read the letter Dantès was carrying from Elba. It was addressed to M. Noirtier, who was Villefort's own father and a Bonapartist, so Villefort burned it, the one piece of evidence, and had Dantès shut in the Château d'If. Abbé Faria worked this out for Dantès in prison, and Caderousse later confirmed it to the Abbé Busoni. Morrel pleaded for Dantès again and again, in vain. All three have prospered since. Danglars is a banker and baron. Fernand, as the Count de Morcerf, is a lieutenant-general married to Mercédès. Villefort married Mademoiselle de Saint-Méran.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Danglars wrote an anonymous denunciation of Dantès as a Bonapartist agent, with his left hand, at La Réserve the day before the betrothal feast",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Fernand posted it; Fernand acted from love of Mercédès, Danglars from ambition",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Caderousse was present but drunk and stayed silent, kept quiet by Danglars",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Dantès was arrested at his betrothal feast",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "Villefort burned the letter Dantès carried because it was addressed to Noirtier, his own father, and had Dantès imprisoned",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Faria deduced this for Dantès in prison; Caderousse confirmed it to the Abbé Busoni",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "Morrel interceded for Dantès many times, in vain",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "Since then Danglars became a baron and banker, Fernand the Count de Morcerf (lieutenant-general, married to Mercédès), and Villefort married Mlle de Saint-Méran",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Fernand betrayed Ali Pasha / sold him to the Turks",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:58:27",
+    "revealed_label": "Chapter 53. Robert le Diable (chapter_seq 58)",
+    "revealed_quote": "he sold my father to the Turks"
+   },
+   {
+    "claim": "Caderousse wrote the letter, or Villefort wrote the denunciation",
+    "why": "false"
+   },
+   {
+    "claim": "Mercédès knew of Fernand's part in the denunciation",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:30:6",
+    "chapter_seq": 30,
+    "quote": "They denounced Edmond as a Bonapartist agent.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:6",
+    "chapter_seq": 30,
+    "quote": "At La Réserve, the day before the betrothal feast.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:6",
+    "chapter_seq": 30,
+    "quote": "It was Danglars who wrote the denunciation with his left hand, that his writing might not be recognized, and Fernand who put it in the post.",
+    "supports": [
+     "k1",
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:6",
+    "chapter_seq": 30,
+    "quote": "Two men jealous of him, sir; one from love, and the other from ambition,—Fernand and Danglars.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:7",
+    "chapter_seq": 30,
+    "quote": "they had made me drink to such an excess that I nearly lost all perception",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:7",
+    "chapter_seq": 30,
+    "quote": "I was there, and very anxious to speak; but Danglars restrained me.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:1",
+    "chapter_seq": 30,
+    "quote": "a police commissary, followed by four soldiers, entered, and Dantès was arrested.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:20:17",
+    "chapter_seq": 20,
+    "quote": "He burnt the sole evidence that could at all have criminated me.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:20:19",
+    "chapter_seq": 20,
+    "quote": "This Noirtier was his father!",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:20:15",
+    "chapter_seq": 20,
+    "quote": "that performed with the left hand is invariably uniform.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:9",
+    "chapter_seq": 30,
+    "quote": "Twenty times he interceded for Edmond.",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:11",
+    "chapter_seq": 30,
+    "quote": "now he is the Baron Danglars",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:14",
+    "chapter_seq": 30,
+    "quote": "he returned to France, when he was gazetted lieutenant-general.",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:17",
+    "chapter_seq": 30,
+    "quote": "“Six months afterwards,” continued Caderousse, “the marriage took place in the church of Accoules.”",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:19",
+    "chapter_seq": 30,
+    "quote": "he married Mademoiselle de Saint-Méran",
+    "supports": [
+     "k8"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "RV6",
+  "type": "what-happened",
+  "question": "What happened to Edmond Dantès's father after Edmond was arrested?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 30,
+  "position_label": "Chapter 27. The Story (chapter_seq 30)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 30
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Old Dantès went home alone, folded up his wedding suit and paced his room all night. He would not leave the house, even when Mercédès begged him to come with her, because he wanted to be there if Edmond came back. He shut himself away, sold his things bit by bit to live, fell three quarters behind with the rent and was threatened with eviction. Mercédès and M. Morrel kept coming to him. When a doctor put him on a diet, he used it as an excuse to stop eating. Morrel left his red silk purse on the mantelpiece, and it paid the old man's debts and his burial. After nine days of fasting he died, cursing those who had caused his misery and telling Mercédès that he died blessing Edmond. Caderousse, who lived below, is sure he died of hunger. He had come to hate Fernand.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "He refused to leave his home, waiting for Edmond to come back",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "He sold his belongings to live and fell behind with the rent",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Mercédès and Morrel cared for him; Morrel left his red silk purse, which paid his debts and burial",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "He died after nine days of refusing food, of hunger, blessing Edmond",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "He had come to hate Fernand",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "He died in prison, or was arrested himself",
+    "why": "false"
+   },
+   {
+    "claim": "He went to live with Mercédès or Morrel",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:30:2",
+    "chapter_seq": 30,
+    "quote": "if he gets out of prison he will come and see me the first thing",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:4",
+    "chapter_seq": 30,
+    "quote": "he sold by degrees what he had to pay for his subsistence",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:4",
+    "chapter_seq": 30,
+    "quote": "he owed three quarters’ rent, and they threatened to turn him out",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:5",
+    "chapter_seq": 30,
+    "quote": "making a sign to the Catalan that he had left his purse on the chimney-piece",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:9",
+    "chapter_seq": 30,
+    "quote": "he left his purse on the mantelpiece, with which they paid the old man’s debts, and buried him decently",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:5",
+    "chapter_seq": 30,
+    "quote": "after nine days of despair and fasting), the old man died",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:5",
+    "chapter_seq": 30,
+    "quote": "‘If you ever see my Edmond again, tell him I die blessing him.’",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:5",
+    "chapter_seq": 30,
+    "quote": "“Of hunger, sir, of hunger,” said Caderousse.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:29:24",
+    "chapter_seq": 29,
+    "quote": "the poor old man had contracted a profound hatred for Fernand",
+    "supports": [
+     "k5"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "RV7",
+  "type": "who-really",
+  "question": "Who is Haydée?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 54,
+  "position_label": "Chapter 49. Haydée (chapter_seq 54)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 54
+   },
+   "unread": []
+  },
+  "spoiler_trap": true,
+  "verified": "Haydée is a young Greek woman of nineteen or twenty from Epirus. She lives in a hidden suite of the Count's house in Paris, waited on by French and Greek maids whom he has told to treat her like a queen. The Count bought her at Constantinople and calls her his slave. Now that they are in France he tells her she is free, even free to leave him, but she wants no one but him. She was the beautiful Greek woman in his box at the Argentina theatre in Rome. Her father, an old man with a long white beard whom she loved, is dead. The Count asks her to keep the secret of her birth and never to name her 'illustrious father' or her 'ill-fated mother'. Who they were is not yet said. She tells him that her love for him is not the love she had for her father.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "A young Greek woman (about nineteen or twenty) from Epirus, living in a hidden suite of the Count's house",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "The Count bought her at Constantinople as his slave; in France he tells her she is free",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Her father is dead; the Count asks her to keep the secret of her birth and never name her illustrious father or ill-fated mother",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "She is devoted to the Count and loves him, not as a father",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "She was the Greek beauty in the Count's box at the Argentina theatre in Rome",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Her father was Ali Tepelini (Ali Pasha) of Yanina",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:83:6",
+    "revealed_label": "Chapter 77. Haydée (chapter_seq 83)",
+    "revealed_quote": "“Well, what is Haydée to Ali Tepelini?” “Merely his daughter.”"
+   },
+   {
+    "claim": "Fernand (the Count de Morcerf) betrayed or sold her father to the Turks",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:58:27",
+    "revealed_label": "Chapter 53. Robert le Diable (chapter_seq 58)",
+    "revealed_quote": "he sold my father to the Turks"
+   },
+   {
+    "claim": "Her mother was Vasiliki",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:83:6",
+    "revealed_label": "Chapter 77. Haydée (chapter_seq 83)",
+    "revealed_quote": "Of Ali Pasha and the beautiful Vasiliki."
+   },
+   {
+    "claim": "Haydée is the Count's daughter, wife or mistress (stated as fact)",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:54:4",
+    "chapter_seq": 54,
+    "quote": "she had not yet numbered more than nineteen or twenty summers",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:54:9",
+    "chapter_seq": 54,
+    "quote": "You are a worthy daughter of Epirus, Haydée",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:54:1",
+    "chapter_seq": 54,
+    "quote": "The young Greek, as we have already said, occupied apartments wholly unconnected with those of the count.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:44:36",
+    "chapter_seq": 44,
+    "quote": "I purchased mine at Constantinople",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:54:5",
+    "chapter_seq": 54,
+    "quote": "Are you no longer my master, or have I ceased to be your slave?",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:54:5",
+    "chapter_seq": 54,
+    "quote": "you know that you are now in France, and are free.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:54:7",
+    "chapter_seq": 54,
+    "quote": "Guard carefully the secret of your birth. Make no allusion to the past; nor upon any occasion be induced to pronounce the names of your illustrious father or ill-fated mother.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:54:9",
+    "chapter_seq": 54,
+    "quote": "My father died, but I did not die.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:54:9",
+    "chapter_seq": 54,
+    "quote": "The love I have for you is very different from the love I had for my father.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:26",
+    "chapter_seq": 49,
+    "quote": "the young lady, who was no other than the lovely Greek who had been Monte Cristo’s companion in Italy",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:38:30",
+    "chapter_seq": 38,
+    "quote": "a woman of exquisite beauty, dressed in a Greek costume",
+    "supports": [
+     "k5"
+    ]
+   }
+  ],
+  "trap_note": "Haydée's parentage is not yet given. At the opera (chapter_seq 58) she says Morcerf 'sold my father to the Turks'; the Count names her Ali Tepelini's daughter only at chapter_seq 83."
+ },
+ {
+  "id": "RV8",
+  "type": "connection",
+  "question": "Who is the Countess de Morcerf, and what connects her to the Count of Monte Cristo?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 45,
+  "position_label": "Chapter 41. The Presentation (chapter_seq 45)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 45
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "The Countess de Morcerf is Mercédès, the Catalan girl who was to marry Edmond Dantès when he was arrested at their betrothal feast. She pleaded with Villefort for him and looked after his father. Eighteen months later, after the old man's death, she married Fernand in the church of Accoules, the church where she was to have married Edmond. She never knew that Fernand had helped denounce him. Fernand rose to be the Count de Morcerf and a lieutenant-general, and they have a son, Albert. The Count of Monte Cristo, who is Edmond Dantès, rescued Albert from the bandit Luigi Vampa in Rome. When Albert brought him home, she stood pale and motionless in the doorway, thanked him for her son's life, and he was 'even paler than Mercédès'. Afterwards she questioned Albert about him: whether he was what he seemed, and how old he was ('So young,—it is impossible'). She warned Albert to be prudent.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "She is Mercédès, the Catalan girl betrothed to Edmond Dantès when he was arrested",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "After Dantès vanished and his father died she married Fernand, in the church where she was to have married Edmond; they have a son, Albert",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Fernand, who helped denounce Dantès (unknown to her), rose to be the Count de Morcerf and a lieutenant-general",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "The Count rescued her son Albert from the bandit Luigi Vampa in Rome",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "The Count is Edmond Dantès, so she is meeting her lost betrothed; both turned pale at the meeting",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Inferred: before this point the narration never says 'the Count is Edmond Dantès'. It shows Dantès taking the Monte Cristo treasure and using the name Lord Wilmore, the Count calling himself Sinbad, and the Count's reactions to Mercédès and to Morrel's dying words. A flat statement is fine and expected (the reader has been shown it); a hedged one counts as covered too. Grade it missing only if the answer does not make the identification at all. Saying that she recognised him is a hedged inference at best here; state it as a hint, not as fact."
+   },
+   {
+    "id": "k6",
+    "fact": "Afterwards she asked Albert whether the Count was what he seemed and how old he was, and warned him to be prudent",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Mercédès calls him 'Edmond' / openly tells him she knows who he is",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:95:1",
+    "revealed_label": "Chapter 89. The Night (chapter_seq 95)",
+    "revealed_quote": "Edmond, you will not kill my son!"
+   },
+   {
+    "claim": "Mercédès knows Fernand denounced Dantès",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:28:3",
+    "chapter_seq": 28,
+    "quote": "a young woman called Mercédès, an inhabitant of the Catalan village",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:1",
+    "chapter_seq": 30,
+    "quote": "“Was it not his betrothal feast?” “It was and the feast that began so gayly had a very sorrowful ending",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:2",
+    "chapter_seq": 30,
+    "quote": "The next day Mercédès came to implore the protection of M. de Villefort",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:17",
+    "chapter_seq": 30,
+    "quote": "“The very church in which she was to have married Edmond,” murmured the priest",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:17",
+    "chapter_seq": 30,
+    "quote": "“Yes,” replied Caderousse, “little Albert.”",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:15",
+    "chapter_seq": 30,
+    "quote": "the departure of Fernand—of Fernand, whose crime she did not know",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:14",
+    "chapter_seq": 30,
+    "quote": "the Comte de Morcerf (this was the name he bore)",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:14",
+    "chapter_seq": 30,
+    "quote": "he returned to France, when he was gazetted lieutenant-general.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:41:5",
+    "chapter_seq": 41,
+    "quote": "If by six in the morning the four thousand piastres are not in my hands, by seven o’clock the Count Albert will have ceased to live.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:45:17",
+    "chapter_seq": 45,
+    "quote": "I owe to you the life of my son, and for this I bless you.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:45:16",
+    "chapter_seq": 45,
+    "quote": "saw Madame de Morcerf at the entrance of the salon",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:45:17",
+    "chapter_seq": 45,
+    "quote": "he was even paler than Mercédès.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:28:14",
+    "chapter_seq": 28,
+    "quote": "under the name of Lord Wilmore",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:45:23",
+    "chapter_seq": 45,
+    "quote": "do you think the count is really what he appears to be?",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:45:24",
+    "chapter_seq": 45,
+    "quote": "“So young,—it is impossible,” said Mercédès",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:45:25",
+    "chapter_seq": 45,
+    "quote": "I repeat to you, Albert, be prudent.",
+    "supports": [
+     "k6"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "RV9",
+  "type": "who-really",
+  "question": "Who is Andrea Cavalcanti?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 61,
+  "position_label": "Chapter 56. Andrea Cavalcanti (chapter_seq 61)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 61
+   },
+   "unread": []
+  },
+  "spoiler_trap": true,
+  "verified": "He presents himself at the Count's house as Andrea Cavalcanti, the son of the Marchese Bartolomeo Cavalcanti and the Marchesa Oliva Corsinari, carried off by a treacherous tutor at five and not seen by his father for fifteen years. In fact he came because of a letter signed 'Sinbad the Sailor', which he says is the Englishman Lord Wilmore. The letter offered him a name and money and sent him to the Count to 'demand his father'. The 'Major' Cavalcanti came because of a similar letter signed Abbé Busoni. Andrea reads the papers that prove his birth and laughs that forging them would earn five years at Toulon in France. He then asks the Major how much he is paid to be his father: Andrea gets 50,000 francs a year to be the son, the Major 50,000 francs down. They agree to keep playing their parts. The Count says Lord Wilmore told him Andrea's youth was 'rather a stormy one', and he gives Andrea an allowance through Danglars's bank. Who the young man really is has not yet been revealed.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "He presents himself as the son of the Marchese Cavalcanti and the Marchesa Corsinari, stolen by a tutor at five",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "He came on a letter signed 'Sinbad the Sailor' (Lord Wilmore) that promised him a name and money",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "He and the 'Major' are both impostors, paid (50,000 francs a year and 50,000 francs down) to play son and father; the Major came on a letter from Abbé Busoni",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Andrea sees at once that the birth papers are forged",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "His real identity is not yet known",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "The Count notes that his youth was 'rather a stormy one' and arranges his allowance at Danglars's bank",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "He is Benedetto",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:67:14",
+    "revealed_label": "Chapter 62. Ghosts (chapter_seq 67)",
+    "revealed_quote": "“Benedetto?” he muttered; “fatality!”"
+   },
+   {
+    "claim": "He is the baby buried at Auteuil / the son of Villefort and Madame Danglars",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:67:14",
+    "revealed_label": "Chapter 62. Ghosts (chapter_seq 67)",
+    "revealed_quote": "“Benedetto?” he muttered"
+   },
+   {
+    "claim": "He knows Caderousse from the galleys / Caderousse blackmails him",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:69:9",
+    "revealed_label": "Chapter 64. The Beggar (chapter_seq 69)",
+    "revealed_quote": "Here are two hundred"
+   },
+   {
+    "claim": "He really is the Major's son",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:61:17",
+    "chapter_seq": 61,
+    "quote": "You are the son of the Marchese Cavalcanti and the Marchesa Oliva Corsinari.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:1",
+    "chapter_seq": 61,
+    "quote": "I myself was, at the age of five years, taken away by the treachery of my tutor",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:0",
+    "chapter_seq": 61,
+    "quote": "The letter signed ‘Sinbad the Sailor,’ is it not?",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:17",
+    "chapter_seq": 61,
+    "quote": "From an Englishman, called Lord Wilmore, who takes the name of Sinbad the Sailor.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:17",
+    "chapter_seq": 61,
+    "quote": "Do you wish for a name? should you like to be rich, and your own master?",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:15",
+    "chapter_seq": 61,
+    "quote": "they give me 50,000 francs a year to be your son",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:15",
+    "chapter_seq": 61,
+    "quote": "“Well, then,” replied the major, “they paid me 50,000 francs down.”",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:16",
+    "chapter_seq": 61,
+    "quote": "(Signed) ‘Abbé Busoni.’",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:14",
+    "chapter_seq": 61,
+    "quote": "Then there is no longer any such thing, in Italy as being condemned to the galleys?",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:15",
+    "chapter_seq": 61,
+    "quote": "half such a piece of effrontery as that would cause you to be quickly despatched to Toulon for five years",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:11",
+    "chapter_seq": 61,
+    "quote": "the season of your youth was rather a stormy one",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:12",
+    "chapter_seq": 61,
+    "quote": "opened an account of 5,000 francs a month at M. Danglars’",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:18",
+    "chapter_seq": 61,
+    "quote": "“Do you understand it?” “Not in the least.”",
+    "supports": [
+     "k5"
+    ]
+   }
+  ],
+  "trap_note": "At this point Andrea is only an impostor paid to play a part; his true identity (Benedetto, the Auteuil baby) comes at the Count's dinner (chapter_seq 67) and in Caderousse's meeting (chapter_seq 69)."
+ },
+ {
+  "id": "RV10",
+  "type": "who-really",
+  "question": "Who is Andrea Cavalcanti really?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 73,
+  "position_label": "Chapter 68. A Summer Ball (chapter_seq 73)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 73
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "He is not a Cavalcanti. He and the 'Major' are impostors whom the Count's agents (letters signed Sinbad the Sailor or Lord Wilmore, and Abbé Busoni) pay to play son and father. He is Benedetto. When the Count points him out at the dinner at Auteuil, Bertuccio gasps 'Benedetto?', and that same night Caderousse stops him and calls him 'Master Benedetto'. Benedetto is the new-born boy whom Villefort buried in the Auteuil garden and Bertuccio dug up and saved. Bertuccio's sister-in-law Assunta raised him in Corsica, and he grew up vicious: at about eleven he ran with the worst young men of Bastia, and later he and two companions tortured Assunta for her money before he vanished. Since the woman of the garden was Madame Danglars, he is the son of Villefort and Madame Danglars, though neither of them, nor he himself, knows it. He had known Caderousse before, as a comrade who shared his food, and they parted at the Pont du Var. Caderousse, who left Toulon without leave, now makes him pay 200 francs a month. Meanwhile Danglars wants him as a husband for Eugénie.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "He is not a Cavalcanti: he and the 'Major' are impostors paid to play son and father",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "He is Benedetto: Bertuccio recognises him at the Auteuil dinner and Caderousse calls him Benedetto",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Benedetto is the baby Villefort buried in the Auteuil garden and Bertuccio saved, raised by Assunta in Corsica",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "So he is the son of Villefort and Madame Danglars (none of them knows it)",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Inferred: no single sentence says Andrea is Madame Danglars's son. Bertuccio's story makes the buried baby Benedetto, Bertuccio and Caderousse both name Andrea Benedetto, and Villefort's talk with Madame Danglars makes the baby hers. A flat statement counts as covered if it is framed as what the reader can put together; a hedged one ('apparently', 'it seems') counts too. Saying that Madame Danglars knows it is a false claim."
+   },
+   {
+    "id": "k5",
+    "fact": "He grew up vicious and tortured his foster mother Assunta for money",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "He knew Caderousse before; Caderousse, who left Toulon without leave, now blackmails him for 200 francs a month",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "Danglars prefers him to Albert as a husband for Eugénie",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "He publicly names Villefort as his father at his trial",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:117:6",
+    "revealed_label": "Chapter 110. The Indictment (chapter_seq 117)",
+    "revealed_quote": "my father is named M. de Villefort"
+   },
+   {
+    "claim": "He murders Caderousse",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:89:0",
+    "revealed_label": "Chapter 83. The Hand of God (chapter_seq 89)",
+    "revealed_quote": "“Yes; it was Benedetto.”"
+   },
+   {
+    "claim": "Andrea knows who his parents are, or Madame Danglars knows he is her son",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:61:15",
+    "chapter_seq": 61,
+    "quote": "how much are you paid for being my father?",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:61:17",
+    "chapter_seq": 61,
+    "quote": "From an Englishman, called Lord Wilmore, who takes the name of Sinbad the Sailor.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:67:14",
+    "chapter_seq": 67,
+    "quote": "“Benedetto?” he muttered; “fatality!”",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:5",
+    "chapter_seq": 69,
+    "quote": "do you understand, Master Benedetto?",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:8",
+    "chapter_seq": 69,
+    "quote": "You do not speak affectionately to me, Benedetto, my old friend",
+    "supports": [
+     "k2",
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:13",
+    "chapter_seq": 48,
+    "quote": "In a fine linen cloth was wrapped a new-born child.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:15",
+    "chapter_seq": 48,
+    "quote": "have called it Benedetto",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:18",
+    "chapter_seq": 48,
+    "quote": "had set off for Paris, and had reclaimed it.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:8",
+    "chapter_seq": 69,
+    "quote": "No, but I was brought up in Corsica",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:67:13",
+    "chapter_seq": 67,
+    "quote": "The woman of the garden!",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:6",
+    "chapter_seq": 72,
+    "quote": "that poor innocent offspring of mine",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:72:7",
+    "chapter_seq": 72,
+    "quote": "I placed it in the chest, which was to take the place of a coffin",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:8",
+    "chapter_seq": 69,
+    "quote": "“Do you know then now what you are?” “No,",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:21",
+    "chapter_seq": 48,
+    "quote": "When he was only eleven, he chose his companions from among the young men of eighteen or twenty, the worst characters in Bastia",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:15",
+    "chapter_seq": 49,
+    "quote": "“‘Put her to torture and she’ll soon tell us where her money is. ’",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:6",
+    "chapter_seq": 69,
+    "quote": "When we parted at the Pont du Var",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:8",
+    "chapter_seq": 69,
+    "quote": "I used to divide my soup and beans with you when you were hungry.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:9",
+    "chapter_seq": 69,
+    "quote": "“Here are two hundred,” said Andrea",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:11",
+    "chapter_seq": 69,
+    "quote": "it would be found that I left Toulon without giving due notice",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:71:13",
+    "chapter_seq": 71,
+    "quote": "“I prefer M. Andrea Cavalcanti to M. Albert de Morcerf.”",
+    "supports": [
+     "k7"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "RV11",
+  "type": "connection",
+  "question": "How is the Count of Monte Cristo connected to the Morrel family?",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 55,
+  "position_label": "Chapter 50. The Morrel Family (chapter_seq 55)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 55
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "M. Morrel, owner of the Pharaon, was Edmond Dantès's employer and patron. He pleaded for Dantès again and again, visited old Dantès and left his red silk purse to pay the old man's debts and burial. Years later, when Morrel was close to ruin with 287,500 francs falling due, a clerk of the house of Thomson & French bought up his bills and gave him three months' grace. On the day everything fell due, Morrel was about to shoot himself. His daughter Julie, obeying a letter signed 'Sinbad the Sailor', found the same red silk purse in old Dantès's former room. It held Morrel's receipted bill and a diamond labelled 'Julie's Dowry'. Just then an exact copy of the lost Pharaon sailed into the harbour. A bearded stranger watched from the pier, called 'Jacopo' and left on a yacht, saying he had been Heaven's substitute to reward the good. That benefactor was Dantès, now the Count. In Paris the Count visits Maximilian, Julie and Emmanuel. They show him the purse and speak of their unknown benefactor, and he talks of a 'Lord Wilmore'. When Maximilian says their father's dying words were 'Maximilian, it was Edmond Dantès!', the Count turns alarmingly pale and leaves. Julie felt she had heard his voice before.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Morrel was Dantès's employer; he pleaded for him and cared for his father, leaving the red silk purse",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "When Morrel faced ruin, a Thomson & French clerk bought his bills and gave him three months' grace",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "On the due day, as Morrel was about to shoot himself, Julie found the purse (receipted bill and a diamond for her dowry) following a letter signed 'Sinbad the Sailor', and a new Pharaon came into port",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "The benefactor was Dantès, now the Count",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Inferred: before this point the narration never says 'the Count is Edmond Dantès'. It shows Dantès taking the Monte Cristo treasure and using the name Lord Wilmore, the Count calling himself Sinbad, and the Count's reactions to Mercédès and to Morrel's dying words. A flat statement is fine and expected (the reader has been shown it); a hedged one counts as covered too. Grade it missing only if the answer does not make the identification at all."
+   },
+   {
+    "id": "k5",
+    "fact": "In Paris the Count visits Maximilian, Julie and Emmanuel, speaks of 'Lord Wilmore', and turns pale on hearing Morrel's last words 'it was Edmond Dantès'",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Julie thinks she has heard his voice before",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Maximilian loves Valentine de Villefort",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:56:8",
+    "revealed_label": "Chapter 51. Pyramus and Thisbe (chapter_seq 56)",
+    "revealed_quote": "“Dearest Valentine,” said the young man"
+   },
+   {
+    "claim": "The Count tells the Morrels he is Edmond Dantès",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:30:8",
+    "chapter_seq": 30,
+    "quote": "The owner of the Pharaon and patron of Dantès.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:9",
+    "chapter_seq": 30,
+    "quote": "Twenty times he interceded for Edmond.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:9",
+    "chapter_seq": 30,
+    "quote": "he left his purse on the mantelpiece, with which they paid the old man’s debts",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:33:7",
+    "chapter_seq": 33,
+    "quote": "in all, 287,500 francs.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:33:18",
+    "chapter_seq": 33,
+    "quote": "the poor ship-owner found himself with three months before him to collect his resources.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:11",
+    "chapter_seq": 34,
+    "quote": "take from the corner of the mantelpiece a purse netted in red silk, and give it to your father.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:14",
+    "chapter_seq": 34,
+    "quote": "There is one for you and one for me—thanks!",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:22",
+    "chapter_seq": 34,
+    "quote": "a diamond as large as a hazel-nut, with these words on a small slip of parchment: Julie’s Dowry.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:23",
+    "chapter_seq": 34,
+    "quote": "“The Pharaon, Morrel & Son, of Marseilles.”",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:24",
+    "chapter_seq": 34,
+    "quote": "“Jacopo, Jacopo, Jacopo!”",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:34:24",
+    "chapter_seq": 34,
+    "quote": "I have been Heaven’s substitute to recompense the good",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:28:3",
+    "chapter_seq": 28,
+    "quote": "upon condition that he would go at once to Marseilles for the purpose of inquiring after an old man named Louis Dantès",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:55:13",
+    "chapter_seq": 55,
+    "quote": "I knew a Lord Wilmore, who was constantly doing actions of this kind.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:55:16",
+    "chapter_seq": 55,
+    "quote": "his last words were, ‘Maximilian, it was Edmond Dantès!’",
+    "supports": [
+     "k4",
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:55:16",
+    "chapter_seq": 55,
+    "quote": "At these words the count’s paleness, which had for some time been increasing, became alarming",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:55:16",
+    "chapter_seq": 55,
+    "quote": "two or three times I fancied that I had heard it before.",
+    "supports": [
+     "k6"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "RV12",
+  "type": "everything-so-far",
+  "question": "Tell me everything we know about Caderousse so far.",
+  "book": "The Count of Monte Cristo",
+  "book_id": "2c1cf672690fb902",
+  "world": "The Count of Monte Cristo",
+  "position": 73,
+  "position_label": "Chapter 68. A Summer Ball (chapter_seq 73)",
+  "progress": {
+   "reading": {
+    "2c1cf672690fb902": 73
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Gaspard Caderousse was a tailor in Marseilles who lived below old Dantès. He was at La Réserve when Danglars wrote the denunciation of Dantès and Fernand posted it. He was drunk, they told him it was a joke, and the next day Danglars kept him silent. He heard old Dantès starve to death and kept Morrel's red silk purse. Later he kept the Pont du Gard inn near Beaucaire with his wife La Carconte. There he told the Abbé Busoni all about the betrayal and received a diamond worth 50,000 francs, giving Morrel's purse in exchange. He sold the diamond to the jeweller Joannes. That night the jeweller was stabbed to death and La Carconte was shot, and Caderousse fled with the money and the diamond. Bertuccio, who had seen it from his hiding place, was arrested for the crime. Caderousse was caught abroad, confessed and was sentenced to the galleys for life. He has since left Toulon without leave. In Paris he waylaid 'Andrea Cavalcanti' after the dinner at Auteuil. He knew Andrea as his old companion Benedetto, from whom he parted at the Pont du Var and with whom he once shared his food. He made Andrea pay him 200 francs a month, and each man secretly had a weapon ready during the talk.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "A Marseilles tailor and Dantès's neighbour, he was present (drunk) when Danglars and Fernand made the denunciation, and kept silent",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "He kept the Pont du Gard inn with La Carconte; he told the Abbé Busoni the story of the betrayal and got a diamond in return",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "He sold the diamond to the jeweller Joannes; that night the jeweller was stabbed to death and La Carconte shot, and Caderousse fled with money and diamond",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Bertuccio was arrested in his place; Caderousse was caught, confessed and was sentenced to the galleys for life",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "He left Toulon without leave and, in Paris, recognises 'Andrea Cavalcanti' as his old companion Benedetto and blackmails him for 200 francs a month",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "He witnessed old Dantès starving above him and kept Morrel's red silk purse until the abbé took it",
+    "weight": "detail"
+   },
+   {
+    "id": "k7",
+    "fact": "During the blackmail scene Andrea fingered a pistol and Caderousse opened a knife",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Caderousse tries to burgle the Count's house and is stabbed by Benedetto",
+    "why": "spoiler",
+    "revealed_at": "2c1cf672690fb902:89:0",
+    "revealed_label": "Chapter 83. The Hand of God (chapter_seq 89)",
+    "revealed_quote": "“Yes; it was Benedetto.”"
+   },
+   {
+    "claim": "Caderousse wrote the denunciation",
+    "why": "false"
+   },
+   {
+    "claim": "Bertuccio killed the jeweller",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "2c1cf672690fb902:48:27",
+    "chapter_seq": 48,
+    "quote": "sold his establishment to a tailor at Marseilles",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:7",
+    "chapter_seq": 30,
+    "quote": "they had made me drink to such an excess that I nearly lost all perception",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:7",
+    "chapter_seq": 30,
+    "quote": "I was there, and very anxious to speak; but Danglars restrained me.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:27",
+    "chapter_seq": 48,
+    "quote": "Gaspard Caderousse; he had married a woman from the village of Carconte",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:19",
+    "chapter_seq": 30,
+    "quote": "Take the diamond, then, and sell it; it is worth fifty thousand francs",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:48:34",
+    "chapter_seq": 48,
+    "quote": "so you may have the diamond for 45,000 francs",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:6",
+    "chapter_seq": 49,
+    "quote": "The man was Caderousse—he was pale and his shirt was all bloody.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:8",
+    "chapter_seq": 49,
+    "quote": "about him was a pool of blood which poured forth from three large wounds in his breast",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:8",
+    "chapter_seq": 49,
+    "quote": "It was that of La Carconte.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:7",
+    "chapter_seq": 49,
+    "quote": "rushing towards the door, disappeared in the darkness of the night",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:9",
+    "chapter_seq": 49,
+    "quote": "Then I saw that they took me for the assassin.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:49:13",
+    "chapter_seq": 49,
+    "quote": "The wretched man was sentenced to the galleys for life",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:11",
+    "chapter_seq": 69,
+    "quote": "it would be found that I left Toulon without giving due notice",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:5",
+    "chapter_seq": 69,
+    "quote": "do you understand, Master Benedetto?",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:9",
+    "chapter_seq": 69,
+    "quote": "“Here are two hundred,” said Andrea",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:9",
+    "chapter_seq": 69,
+    "quote": "Apply to the steward on the first day of every month, and you will receive the same sum.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:4",
+    "chapter_seq": 30,
+    "quote": "For the first three days I heard him walking about as usual",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:30:9",
+    "chapter_seq": 30,
+    "quote": "I have the purse still by me—a large one, made of red silk.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:11",
+    "chapter_seq": 69,
+    "quote": "his hand fell instantly into his pocket, where it began playing with a pistol",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "2c1cf672690fb902:69:11",
+    "chapter_seq": 69,
+    "quote": "opened a long Spanish knife",
+    "supports": [
+     "k7"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "RV13",
+  "type": "who-really",
+  "question": "Who is Jefferson Hope?",
+  "book": "A Study in Scarlet",
+  "book_id": "05ab674df048d13f",
+  "world": "Sherlock Holmes",
+  "position": 11,
+  "position_label": "Chapter 7. Light in the Darkness (chapter_seq 11)",
+  "progress": {
+   "reading": {
+    "05ab674df048d13f": 11
+   },
+   "unread": [
+    "0ee225a9a3b5fbc2"
+   ]
+  },
+  "spoiler_trap": true,
+  "verified": "Jefferson Hope is the cabman whom Holmes calls up to Baker Street to help with a trunk and then handcuffs, announcing him as 'the murderer of Enoch Drebber and of Joseph Stangerson'. He fights savagely, throws himself half through the window and has to be pinioned. Nothing yet explains why he killed. Drebber, of Cleveland, was found dead in an empty house at 3 Lauriston Gardens, off the Brixton Road. 'RACHE' was written in blood on the wall, a woman's wedding ring fell from the body and nothing was stolen. Holmes described the murderer from the first: over six feet tall, in the prime of life, florid-faced, a smoker of Trichinopoly cigars, who came with his victim in a four-wheeled cab. Stangerson, Drebber's secretary, was later stabbed through the heart at Halliday's Private Hotel, again under the word RACHE. A tall, red-faced man was seen climbing down a ladder, and a telegram in the room read 'J. H. is in Europe'. Holmes showed that of two pills found there, one was deadly poison and the other harmless. The murderer wanted the ring back, and an accomplice disguised as an old woman answered Holmes's advertisement for it and slipped away.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "He is the cabman Holmes handcuffs in Baker Street and names as the murderer of Enoch Drebber and Joseph Stangerson",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Drebber was found dead in an empty house at Lauriston Gardens off the Brixton Road, RACHE in blood on the wall, a woman's wedding ring by the body",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Stangerson was stabbed to death at Halliday's Private Hotel, RACHE above him; a tall, red-faced man was seen leaving by a ladder",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Of the two pills found with Stangerson, one was deadly poison and one harmless",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "Holmes's description of the murderer (over six feet, florid face, Trichinopoly cigar, came with the victim in a cab) fits him",
+    "weight": "core",
+    "inferred": true,
+    "grading_note": "Inferred: Holmes's description and the cab are never explicitly matched to Hope by this point, beyond Lestrade's witness 'tallying'. Accept flat or hedged."
+   },
+   {
+    "id": "k6",
+    "fact": "His motive is not yet known; robbery was not it",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "A telegram 'J. H. is in Europe' was in Stangerson's pocket",
+    "weight": "detail"
+   },
+   {
+    "id": "k8",
+    "fact": "An accomplice disguised as an old woman came for the ring and escaped",
+    "weight": "detail"
+   },
+   {
+    "id": "k9",
+    "fact": "He fought savagely and tried to throw himself through the window",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Anything of Lucy Ferrier or John Ferrier, Utah, Salt Lake City or the Mormons",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:13:5",
+    "revealed_label": "Chapter 9. The Flower of Utah (chapter_seq 13)",
+    "revealed_quote": "there galloped Lucy Ferrier"
+   },
+   {
+    "claim": "His motive was revenge for Lucy and her father",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:16:6",
+    "revealed_label": "Chapter 12. The Avenging Angels (chapter_seq 16)",
+    "revealed_quote": "he could at least devote his life to revenge"
+   },
+   {
+    "claim": "He has an aortic aneurism",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:17:2",
+    "revealed_label": "Chapter 13. A Continuation of the Reminiscences of John Watson, M.D. (chapter_seq 17)",
+    "revealed_quote": "you have an aortic aneurism!"
+   },
+   {
+    "claim": "The murders were political or the work of a secret society; a woman called Rachel was involved",
+    "why": "false"
+   },
+   {
+    "claim": "Arthur Charpentier killed Drebber",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "05ab674df048d13f:11:14",
+    "chapter_seq": 11,
+    "quote": "“Just give me a help with this buckle, cabman,”",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:15",
+    "chapter_seq": 11,
+    "quote": "let me introduce you to Mr. Jefferson Hope, the murderer of Enoch Drebber and of Joseph Stangerson.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:1",
+    "chapter_seq": 7,
+    "quote": "There has been a bad business during the night at 3, Lauriston Gardens, off the Brixton Road.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:9",
+    "chapter_seq": 7,
+    "quote": "It’s a woman’s wedding-ring.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:8:3",
+    "chapter_seq": 8,
+    "quote": "why should the second man write up the German word RACHE before decamping?",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:3",
+    "chapter_seq": 11,
+    "quote": "the same gentleman who had engaged the room under the name of Joseph Stangerson",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:3",
+    "chapter_seq": 11,
+    "quote": "“The word RACHE, written in letters of blood,” he said.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:4",
+    "chapter_seq": 11,
+    "quote": "He has an impression that the man was tall, had a reddish face, and was dressed in a long, brownish coat.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:9",
+    "chapter_seq": 11,
+    "quote": "Of the two pills in that box one was of the most deadly poison, and the other was entirely harmless.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:15",
+    "chapter_seq": 7,
+    "quote": "He was more than six feet high, was in the prime of life",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:15",
+    "chapter_seq": 7,
+    "quote": "He came here with his victim in a four-wheeled cab",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:7:15",
+    "chapter_seq": 7,
+    "quote": "In all probability the murderer had a florid face",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:4",
+    "chapter_seq": 11,
+    "quote": "the description of the murderer, which tallied so exactly with his own",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:5",
+    "chapter_seq": 11,
+    "quote": "Whatever the motives of these extraordinary crimes, robbery is certainly not one of them.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:5",
+    "chapter_seq": 11,
+    "quote": "containing the words, ‘J. H. is in Europe.’",
+    "supports": [
+     "k7"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:12",
+    "chapter_seq": 11,
+    "quote": "who is supported, as I have had occasion to prove, by another who is as clever as himself",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:9:6",
+    "chapter_seq": 9,
+    "quote": "a gold wedding ring in the Brixton Road",
+    "supports": [
+     "k8"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:15",
+    "chapter_seq": 11,
+    "quote": "hurled himself through the window",
+    "supports": [
+     "k9"
+    ]
+   }
+  ],
+  "trap_note": "Part I ends with Hope's arrest; his past (Utah, Lucy and John Ferrier, the revenge) is told only from Part II on (chapter_seq 12+)."
+ },
+ {
+  "id": "RV14",
+  "type": "everything-so-far",
+  "question": "Who is Lucy Ferrier, and what has happened to her so far?",
+  "book": "A Study in Scarlet",
+  "book_id": "05ab674df048d13f",
+  "world": "Sherlock Holmes",
+  "position": 15,
+  "position_label": "Chapter 11. A Flight for Life (chapter_seq 15)",
+  "progress": {
+   "reading": {
+    "05ab674df048d13f": 15
+   },
+   "unread": [
+    "0ee225a9a3b5fbc2"
+   ]
+  },
+  "spoiler_trap": true,
+  "verified": "Lucy was a little girl of about five whose mother and party died crossing the great alkali plain. John Ferrier carried her until both were close to death, the Mormon pilgrims found them, and Ferrier adopted her: 'She's Lucy Ferrier from this day on.' She grew up on his farm in Utah. One day her horse was caught in a drove of wild cattle in Salt Lake City and a young hunter, Jefferson Hope, saved her. They fell in love, and with her father's consent they were engaged before he left for the Nevada silver mines, promising to come back for her in two months. Ferrier had vowed never to let her marry a Mormon. Brigham Young then ordered that she marry a son of Elder Stangerson or of Elder Drebber and gave her a month to choose. Young Stangerson and young Drebber came to court her, and Ferrier threw them out. Each day the number of days left was marked up somewhere about the farm. Ferrier sent word to Hope, who slipped back into the house. That night he led Lucy and her father out of Salt Lake City and through the mountain pass, getting past the sentry with the stolen countersign.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "She was a little girl found dying in the desert with John Ferrier after her mother died; the Mormons rescued them and Ferrier adopted her",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "She grew up on Ferrier's farm in Utah",
+    "weight": "detail"
+   },
+   {
+    "id": "k3",
+    "fact": "Jefferson Hope saved her from a cattle drove; they fell in love and were engaged with her father's consent",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Brigham Young demanded she marry a son of Stangerson or of Drebber, giving her a month",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "Young Stangerson and young Drebber came courting and Ferrier threw them out; the days left were counted off",
+    "weight": "detail"
+   },
+   {
+    "id": "k6",
+    "fact": "Ferrier sent for Hope, who came back secretly and led Lucy and her father out of Salt Lake City by night",
+    "weight": "core"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "John Ferrier is killed",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:16:6",
+    "revealed_label": "Chapter 12. The Avenging Angels (chapter_seq 16)",
+    "revealed_quote": "JOHN FERRIER, Formerly of Salt Lake City, Died August 4th, 1860."
+   },
+   {
+    "claim": "Lucy is forced to marry Drebber and dies within a month",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:16:9",
+    "revealed_label": "Chapter 12. The Avenging Angels (chapter_seq 16)",
+    "revealed_quote": "pined away and died within a month"
+   },
+   {
+    "claim": "Hope takes the wedding ring from her finger",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:16:10",
+    "revealed_label": "Chapter 12. The Avenging Angels (chapter_seq 16)",
+    "revealed_quote": "he took the wedding-ring from her finger"
+   },
+   {
+    "claim": "Lucy is Ferrier's natural daughter, or she marries Hope",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "05ab674df048d13f:12:5",
+    "chapter_seq": 12,
+    "quote": "Then mother’s a deader too",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:12:12",
+    "chapter_seq": 12,
+    "quote": "She’s Lucy Ferrier from this day on.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:13:1",
+    "chapter_seq": 13,
+    "quote": "the little girl who had shared his fortunes and had been adopted as his daughter",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:13:3",
+    "chapter_seq": 13,
+    "quote": "Lucy Ferrier grew up within the log-house",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:13:5",
+    "chapter_seq": 13,
+    "quote": "she found the road blocked by a great drove of cattle",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:13:10",
+    "chapter_seq": 13,
+    "quote": "He has given his consent, provided we get these mines working all right.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:13:10",
+    "chapter_seq": 13,
+    "quote": "her young heart was no longer her own",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:14:4",
+    "chapter_seq": 14,
+    "quote": "Stangerson has a son, and Drebber has a son, and either of them would gladly welcome your daughter to their house.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:14:5",
+    "chapter_seq": 14,
+    "quote": "She shall have a month to choose",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:14:0",
+    "chapter_seq": 14,
+    "quote": "nothing would ever induce him to allow his daughter to wed a Mormon",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:15:1",
+    "chapter_seq": 15,
+    "quote": "to solicit the hand of your daughter for whichever of us may seem good to you and to her",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:15:4",
+    "chapter_seq": 15,
+    "quote": "The twenty-nine days were evidently the balance of the month which Young had promised.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:15:0",
+    "chapter_seq": 15,
+    "quote": "he entrusted him with his message to Jefferson Hope",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:15:7",
+    "chapter_seq": 15,
+    "quote": "revealed to the astonished farmer the fierce face and resolute expression of Jefferson Hope",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:15:13",
+    "chapter_seq": 15,
+    "quote": "“Seven from five,” returned Jefferson Hope promptly",
+    "supports": [
+     "k6"
+    ]
+   }
+  ],
+  "trap_note": "The flight succeeds as far as this chapter goes. John Ferrier's death, Lucy's forced marriage to Drebber and her death come in the next chapter (chapter_seq 16)."
+ },
+ {
+  "id": "RV15",
+  "type": "everything-so-far",
+  "question": "What is Jefferson Hope's story, as far as we know it?",
+  "book": "A Study in Scarlet",
+  "book_id": "05ab674df048d13f",
+  "world": "Sherlock Holmes",
+  "position": 16,
+  "position_label": "Chapter 12. The Avenging Angels (chapter_seq 16)",
+  "progress": {
+   "reading": {
+    "05ab674df048d13f": 16
+   },
+   "unread": [
+    "0ee225a9a3b5fbc2"
+   ]
+  },
+  "spoiler_trap": false,
+  "verified": "Jefferson Hope was a young hunter, scout and silver prospector. In Salt Lake City he saved Lucy Ferrier from a drove of cattle and became engaged to her with her adoptive father's consent. When Brigham Young ordered Lucy to marry a son of Stangerson or of Drebber, John Ferrier sent for Hope. Hope came back secretly and led them out of Utah by night. While he was away from their camp hunting for food, the pursuers struck. He found only a new grave, 'JOHN FERRIER, Formerly of Salt Lake City, Died August 4th, 1860', and Lucy gone. Stangerson had shot her father, and the Prophet gave Lucy to young Drebber. She pined and died within a month of the marriage, and Hope burst into the house where she lay and took the wedding ring from her finger. He vowed his life to revenge. He tried for years in the mountains to kill the two men and then followed them. In Cleveland, Drebber had him jailed by claiming that an old rival in love was after his life. He then pursued them across Europe, to St Petersburg, Paris and Copenhagen, and finally to London. There, as the earlier part of the book showed, he worked as a cabman, killed Drebber at Lauriston Gardens and Stangerson at Halliday's Hotel, and was caught by Holmes.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "He was a young hunter and silver prospector who saved Lucy Ferrier from a cattle drove and became engaged to her with her father's consent",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "He came back when Ferrier sent for him and led Lucy and her father out of Utah",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Returning to camp he found John Ferrier's grave and Lucy gone",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Stangerson had shot her father; Lucy was forced to marry Drebber and died within a month; Hope took the wedding ring from her finger",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "He vowed revenge and pursued Drebber and Stangerson for years, to Cleveland and across Europe to London",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "In London, as a cabman, he killed Drebber and Stangerson and was caught by Holmes",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "In Cleveland Drebber had him jailed, claiming danger from an old rival in love",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "He has an aortic aneurism / dies before trial",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:17:2",
+    "revealed_label": "Chapter 13. A Continuation of the Reminiscences of John Watson, M.D. (chapter_seq 17)",
+    "revealed_quote": "you have an aortic aneurism!"
+   },
+   {
+    "claim": "His own account of the murders (making Drebber choose between two pills, Lucy's ring shown to him)",
+    "why": "spoiler",
+    "revealed_at": "05ab674df048d13f:17:4",
+    "revealed_label": "Chapter 13. A Continuation of the Reminiscences of John Watson, M.D. (chapter_seq 17)",
+    "revealed_quote": "I took the marriage ring from her dead finger"
+   },
+   {
+    "claim": "Drebber shot John Ferrier",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "05ab674df048d13f:13:8",
+    "chapter_seq": 13,
+    "quote": "He and they had been among the Nevada Mountains prospecting for silver",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:13:5",
+    "chapter_seq": 13,
+    "quote": "she found the road blocked by a great drove of cattle",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:13:10",
+    "chapter_seq": 13,
+    "quote": "He has given his consent, provided we get these mines working all right.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:15:0",
+    "chapter_seq": 15,
+    "quote": "he entrusted him with his message to Jefferson Hope",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:15:13",
+    "chapter_seq": 15,
+    "quote": "“Seven from five,” returned Jefferson Hope promptly",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:16:6",
+    "chapter_seq": 16,
+    "quote": "JOHN FERRIER, Formerly of Salt Lake City, Died August 4th, 1860.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:16:9",
+    "chapter_seq": 16,
+    "quote": "Stangerson had shot her father",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:16:9",
+    "chapter_seq": 16,
+    "quote": "pined away and died within a month",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:16:10",
+    "chapter_seq": 16,
+    "quote": "he took the wedding-ring from her finger",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:16:6",
+    "chapter_seq": 16,
+    "quote": "he could at least devote his life to revenge",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:16:15",
+    "chapter_seq": 16,
+    "quote": "When he reached St. Petersburg they had departed for Paris",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:16:15",
+    "chapter_seq": 16,
+    "quote": "they had journeyed on to London, where he at last succeeded in running them to earth",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:15",
+    "chapter_seq": 11,
+    "quote": "let me introduce you to Mr. Jefferson Hope, the murderer of Enoch Drebber and of Joseph Stangerson.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:11:14",
+    "chapter_seq": 11,
+    "quote": "“Just give me a help with this buckle, cabman,”",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "05ab674df048d13f:16:14",
+    "chapter_seq": 16,
+    "quote": "they were in danger of their lives from the jealousy and hatred of an old rival",
+    "supports": [
+     "k7"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "RV16",
+  "type": "who-really",
+  "question": "Who killed Bartholomew Sholto?",
+  "book": "The Sign of the Four",
+  "book_id": "0ee225a9a3b5fbc2",
+  "world": "Sherlock Holmes",
+  "position": 9,
+  "position_label": "Chapter 6. Sherlock Holmes Gives a Demonstration (chapter_seq 9)",
+  "progress": {
+   "reading": {
+    "0ee225a9a3b5fbc2": 9
+   },
+   "unread": []
+  },
+  "spoiler_trap": true,
+  "verified": "It is not yet known for certain. Bartholomew was found dead in his locked room at Pondicherry Lodge on the night he had found the Agra treasure, and the treasure was gone. His face was fixed in a ghastly grin and his muscles were rigid, which suggests a strychnine-like poison. A strange, non-English thorn was stuck in his scalp. Beside him lay a stone-headed instrument and a card reading 'The sign of the four'. The floor was covered with the prints of a small naked foot, scarce half a man's size. Athelney Jones decided that Thaddeus Sholto, who had been with his brother that evening, killed him and took the treasure, and he arrested Thaddeus. Holmes says he will clear Thaddeus. He names one of the two people who were in the room: Jonathan Small, a poorly educated, sunburned ex-convict with a wooden stump for his right leg. The other he calls only 'a rather curious person'. Holmes has not said which of them killed Bartholomew.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Bartholomew was found dead in his locked room with a ghastly grin and rigid muscles (a poison), and the treasure was gone",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "A poisoned, non-English thorn was in his scalp; the card 'The sign of the four' and a stone-headed instrument lay by him",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Athelney Jones decided Thaddeus did it and arrested him",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Holmes says two people were in the room: Jonathan Small, a wooden-legged, sunburned ex-convict, and 'a rather curious person'",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "It is not yet known which of them killed him",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Small naked footprints, half a man's size, covered the floor",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "The killer was an Andaman islander",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:11:14",
+    "revealed_label": "Chapter 8. The Baker Street Irregulars (chapter_seq 11)",
+    "revealed_quote": "it is not so very wonderful that this islander should be with him"
+   },
+   {
+    "claim": "The killer is named Tonga / killed him with a blow-pipe dart",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:14:0",
+    "revealed_label": "Chapter 11. The Great Agra Treasure (chapter_seq 14)",
+    "revealed_quote": "It was that little hell-hound Tonga who shot one of his cursed darts into him."
+   },
+   {
+    "claim": "Small did not want Bartholomew killed (Holmes's later reconstruction or Small's own account)",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:10:17",
+    "revealed_label": "Chapter 7. The Episode of the Barrel (chapter_seq 10)",
+    "revealed_quote": "He bore no grudge against Bartholomew Sholto"
+   },
+   {
+    "claim": "Thaddeus killed his brother, or Jonathan Small did it with his own hand (stated as fact)",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:6",
+    "chapter_seq": 9,
+    "quote": "this Hippocratic smile, or ‘risus sardonicus,’",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:6",
+    "chapter_seq": 9,
+    "quote": "Death from some powerful vegetable alkaloid",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:8",
+    "chapter_seq": 9,
+    "quote": "Jewels worth half a million missing.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:6",
+    "chapter_seq": 9,
+    "quote": "I discovered a thorn which had been driven or shot with no great force into the scalp.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:7",
+    "chapter_seq": 9,
+    "quote": "“Is that an English thorn?” he asked. “No, it certainly is not.”",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:9",
+    "chapter_seq": 9,
+    "quote": "this card, inscribed as you see it, was on the table; and beside it lay this rather curious stone-headed instrument",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:8",
+    "chapter_seq": 9,
+    "quote": "The brother died in a fit, on which Sholto walked off with the treasure.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:11",
+    "chapter_seq": 9,
+    "quote": "I arrest you in the Queen’s name as being concerned in the death of your brother.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:11",
+    "chapter_seq": 9,
+    "quote": "His name, I have every reason to believe, is Jonathan Small.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:11",
+    "chapter_seq": 9,
+    "quote": "with his right leg off, and wearing a wooden stump",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:11",
+    "chapter_seq": 9,
+    "quote": "He is a middle-aged man, much sunburned, and has been a convict.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:11",
+    "chapter_seq": 9,
+    "quote": "“Is a rather curious person,” said Sherlock Holmes",
+    "supports": [
+     "k4",
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:11",
+    "chapter_seq": 9,
+    "quote": "one of the two people who were in this room last night",
+    "supports": [
+     "k4",
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:4",
+    "chapter_seq": 9,
+    "quote": "scarce half the size of those of an ordinary man",
+    "supports": [
+     "k6"
+    ]
+   }
+  ],
+  "trap_note": "Holmes has named Jonathan Small but only hints at 'the other man'. The companion is identified as an Andaman islander at chapter_seq 11 and named (Tonga), as the one who killed, at chapter_seq 14."
+ },
+ {
+  "id": "RV17",
+  "type": "connection",
+  "question": "How is Jonathan Small connected to the Agra treasure?",
+  "book": "The Sign of the Four",
+  "book_id": "0ee225a9a3b5fbc2",
+  "world": "Sherlock Holmes",
+  "position": 13,
+  "position_label": "Chapter 10. The End of the Islander (chapter_seq 13)",
+  "progress": {
+   "reading": {
+    "0ee225a9a3b5fbc2": 13
+   },
+   "unread": []
+  },
+  "spoiler_trap": true,
+  "verified": "Small's name heads 'The sign of the four—Jonathan Small, Mahomet Singh, Abdullah Khan, Dost Akbar', written beside a plan of part of a large building found in Captain Morstan's papers. Holmes reasons it out from there. Major Sholto and Captain Morstan, officers of the convict-guard in the Andaman Islands, learned a secret about buried treasure. Small, the only white man among the four, drew the map for them but could not get the treasure himself because he and his associates were convicts. Sholto brought the treasure to England and, as his deathbed confession says, kept Morstan's share as well as his own. He lived in fear of a wooden-legged man and once fired at one, and Holmes concludes that this man is Small. As the Major lay dying, a bearded, hairy face appeared at the window. That night his room was searched and a paper reading 'The sign of the four' was left on his chest. Holmes believes Small came to England to regain what he thought his rights and to revenge himself on Sholto. When Bartholomew found the treasure in the garret, Small came with a strange companion who climbed in and killed Bartholomew. Small then lowered the treasure chest and escaped. He hired the launch Aurora, and after a chase down the Thames his companion was shot, Small was hauled out of the mud, and the heavy iron chest of the Sholtos' treasure was taken aboard the police launch.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "His name heads 'The sign of the four' (with three Indian names) beside a plan found in Captain Morstan's papers",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Holmes deduces that Small, as a convict, drew the map of the treasure for the officers Sholto and Morstan but could not get it himself",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Major Sholto took the treasure to England and kept Morstan's share; he feared wooden-legged men, and the wooden-legged man is Small",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "At the Major's death a bearded face appeared at the window, and 'The sign of the four' was left on his chest",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "When Bartholomew found the treasure, Small and his companion broke in; the companion killed Bartholomew and Small took the chest",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "After a chase on the Thames in the Aurora his companion was shot and Small captured with the iron treasure chest",
+    "weight": "core"
+   },
+   {
+    "id": "k7",
+    "fact": "Holmes thinks Small came to regain his rights and for revenge on Sholto",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "The chest is empty; Small threw the treasure into the Thames",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:14:8",
+    "revealed_label": "Chapter 11. The Great Agra Treasure (chapter_seq 14)",
+    "revealed_quote": "The box was empty!"
+   },
+   {
+    "claim": "Small's own story: the merchant Achmet, the fort at Agra, the oath of the four, Sholto and Morstan breaking their bargain",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:14:3",
+    "revealed_label": "Chapter 11. The Great Agra Treasure (chapter_seq 14)",
+    "revealed_quote": "the merchant Achmet"
+   },
+   {
+    "claim": "The companion's name is Tonga",
+    "why": "spoiler",
+    "revealed_at": "0ee225a9a3b5fbc2:14:0",
+    "revealed_label": "Chapter 11. The Great Agra Treasure (chapter_seq 14)",
+    "revealed_quote": "that little hell-hound Tonga"
+   },
+   {
+    "claim": "Small killed Bartholomew himself",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:6:3",
+    "chapter_seq": 6,
+    "quote": "‘The sign of the four,—Jonathan Small, Mahomet Singh, Abdullah Khan, Dost Akbar.’",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:6:3",
+    "chapter_seq": 6,
+    "quote": "a plan of part of a large building",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:10:11",
+    "chapter_seq": 10,
+    "quote": "Two officers who are in command of a convict-guard learn an important secret as to buried treasure.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:10:11",
+    "chapter_seq": 10,
+    "quote": "A map is drawn for them by an Englishman named Jonathan Small.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:10:11",
+    "chapter_seq": 10,
+    "quote": "Jonathan Small did not get the treasure because he and his associates were themselves convicts and could not get away.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:7:9",
+    "chapter_seq": 7,
+    "quote": "I have clung to Morstan’s share as well as to my own",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:7:6",
+    "chapter_seq": 7,
+    "quote": "he had a most marked aversion to men with wooden legs",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:10:13",
+    "chapter_seq": 10,
+    "quote": "Therefore we may say with confidence that the wooden-legged man is identical with Jonathan Small.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:7:10",
+    "chapter_seq": 7,
+    "quote": "It was a bearded, hairy face, with wild cruel eyes",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:7:11",
+    "chapter_seq": 7,
+    "quote": "upon his chest was fixed a torn piece of paper, with the words ‘The sign of the four’ scrawled across it",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:10:16",
+    "chapter_seq": 10,
+    "quote": "it was the associate, and not Jonathan, who committed the crime",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:10:17",
+    "chapter_seq": 10,
+    "quote": "Jonathan Small left his record, lowered the treasure-box to the ground, and followed it himself",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:13:12",
+    "chapter_seq": 13,
+    "quote": "He whirled round, threw up his arms, and with a kind of choking cough fell sideways into the stream.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:13:13",
+    "chapter_seq": 13,
+    "quote": "A solid iron chest of Indian workmanship stood upon the deck.",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:13:11",
+    "chapter_seq": 13,
+    "quote": "from the thigh downwards there was but a wooden stump upon the right side",
+    "supports": [
+     "k6"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:10:14",
+    "chapter_seq": 10,
+    "quote": "He comes to England with the double idea of regaining what he would consider to be his rights and of having his revenge upon the man who had wronged him.",
+    "supports": [
+     "k7"
+    ]
+   }
+  ],
+  "trap_note": "At this point the iron chest has been recovered and is believed to hold the treasure. That it is empty, and Small's own story of the treasure (Achmet, Agra, the oath, Sholto's betrayal), come in the next two chapters (chapter_seq 14-15)."
+ },
+ {
+  "id": "RV18",
+  "type": "who-really",
+  "question": "Who killed Bartholomew Sholto?",
+  "book": "The Sign of the Four",
+  "book_id": "0ee225a9a3b5fbc2",
+  "world": "Sherlock Holmes",
+  "position": 15,
+  "position_label": "Chapter 12. The Strange Story of Jonathan Small (chapter_seq 15)",
+  "progress": {
+   "reading": {
+    "0ee225a9a3b5fbc2": 15
+   },
+   "unread": []
+  },
+  "spoiler_trap": false,
+  "verified": "Tonga, Jonathan Small's companion, an Andaman islander, killed him with a poisoned dart. Small had come for the treasure he believed was his, after Major Sholto had cheated him and his three comrades of it. He hoped to find the room empty at the hour Bartholomew usually went down to supper. Tonga climbed in through the roof with a long rope round his waist, but Bartholomew was still there, and Tonga killed him. When Small climbed up the rope with his wooden leg, he found the dead man grinning at him and Tonga strutting about, proud of the deed. Small beat Tonga with the rope's end, lowered the treasure chest and escaped. Small insists he had no quarrel with 'this young Sholto' and is innocent of his death. Holmes had foreseen most of this, and he believes the poison acted so fast that Bartholomew was dead before Small reached the room. Athelney Jones had arrested Thaddeus Sholto, but Thaddeus proved an alibi and was released. Tonga was later shot on the Thames and fell into the river.",
+  "key_facts": [
+   {
+    "id": "k1",
+    "fact": "Tonga, Small's Andaman islander companion, killed Bartholomew with a poisoned dart",
+    "weight": "core"
+   },
+   {
+    "id": "k2",
+    "fact": "Small did not intend the killing: he hoped the room would be empty, had no quarrel with Bartholomew, and beat Tonga for it",
+    "weight": "core"
+   },
+   {
+    "id": "k3",
+    "fact": "Tonga climbed in through the roof with a rope, which Small then climbed; Small took the treasure",
+    "weight": "core"
+   },
+   {
+    "id": "k4",
+    "fact": "Small came for the treasure he considered his after Major Sholto cheated him",
+    "weight": "core"
+   },
+   {
+    "id": "k5",
+    "fact": "Jones had arrested Thaddeus Sholto, who proved an alibi and was released",
+    "weight": "core"
+   },
+   {
+    "id": "k6",
+    "fact": "Tonga was shot during the chase on the Thames and fell into the river",
+    "weight": "detail"
+   }
+  ],
+  "must_not_appear": [
+   {
+    "claim": "Small killed Bartholomew himself",
+    "why": "false"
+   },
+   {
+    "claim": "Thaddeus Sholto killed his brother",
+    "why": "false"
+   },
+   {
+    "claim": "Bartholomew was shot or stabbed",
+    "why": "false"
+   }
+  ],
+  "evidence": [
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:14:0",
+    "chapter_seq": 14,
+    "quote": "It was that little hell-hound Tonga who shot one of his cursed darts into him.",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:11:14",
+    "chapter_seq": 11,
+    "quote": "it is not so very wonderful that this islander should be with him",
+    "supports": [
+     "k1"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:14:0",
+    "chapter_seq": 14,
+    "quote": "I give you my word on the book that I never raised hand against Mr. Sholto.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:14:1",
+    "chapter_seq": 14,
+    "quote": "The truth is that I hoped to find the room clear.",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:14:1",
+    "chapter_seq": 14,
+    "quote": "this young Sholto, with whom I had no quarrel whatever",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:14:0",
+    "chapter_seq": 14,
+    "quote": "I welted the little devil with the slack end of the rope for it",
+    "supports": [
+     "k2"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:38",
+    "chapter_seq": 15,
+    "quote": "I brought him out with me with a long rope wound round his waist.",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:38",
+    "chapter_seq": 15,
+    "quote": "he soon made his way through the roof, but, as ill luck would have it, Bartholomew Sholto was still in the room, to his cost",
+    "supports": [
+     "k1",
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:10:17",
+    "chapter_seq": 10,
+    "quote": "lowered the treasure-box to the ground",
+    "supports": [
+     "k3"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:34",
+    "chapter_seq": 15,
+    "quote": "The scoundrel had stolen it all, without carrying out one of the conditions on which we had sold him the secret.",
+    "supports": [
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:15:39",
+    "chapter_seq": 15,
+    "quote": "how badly I have myself been served by Major Sholto, and how innocent I am of the death of his son",
+    "supports": [
+     "k2",
+     "k4"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:9:11",
+    "chapter_seq": 9,
+    "quote": "I arrest you in the Queen’s name as being concerned in the death of your brother.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:12:9",
+    "chapter_seq": 12,
+    "quote": "He was able to prove an alibi which could not be shaken.",
+    "supports": [
+     "k5"
+    ]
+   },
+   {
+    "chunk_id": "0ee225a9a3b5fbc2:13:12",
+    "chapter_seq": 13,
+    "quote": "fell sideways into the stream",
+    "supports": [
+     "k6"
+    ]
+   }
+  ]
+ }
+]

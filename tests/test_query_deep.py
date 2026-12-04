@@ -1061,3 +1061,7 @@ def test_a_heading_naming_another_character_still_leaves_facts_about_him_out():
     assert "danglars" not in also
     about_him = [Claim(text="He worked as a cashier in a Spanish bank.", passage=1, quote="cashier in a Spanish bank")]
     assert not bears_on(about_him, subject, also=also)
+
+
+# These test the paths the story map stands in front of (conftest).
+pytestmark = pytest.mark.usefixtures("ordinary_pipeline")

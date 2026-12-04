@@ -17,7 +17,8 @@ from pydantic import BaseModel, ConfigDict, create_model
 
 from lore.query import interpret
 from lore.query.models import BookInfo, Claim, Passage, ProseSentence
-from lore.query.position import order_passages
+from lore.query.position import chapter_words, order_passages
+from lore.query.sentences import SENTENCE_END
 
 Generate = Callable[[str, type[BaseModel]], Awaitable[BaseModel]]
 
@@ -157,7 +158,7 @@ GENTLE_FALLBACK = True
 STORY_ORDER_PROSE = True
 # The parts of an answer it applies to (see above): the whole answer, a deep
 # section, a recap section.
-ORDER_LENGTHS = (None, "section", "recap")
+ORDER_LENGTHS = (None, "section", "recap", "arc")
 
 
 def story_order_prose_on(length: str | None = None,
@@ -181,7 +182,8 @@ def gentle_fallback_on() -> bool:
 # section, a gist (deep or recap), and a whole answer with no interpretive shape
 # (whose prose opens with its short answer instead). A recap section opens with
 # its first event.
-OPENER_LENGTHS = ("section", "lens", "short", "recap_short")
+OPENER_LENGTHS = ("section", "lens", "short", "recap_short", "arc", "lead", "lead_fact",
+                  "lead_relation")
 
 
 def opener_on(length: str | None, shape: "interpret.Shape | None" = None) -> bool:
@@ -194,7 +196,8 @@ def intro_wanted(length: str | None, shape: "interpret.Shape | None" = None) -> 
     opening is still rejected: a deep or lens section, a deep answer's gist, and
     a whole answer with no interpretive shape. A recap section opens with its
     first event, and a recap's gist is not an introduction."""
-    return intro_repair_on() and (length in ("section", "lens", "short")
+    return intro_repair_on() and (length in ("section", "lens", "short", "arc", "lead",
+                                             "lead_fact", "lead_relation")
                                   or (length is None and shape is None))
 
 
@@ -381,9 +384,67 @@ RECAP_SHORT_RULE = """- Length: this is the short answer that opens a recap, and
   things stand at its end. Do not list the events one by one. List every fact a
   sentence rests on in `claims`. Make no claim the facts do not support.
 """
+# A story-map answer (lore/query/storymap.py): each section is one thread of the
+# story that answers the question, told in story order as a connected account.
+ARC_LENGTH_RULE = """- Length: this is one section of a detailed answer, and its question names the
+  thread of the story it tells. Tell that thread as one connected account in
+  story order: follow the facts in the order they are listed, which is story
+  order, and tie each sentence to the one before it with a clear referent (name
+  the person, place or event it builds on) and with transitions the facts
+  support. Never write a list of separate facts. Use every fact that serves the
+  question; leave out a detail that does not. There is no word limit. Start a
+  new paragraph for each turn of the thread: mark its first sentence with
+  new_paragraph.
+- Open with a plain topic sentence that names who or what the thread is about
+  and where it stands in the story, built only from the facts given; list
+  every fact it draws on in `claims`. If no fact can open that way, begin with
+  the first fact, naming who or what it is about.
+- State plainly what the facts state: no "appears to", "seems" or "suggests"
+  unless a fact itself is uncertain, and no preamble such as "On balance".
+- Tell each fact once. Never retell what the earlier sections listed below
+  already told, even in other words or from another passage.
+- At most six sentences. Compress a back-and-forth of dialogue into what it
+  establishes, in one sentence, instead of telling each remark. Keep only
+  sentences that serve the question; drop a detail that does not.
+"""
+# The short answer of a story-map answer (lore/query/storymap.py), by what the
+# question asks. A broad question gets the gist of the whole arc, never a scene's
+# detail (the sections that follow are the detail); a question for one fact gets
+# that fact first; a question about how two people are connected gets the
+# relationship named first.
+_LEAD_COMMON = """  Do not summarise the sections or retell their details: the reader reads them
+  next. No preamble ("On balance", "In short", "A strong case can be made"), and
+  no "appears to" or "seems" where the facts state a thing plainly. List every
+  fact a sentence rests on in `claims`. Make no claim the facts do not support.
+"""
+LEAD_LENGTH_RULE = """- Length: this is the short answer that opens a longer answer whose sections
+  follow it, and it gives the gist. Write one or two sentences that answer the
+  question at the level of the whole story: what happened overall and how it
+  ended, or who someone is and what matters most about them. Leave out every
+  scene-level detail: no single remark, no who-said-what, no one moment told
+  on its own.
+""" + _LEAD_COMMON
+LEAD_FACT_RULE = """- Length: this is the short answer that opens a longer answer, and the question
+  asks for one fact. The first sentence IS that fact, stated plainly and
+  directly with the name, place, time or thing asked for, as in "The
+  ferryman's sister was named Tessa Marlow." Then add at most two sentences
+  of the context a reader needs to place it.
+""" + _LEAD_COMMON
+LEAD_RELATION_RULE = """- Length: this is the short answer that opens a longer answer, and the question
+  asks how people (or things) are connected. The first sentence names the
+  relationship itself: spouse, lover, parent, child, sibling, friend,
+  benefactor, rival, enemy, employer, servant, former betrothed, and so on, as
+  in "Edwin Tarr is Mara Hale's former employer and her benefactor." State it
+  plainly when the facts state it, and as an inference ("appears to be") only
+  when they only imply it. Then add at most two sentences on how the
+  connection came about or what it means now.
+""" + _LEAD_COMMON
+LEAD_LENGTHS = ("lead", "lead_fact", "lead_relation")
 LENGTH_RULES = {None: _LENGTH_RULE, "section": SECTION_LENGTH_RULE,
                 "short": SHORT_LENGTH_RULE, "lens": LENS_LENGTH_RULE,
-                "recap": RECAP_LENGTH_RULE, "recap_short": RECAP_SHORT_RULE}
+                "recap": RECAP_LENGTH_RULE, "recap_short": RECAP_SHORT_RULE,
+                "arc": ARC_LENGTH_RULE, "lead": LEAD_LENGTH_RULE,
+                "lead_fact": LEAD_FACT_RULE, "lead_relation": LEAD_RELATION_RULE}
 
 # READER_PROSE: how a section (or lens) opens. The rule it replaces asked for a
 # sentence saying "how these facts answer" the aspect, and the writer took that
@@ -431,7 +492,8 @@ READER_DEPTH_RULE = """- Prefer depth to brevity: give every fact its due, grace
 
 def reader_rule(length: str | None) -> str:
     return READER_RULE.format(
-        depth="" if length in ("short", "recap_short") else READER_DEPTH_RULE)
+        depth="" if length in ("short", "recap_short", "lead", "lead_fact", "lead_relation")
+        else READER_DEPTH_RULE)
 
 
 def length_rule(length: str | None) -> str:
@@ -718,6 +780,10 @@ Facts:
 {facts}
 """
 INTRO_UNITS = {"section": "a section of a longer answer", "lens": "a section of a longer answer",
+               "arc": "a section of a longer answer",
+               "lead": "the short answer that opens a longer answer",
+               "lead_fact": "the short answer that opens a longer answer",
+               "lead_relation": "the short answer that opens a longer answer",
                "short": "the short answer that opens a longer answer", None: "an answer"}
 MAX_INTRO_SENTENCES = 2
 
@@ -1063,7 +1129,8 @@ def writer_prompt(question: str, sub_questions: Sequence[str], claims: Sequence[
     lines = []
     for number, claim in enumerate(claims, start=1):
         p = by_number.get(claim.passage)
-        where = f" ({_title(p.book_id, book_titles)}, chapter {p.chapter_seq})" if p else ""
+        where = (f" ({_title(p.book_id, book_titles)}"
+                 f"{chapter_words(books, p.book_id, p.chapter_seq)})" if p else "")
         lines.append(f"{number}. {claim.text.strip()}{where}\n   quote: {claim.quote.strip()}")
     return WRITER_PROMPT.format(question=question, parts=parts, facts="\n".join(lines))
 
@@ -1153,10 +1220,8 @@ def strip_residue(text: str) -> str:
 
 
 _FLAG_IN_TEXT = re.compile(r"^\s*new_paragraph\s*:\s*", re.I)
-# A sentence ends at . ! ? before a capital or an opening quote -- unless the
-# word before the stop is a title or abbreviation ("Mr.", "No.", "St.").
-_ABBREV = r"(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bSt\.)(?<!\bNo\.)(?<!\bCol\.)(?<!\bCapt\.)(?<!\bMaj\.)(?<!\bGen\.)(?<!\bJr\.)(?<!\bSr\.)(?<!\bvs\.)"
-_SENTENCE_END = re.compile(rf"{_ABBREV}(?<=[.!?])\s+(?=[A-Z\u201c\"'])")
+# Where a sentence ends (lore/query/sentences.py): never after "Mr.", "M." or an initial.
+_SENTENCE_END = SENTENCE_END
 
 
 _STOP = frozenset("""a an the and or but of to in on at by for with from as is was were be been

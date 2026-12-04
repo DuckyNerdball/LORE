@@ -199,3 +199,31 @@ test("a recap names its gathering step and its sections, and the split row is se
   expect(screen.getByText(/^6 chapters · 47 beats/)).toBeInTheDocument();
   expect(screen.getByText(STEPS_DEEP.section(1, "Chapters 1–4"))).toBeInTheDocument();
 });
+
+// ---- story-map answers: the story is read first, then the plan, then one row per section ------------------
+
+test("a story-map answer reads the story so far, then plans its sections", () => {
+  const events: AskEvent[] = [
+    step("split", "start"),
+    { type: "parts", t: 0, sub_questions: ["Who is Mira?"] },
+    step("split", "done", null, "1 part"),
+    step("storymap", "start"),
+    step("storymap", "done", null, "74 chapters · 1240 beats"),
+    step("plan", "start"),
+    step("plan", "done", null, "2 sections"),
+    { type: "plan", t: 1, scope: "", candidates: 1240, sections: [
+      { index: 0, heading: "A meeting at the gate", title: "How they meet.", entities: [] },
+      { index: 1, heading: "The long road", title: "Where they walk.", entities: [] }] },
+    { type: "parts", t: 1, sub_questions: ["A meeting at the gate", "The long road"] },
+    step("section", "start", 0),
+  ];
+  const s = stateOf(events);
+  expect(s.deepSteps.map((d) => [d.kind, d.part, d.state])).toEqual(
+    [["storymap", null, "done"], ["plan", null, "done"], ["section", 0, "running"]]);
+  expect(s.steps.find((x) => x.name === "split")!.state).toBe("done");
+  render(<StepList state={s} />);
+  expect(screen.getByText(STEPS_DEEP.storymap)).toBeInTheDocument();
+  expect(screen.getByText(STEPS_DEEP.plan)).toBeInTheDocument();
+  expect(screen.getByText(/^74 chapters · 1240 beats/)).toBeInTheDocument();
+  expect(screen.getByText(STEPS_DEEP.section(1, "A meeting at the gate"))).toBeInTheDocument();
+});

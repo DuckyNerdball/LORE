@@ -364,3 +364,50 @@ def test_the_analysis_rule_is_absent_with_interpretive_off(monkeypatch):
     from lore.query import decompose
     monkeypatch.setattr(decompose, "INTERPRETIVE", False)
     assert "analysis or an assessment" not in decompose.decomposition_prompt("Q?")
+
+
+# --- POSITION_AWARE: the decomposer knows where the reader is -------------------------
+
+def test_with_position_aware_on_the_prompt_names_the_reading_position(monkeypatch) -> None:
+    monkeypatch.setattr(decompose_module, "POSITION_AWARE", True)
+    flat = " ".join(decomposition_prompt("Who is the stranger?",
+                                         position="up to chapter 12 of The Long Night").split())
+    assert "The reader has read only up to chapter 12 of The Long Night" in flat
+    assert "never ask about the end of a book" in flat
+
+
+def test_position_aware_off_or_no_position_leaves_the_prompt_as_it_was(monkeypatch) -> None:
+    before = decomposition_prompt("Who is the stranger?")
+    monkeypatch.setattr(decompose_module, "POSITION_AWARE", False)
+    assert decomposition_prompt("Who is the stranger?", position="up to chapter 12 of X") == before
+    monkeypatch.setattr(decompose_module, "POSITION_AWARE", True)
+    assert decomposition_prompt("Who is the stranger?", position=None) == before
+
+
+async def test_plan_passes_the_position_to_the_prompt(monkeypatch) -> None:
+    monkeypatch.setattr(decompose_module, "POSITION_AWARE", True)
+    sink: list = []
+    await plan("Who is the stranger?", _returning(
+        Decomposition(sub_questions=[PartSpec(question="Who is the stranger?")]), sink),
+        position="up to chapter 3 of A Book")
+    assert "up to chapter 3 of A Book" in sink[0][0]
+
+
+async def test_the_agent_gives_the_decomposer_the_reading_position(tmp_path, monkeypatch) -> None:
+    from lore.db.sqlite import open_db
+    from lore.mcp.stores import open_stores
+    from lore.query.agent import answer_question
+    from lore.reading_position import ReadingPosition, set_position
+    from tests.position_fixtures import HOLLOW, build_position_library
+    from tests.worlds_fixtures import scripted_models
+    monkeypatch.setattr(decompose_module, "POSITION_AWARE", True)
+    config = build_position_library(tmp_path)
+    conn = open_db(config.sqlite_path)
+    wid = conn.execute("SELECT id FROM worlds WHERE name = ?", (HOLLOW,)).fetchone()[0]
+    set_position(conn, ReadingPosition(wid, "hb1", 2, (), True))
+    conn.close()
+    models, calls = scripted_models(sub_questions=["Who is Old Tam?"])
+    with open_stores(config) as s:
+        await answer_question(s.conn, s.kuzu, s.lance, "Who is Old Tam?", models, world=HOLLOW)
+    assert calls["decompose"] and "The reader has read only up to chapter 2 of Hollow Gate" in \
+        " ".join(calls["decompose"][0].split())

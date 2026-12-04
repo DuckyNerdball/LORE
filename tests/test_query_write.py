@@ -211,6 +211,23 @@ def test_abbreviations_do_not_split_a_sentence() -> None:
     assert len(items) == 1
 
 
+def test_french_honorifics_and_initials_do_not_end_a_sentence() -> None:
+    # Graded 2026-12: a name after "M." was split there, and the citation landed inside it.
+    text = ("M. Lorrain met Mme. Vasseur and Mlle. Odile at the house of MM. Dupont. "
+            "Mmes. Roy and Prof. Lind spoke with J. Tarr and Messrs. Hart. Then they left.")
+    items = split_items(Prose(sentences=[Sentence(text=text, claims=[1])]))
+    assert [s.text for s in items] == [
+        "M. Lorrain met Mme. Vasseur and Mlle. Odile at the house of MM. Dupont.",
+        "Mmes. Roy and Prof. Lind spoke with J. Tarr and Messrs. Hart.",
+        "Then they left."]
+
+
+def test_the_interpretive_single_sentence_test_knows_honorifics() -> None:
+    from lore.query.interpret import _single
+    assert _single("M. Lorrain seems to trust him.")
+    assert not _single("He seems kind. She does not.")
+
+
 def test_verify_prose_judges_split_sentences() -> None:
     kept = verify_prose(Prose(sentences=[Sentence(text="One. Two.", claims=[1])]), 1)
     assert [s.text for s in kept] == ["One.", "Two."]

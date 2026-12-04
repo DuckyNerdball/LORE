@@ -1,7 +1,7 @@
 export type StepName = "split" | "seeds" | "search" | "rank" | "write" | "compose" | "check";
-// Rows that exist only in a sectioned answer: the planner (or, for a recap, gathering the story's span) and one per
-// section (see askReducer's deepSteps).
-export type DeepStepName = "plan" | "recap" | "section";
+// Rows that exist only in a sectioned answer: the planner (or, for a recap, gathering the story's span; for a
+// story-map answer, reading the story so far) and one per section (see askReducer's deepSteps).
+export type DeepStepName = "plan" | "recap" | "storymap" | "section";
 export type Depth = "auto" | "deep" | "focused";
 export const STEP_ORDER: StepName[] = ["split", "seeds", "search", "rank", "write", "compose", "check"];
 export interface Seed { id: string; name: string; kind: string; books: string[]; score: number | null }

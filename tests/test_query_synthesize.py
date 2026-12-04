@@ -1069,7 +1069,24 @@ def _new_prompt_texts() -> str:
                       synthesize_module._ATTRIBUTION_CLAIM_CHECK,
                       synthesize_module._ATTRIBUTION_CLAIMS_RULE,
                       synthesize_module._CLAIM_FIELDS_FIRST, synthesize_module._ITEM_FIELDS_FIRST,
-                      synthesize_module._INTRO_FIELDS_FIRST, synthesize_module.REASK_LEAD))
+                      synthesize_module._INTRO_FIELDS_FIRST, synthesize_module.REASK_LEAD,
+                      decompose._POSITION_BLOCK, write_module.ARC_LENGTH_RULE,
+                      synthesize_module.ARC_CONTEXT, synthesize_module._ARC_TIMELINE_BLOCK,
+                      __import__('lore.query.storymap', fromlist=['x']).SELECTION_PROMPT,
+                      __import__('lore.query.storymap', fromlist=['x']).THINNED_NOTE,
+                      __import__('lore.query.storymap', fromlist=['x']).KIND_RULES[
+                          __import__('lore.query.storymap', fromlist=['x']).INTERPRETIVE],
+                      __import__('lore.query.storymap', fromlist=['x']).KIND_RULES[
+                          __import__('lore.query.storymap', fromlist=['x']).COMPARISON],
+                      __import__('lore.query.storymap', fromlist=['x']).WEIGH_TITLE,
+                      __import__('lore.query.storymap', fromlist=['x']).FACTS_FOR_JUDGEMENT,
+                      write_module.LEAD_LENGTH_RULE,
+                      write_module.LEAD_FACT_RULE, write_module.LEAD_RELATION_RULE,
+                      __import__('lore.query.storymap', fromlist=['x']).PINPOINT_RULE,
+                      __import__('lore.query.storymap', fromlist=['x']).FOUND_HINT,
+                      __import__('lore.query.storymap', fromlist=['x']).TOGETHER_HINT,
+                      __import__('lore.query.storymap', fromlist=['x']).PIECE_HEADING,
+                      __import__('lore.query.storymap', fromlist=['x']).PIECE_TITLE))
 
 
 def test_the_prompt_leaks_nothing_from_the_eval_set() -> None:
@@ -1107,7 +1124,8 @@ def test_the_prompt_leaks_nothing_from_the_eval_set() -> None:
 
     evals = Path(__file__).parents[1] / "evals/answer_quality"
     sets = [evals / "questions.json", evals / "heldout.json", evals / "arc.json",
-            evals / "interpretive.json", evals / "deep.json", evals / "factual2.json"]
+            evals / "interpretive.json", evals / "deep.json", evals / "factual2.json",
+            evals / "reveals.json", evals / "mixed.json"]
     prompt = grams("\n".join((
         synthesize_module._PROMPT, synthesize_module._FACTS_RULE,
         synthesize_module._FULL_FACTS_RULE, synthesize_module._PART_CONTEXT,

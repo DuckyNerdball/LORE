@@ -72,17 +72,10 @@ class KeywordIndex:
         terms = query_terms(text)
         if not terms or limit <= 0:
             return []
-        if book_ids is not None and book_id is None:
-            if not book_ids:
-                return []
-            marks = ",".join("?" * len(book_ids))
-            where, args = f" AND book_id IN ({marks})", sorted(book_ids)
-        else:
-            where, args = (" AND book_id = ?", [book_id]) if book_id else ("", [])
-        if visible.capped(book_ids):
-            for cap_book, cap_chapter in sorted(book_ids.caps.items()):
-                where += " AND NOT (book_id = ? AND CAST(chapter_seq AS INTEGER) > ?)"
-                args = [*args, cap_book, cap_chapter]
+        scoped = _where(book_id, book_ids)
+        if scoped is None:
+            return []
+        where, args = scoped
         # Each term quoted, so a word FTS5 treats as syntax (AND, NEAR) is
         # searched as a word.
         match = " OR ".join(f'"{t}"' for t in terms)
@@ -91,8 +84,62 @@ class KeywordIndex:
             + " ORDER BY bm25(c) LIMIT ?", (match, *args, limit))
         return [(str(i), str(b), int(s)) for i, b, s in rows]
 
+    def search_together(self, groups, limit: int,
+                        book_ids: Collection[str] | None = None) -> list[tuple[str, str, int]]:
+        """Like `search`, for passages that hold a word of EVERY group (each group
+        the words of one name): (chunk_id, book_id, chapter_seq), best first."""
+        groups = [[w for w in g if w] for g in groups]
+        if len(groups) < 2 or not all(groups) or limit <= 0:
+            return []
+        scoped = _where(None, book_ids)
+        if scoped is None:
+            return []
+        where, args = scoped
+        match = " AND ".join("(" + " OR ".join(f'"{w}"' for w in g) + ")" for g in groups)
+        rows = self._db.execute(
+            "SELECT id, book_id, chapter_seq FROM c WHERE c MATCH ?" + where
+            + " ORDER BY bm25(c) LIMIT ?", (match, *args, limit))
+        return [(str(i), str(b), int(s)) for i, b, s in rows]
+
+    def count(self, term: str, book_ids: Collection[str] | None = None) -> int:
+        """How many passages (within `book_ids`, as `search` reads it) hold the
+        word `term`: how rare it is in the books."""
+        scoped = _where(None, book_ids)
+        if scoped is None or not term.strip():
+            return 0
+        where, args = scoped
+        row = self._db.execute("SELECT count(*) FROM c WHERE c MATCH ?" + where,
+                               (f'"{term}"', *args)).fetchone()
+        return int(row[0]) if row else 0
+
+    def size(self, book_ids: Collection[str] | None = None) -> int:
+        """How many passages there are (within `book_ids`, as `search` reads it)."""
+        scoped = _where(None, book_ids)
+        if scoped is None:
+            return 0
+        where, args = scoped
+        row = self._db.execute("SELECT count(*) FROM c WHERE 1" + where, args).fetchone()
+        return int(row[0]) if row else 0
+
     def close(self) -> None:
         self._db.close()
+
+
+def _where(book_id: str | None, book_ids: Collection[str] | None) -> tuple[str, list] | None:
+    """The SQL filter (and its arguments) for one book or a set of books, the
+    chapter caps of a reading position included; None when the set is empty."""
+    if book_ids is not None and book_id is None:
+        if not book_ids:
+            return None
+        marks = ",".join("?" * len(book_ids))
+        where, args = f" AND book_id IN ({marks})", sorted(book_ids)
+    else:
+        where, args = (" AND book_id = ?", [book_id]) if book_id else ("", [])
+    if visible.capped(book_ids):
+        for cap_book, cap_chapter in sorted(book_ids.caps.items()):
+            where += " AND NOT (book_id = ? AND CAST(chapter_seq AS INTEGER) > ?)"
+            args = [*args, cap_book, cap_chapter]
+    return where, args
 
 
 def fused(cosines: dict[str, float], keyword_ranked: list[str]) -> dict[str, float]:

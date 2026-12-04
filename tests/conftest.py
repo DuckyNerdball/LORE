@@ -46,3 +46,12 @@ def _prose_for_factual_answers(request, monkeypatch):
         return
     from lore.query import write
     monkeypatch.setattr(write, "PROSE_FACTUAL", True)
+
+
+@pytest.fixture
+def ordinary_pipeline(monkeypatch):
+    """Tests of the paths the story map stands in front of (deep, lenses, the
+    timeline block) run with it off (storymap.STORY_MAP, on by default), so
+    their questions reach those paths."""
+    from lore.query import storymap
+    monkeypatch.setattr(storymap, "STORY_MAP", False)

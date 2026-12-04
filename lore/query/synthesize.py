@@ -37,7 +37,7 @@ from lore.query import write as write_module
 from lore.query.models import (
     Answer, BookInfo, Claim, EdgeRow, Evidence, Passage, ProseSentence, SectionSpec,
 )
-from lore.query.position import order_passages
+from lore.query.position import chapter_words, order_passages
 from lore.query.write import (
     SHORT_ANSWER_HEADING, Repair, assemble, book_infos, cite_restated, clean_gaps, compose_answer,
     compose_text, coverage_gaps, paragraphs_by_book, part_texts, place_uncited, split_items,
@@ -550,7 +550,8 @@ def _title(book_id: str, book_titles: dict[str, str] | None) -> str:
     return (book_titles or {}).get(book_id) or book_id
 
 
-def _relation_lines(evidence: Evidence, book_titles: dict[str, str] | None) -> list[str]:
+def _relation_lines(evidence: Evidence, book_titles: dict[str, str] | None,
+                    books: dict[str, BookInfo] | None = None) -> list[str]:
     number = {p.chunk_id: p.n for p in evidence.passages}
     lines: list[str] = []
     for edge in evidence.edges:
@@ -559,17 +560,19 @@ def _relation_lines(evidence: Evidence, book_titles: dict[str, str] | None) -> l
             # Its passage was cut by the evidence cap: there is nothing to
             # cite it from, so showing it would invite an uncitable claim.
             continue
-        line = _relation_line(edge, n, book_titles)
+        line = _relation_line(edge, n, book_titles, books)
         if line not in lines:
             lines.append(line)
     return lines
 
 
-def _relation_line(edge: EdgeRow, n: int, book_titles: dict[str, str] | None) -> str:
+def _relation_line(edge: EdgeRow, n: int, book_titles: dict[str, str] | None,
+                   books: dict[str, BookInfo] | None = None) -> str:
     # predicate_raw is the extracted verb phrase. The curated predicate
     # collapses many edges to UNCATEGORIZED and says less than the text did.
     return (f"- {edge.subject} —{edge.predicate_raw}→ {edge.object} [{n}] "
-            f"({_title(edge.book_id, book_titles)}, chapter {edge.chapter_seq})")
+            f"({_title(edge.book_id, book_titles)}"
+            f"{chapter_words(books, edge.book_id, edge.chapter_seq)})")
 
 
 # STORY_ORDER, claims step (2026-10-28): a question about change got claims
@@ -695,6 +698,27 @@ RECAP_CONTEXT = ("This is one section of a recap, told in story order, that answ
                  "places or people. State each event once, even when several passages tell it. "
                  "Give as many claims as the passages support; the other stretches are written "
                  "separately.\n")
+# A section of a story-map answer (lore/query/storymap.py): one thread of the story
+# that answers the question; its central facts matter, incidental detail does not.
+ARC_CONTEXT = ("This is one section of a detailed answer to the question: {part_of}\n"
+               "This section tells one thread of the story: {focus}\n"
+               "Give the facts of this thread that bear on the question: what the people "
+               "in it do, learn, hide, reveal and feel toward each other, who they are to "
+               "each other, and how one event leads to the next. The central facts come "
+               "first in importance: identities, secrets, relationships and turning points. "
+               "Skip incidental detail that does not serve the question, however vivid. "
+               "State each fact once, even when several passages tell it. Give as many "
+               "claims as the passages support; the other sections are written separately.\n")
+# The beats shown with a story-map section: the moments its thread rests on.
+_ARC_TIMELINE_BLOCK = """
+Story beats: short notes on the moments of the story this section rests on, in
+story order. Each line gives the number of the passage that holds the moment,
+where it falls in the story and who it is about. The beats are a map, not
+evidence. Use them to find the facts in those numbered passages. A claim still
+needs a quote copied word for word from a numbered passage; never quote a beat
+line, and never make a claim from a beat line alone.
+{lines}
+"""
 # Added to a section's claims rule when the larger question is about named entities:
 # a fact about someone or something else is off the question, however well it fits the aspect.
 SUBJECT_RULE = ("Every fact kept must also bear on {subject}, whom or which the larger question is "
@@ -706,7 +730,8 @@ def _passage_block(evidence: Evidence, book_titles: dict[str, str] | None,
                    books: dict[str, BookInfo] | None) -> str:
     if not write_module.STORY_ORDER:
         return "\n\n".join(
-            f"[{p.n}] ({_title(p.book_id, book_titles)}, chapter {p.chapter_seq})\n{p.text}"
+            f"[{p.n}] ({_title(p.book_id, book_titles)}"
+            f"{chapter_words(books, p.book_id, p.chapter_seq)})\n{p.text}"
             for p in evidence.passages)
     order = order_passages(evidence.passages, write_module.book_infos(book_titles, books))
     by_n = {p.n: p for p in evidence.passages}
@@ -739,7 +764,7 @@ def _build_prompt(
     """`role`: what the part is for an interpretive answer (interpret.py): a
     "lens" of an interpretive part, a "beyond" part, or an ordinary "part".
     `section`: the part is a section of a deep answer (deep.py)."""
-    lines = _relation_lines(evidence, book_titles)
+    lines = _relation_lines(evidence, book_titles, write_module.book_infos(book_titles, books))
     relations = _RELATIONS.format(lines="\n".join(lines)) if lines else ""
     passages = _passage_block(evidence, book_titles, books)
     truncation = (
@@ -760,6 +785,8 @@ def _build_prompt(
         context = interpret.BEYOND_CONTEXT.format(part_of=part_of)
     elif section is not None and section.length == "recap":
         context = RECAP_CONTEXT.format(part_of=section.part_of, focus=section.focus)
+    elif section is not None and section.length == "arc":
+        context = ARC_CONTEXT.format(part_of=section.part_of, focus=section.focus)
     elif section is not None:
         context = (_SECTION_FOCUS_CONTEXT.format(part_of=section.part_of, focus=section.focus)
                    if section.focus else _SECTION_CONTEXT.format(part_of=section.part_of))
@@ -779,7 +806,9 @@ def _build_prompt(
                           relations=(relations + _timeline_block(
                               evidence, book_titles, books,
                               _RECAP_TIMELINE_BLOCK if section is not None
-                              and section.length == "recap" else _TIMELINE_BLOCK)
+                              and section.length == "recap"
+                              else _ARC_TIMELINE_BLOCK if section is not None
+                              and section.length == "arc" else _TIMELINE_BLOCK)
                                      + _codex_block(evidence, book_titles, books)),
                           passages=passages,
                           truncation=truncation)
@@ -1146,7 +1175,8 @@ def faithfulness_prompt(
 
     def head(p: Passage) -> str:
         return (order.positions[p.n].label(detail=True) if order
-                else f"{_title(p.book_id, book_titles)}, chapter {p.chapter_seq}")
+                else f"{_title(p.book_id, book_titles)}"
+                     f"{chapter_words(books, p.book_id, p.chapter_seq)}")
 
     shown = "\n\n".join(f"[{p.n}] ({head(p)})\n{p.text}" for p in cited)
     items = []
@@ -1649,7 +1679,8 @@ async def _finish(question, sub_questions, kept, evidence, check, write, book_ti
     prose: tuple[ProseSentence, ...] = ()
     # COVERAGE: every kept claim the check did not cut reaches the shown prose.
     # A short answer summarises the sections after it, so it is exempt.
-    enforce = write_module.coverage_on() and length not in ("short", "recap_short")
+    enforce = write_module.coverage_on() and length not in ("short", "recap_short",
+                                                            *write_module.LEAD_LENGTHS)
     # FACT_FIDELITY: a fact sentence stating an interpretation is repaired, or not shown.
     fix_facts = write_module.fidelity_on()
 
@@ -1694,7 +1725,7 @@ async def _finish(question, sub_questions, kept, evidence, check, write, book_ti
         rejected = ([s.text for s, ok in zip(sentences, outcome.sentence_ok or [])
                      if not ok and getattr(s, "kind", "fact") == "fact"]
                     if sentences and len(outcome.sentence_ok or []) == len(sentences) else [])
-        if built is None and length in ("section", "recap") and outcome.ran and rejected:
+        if built is None and length in ("section", "recap", "arc") and outcome.ran and rejected:
             # A deep (or recap) section gets one rewrite before it falls back to its claim
             # list: the writer is told which sentences the check rejected.
             again = await write_answer(question, sub_questions, kept, evidence.passages, write,
@@ -1887,7 +1918,7 @@ async def _repair(question, sub_questions, kept, evidence, check, write, book_ti
 # written again (an introduction). A short answer, a recap section (which opens
 # with its first event) and an interpretive answer (whose opening is its
 # readings) are left as they are; their orphans are still repaired.
-INTRO_LENGTHS = (None, "section", "lens")
+INTRO_LENGTHS = (None, "section", "lens", "arc")
 
 
 async def _orphan_repair(question, sub_questions, kept, passages, check, write, book_titles,
