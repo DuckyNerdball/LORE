@@ -12,6 +12,10 @@ PREFERRED_PREDICATES: tuple[str, ...] = (
     "KILLS",
     "BECOMES",
     "EXPERIENCES",
+    "PARENT_OF",
+    "CHILD_OF",
+    "SIBLING_OF",
+    "SPOUSE_OF",
 )
 
 # One line per preferred predicate: what it means and which kinds it joins.
@@ -35,6 +39,10 @@ PREDICATE_MEANINGS: dict[str, str] = {
                "name, title, role or state (\"the apprentice becomes the master\")",
     "EXPERIENCES": "Character -> Event/Concept: attends, goes through or "
                    "witnesses an event or condition",
+    "PARENT_OF": "Character -> Character: is the father or mother of",
+    "CHILD_OF": "Character -> Character: is the son or daughter of",
+    "SIBLING_OF": "Character -> Character: is the brother or sister of",
+    "SPOUSE_OF": "Character -> Character: is married to (the husband or wife of)",
 }
 
 _TEMPLATE = """You extract a knowledge graph from a passage of a novel.

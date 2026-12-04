@@ -27,11 +27,19 @@ from collections.abc import Awaitable, Callable
 CURATED_PREDICATES: tuple[str, ...] = (
     "ALLEGIANCE_TO", "MEMBER_OF", "LOCATED_IN", "POSSESSES",
     "INTERACTS_WITH", "OPPOSES", "LOVES", "KILLS", "BECOMES", "EXPERIENCES",
+    "PARENT_OF", "CHILD_OF", "SIBLING_OF", "SPOUSE_OF",
 )
+# Family ties between people. Kept in the extracted direction: a CHILD_OF
+# edge is not turned round into PARENT_OF, because the rules here run when an
+# edge is read, and every query matches an edge in its stored direction.
+KINSHIP: tuple[str, ...] = ("PARENT_OF", "CHILD_OF", "SIBLING_OF", "SPOUSE_OF")
 UNCATEGORIZED = "UNCATEGORIZED"
 
-# The only raw predicates that may map onto a high-stakes predicate: the
-# predicate itself and these spellings of it. Nothing else reaches them.
+# The only raw predicates that may map onto a high-stakes or kinship
+# predicate: the predicate itself and these spellings of it. Nothing reaches
+# them by similarity (it would make a grandfather a parent, a cousin a
+# sibling). A kinship spelling is recognised from predicate_raw when an edge
+# is read too, so a library loaded before kinship existed gains it.
 PREDICATE_SYNONYMS: dict[str, frozenset[str]] = {
     "BECOMES": frozenset({
         "BECOMES", "BECAME", "BECOME", "TURNS_INTO", "TURNED_INTO",
@@ -50,8 +58,26 @@ PREDICATE_SYNONYMS: dict[str, frozenset[str]] = {
         "FALLS_IN_LOVE_WITH", "FELL_IN_LOVE_WITH", "ADORES", "ADORED",
         "LOVES_DEEPLY", "IS_ENAMOURED_OF", "IS_ENAMORED_OF",
     }),
+    "PARENT_OF": frozenset({
+        "PARENT_OF", "IS_PARENT_OF", "FATHER_OF", "IS_FATHER_OF", "MOTHER_OF",
+        "IS_MOTHER_OF", "STEPFATHER_OF", "IS_STEPFATHER_OF", "STEPMOTHER_OF",
+        "IS_STEPMOTHER_OF", "HAS_CHILD", "HAS_SON", "HAS_DAUGHTER", "FATHERED",
+    }),
+    "CHILD_OF": frozenset({
+        "CHILD_OF", "IS_CHILD_OF", "SON_OF", "IS_SON_OF", "DAUGHTER_OF",
+        "IS_DAUGHTER_OF", "STEPSON_OF", "IS_STEPSON_OF", "STEPDAUGHTER_OF",
+        "IS_STEPDAUGHTER_OF", "HAS_FATHER", "HAS_MOTHER", "HAS_PARENT",
+    }),
+    "SIBLING_OF": frozenset({
+        "SIBLING_OF", "IS_SIBLING_OF", "BROTHER_OF", "IS_BROTHER_OF",
+        "SISTER_OF", "IS_SISTER_OF", "HAS_BROTHER", "HAS_SISTER", "HAS_SIBLING",
+    }),
+    "SPOUSE_OF": frozenset({
+        "SPOUSE_OF", "IS_SPOUSE_OF", "MARRIED_TO", "IS_MARRIED_TO", "MARRIED",
+        "MARRIES", "WIFE_OF", "IS_WIFE_OF", "HUSBAND_OF", "IS_HUSBAND_OF",
+    }),
 }
-HIGH_STAKES: tuple[str, ...] = tuple(PREDICATE_SYNONYMS)
+HIGH_STAKES: tuple[str, ...] = ("BECOMES", "KILLS", "LOVES")
 _SYNONYM_OF = {raw: curated for curated, raws in PREDICATE_SYNONYMS.items() for raw in raws}
 
 # The entity kinds the extractor assigns. An edge with any other kind at an
@@ -111,7 +137,7 @@ async def normalize_predicates(
         scores = [cosine(vector, cv) for cv in curated_vectors]
         best = max(range(len(scores)), key=lambda i: scores[i])
         curated = CURATED_PREDICATES[best]
-        # A high-stakes predicate is never reached by similarity alone.
+        # A high-stakes or kinship predicate is never reached by similarity.
         mapping[raw] = (
             curated if scores[best] >= threshold and curated not in PREDICATE_SYNONYMS
             else UNCATEGORIZED
@@ -119,27 +145,36 @@ async def normalize_predicates(
     return mapping
 
 
-def _raw_fits(predicate: str, raw: str | None) -> bool:
-    """Whether a stored high-stakes `predicate` is backed by its raw verb. An
-    edge written before predicate_raw existed has none, and is trusted."""
-    return not raw or raw.upper() in PREDICATE_SYNONYMS[predicate]
-
-
-def shown_predicate(predicate: str, raw: str | None, subject_kind: str | None,
+def shown_predicate(predicate: str | None, raw: str | None, subject_kind: str | None,
                     object_kind: str | None) -> str | None:
     """The predicate an edge is shown and used with, or None to hide it.
 
-    A high-stakes predicate whose raw verb is not one of its synonyms was put
-    there by similarity (before that was refused) and is UNCATEGORIZED. Then
-    the kind rules: BECOMES keeps person->person and person->concept (a title
-    or role), recasts person->event/faction/place, and hides the rest; KILLS
-    needs a person or group as its object, LOVES as its subject.
+    In order:
+    - a raw verb that spells a kinship ("IS_SON_OF") is that kinship, between
+      two people; a person and a group (a child of a house) is MEMBER_OF, any
+      other pair UNCATEGORIZED;
+    - a stored high-stakes or kinship predicate whose raw verb is not one of
+      its spellings was put there by similarity, and is UNCATEGORIZED;
+    - an edge with an unknown kind at either end is shown as stored;
+    - kinship needs two people as above; BECOMES keeps person->person and
+      person->concept (a title or role), recasts person->event, faction and
+      place as EXPERIENCES, MEMBER_OF and LOCATED_IN, and hides the rest;
+      KILLS needs a person or group as its object, LOVES as its subject.
+
+    `cypher_predicate` is the same function in Cypher; a test holds them equal.
     """
+    raw_u = (raw or "").upper()
     predicate = predicate or ""
-    if predicate in PREDICATE_SYNONYMS and not _raw_fits(predicate, raw):
+    known = subject_kind in KINDS and object_kind in KINDS
+    kin = _SYNONYM_OF.get(raw_u)
+    if kin in KINSHIP:
+        return _kinship(kin, subject_kind, object_kind) if known else kin
+    if predicate in PREDICATE_SYNONYMS and raw_u and raw_u not in PREDICATE_SYNONYMS[predicate]:
         return UNCATEGORIZED
-    if subject_kind not in KINDS or object_kind not in KINDS:
+    if not known:
         return predicate
+    if predicate in KINSHIP:
+        return _kinship(predicate, subject_kind, object_kind)
     if predicate == "BECOMES":
         if subject_kind != "Character":
             return None
@@ -149,6 +184,14 @@ def shown_predicate(predicate: str, raw: str | None, subject_kind: str | None,
     if predicate == "LOVES" and subject_kind not in _PEOPLE:
         return None
     return predicate
+
+
+def _kinship(predicate: str, subject_kind: str | None, object_kind: str | None) -> str:
+    if subject_kind == "Character" and object_kind == "Character":
+        return predicate
+    if subject_kind == "Character" and object_kind == "Faction":
+        return "MEMBER_OF"
+    return UNCATEGORIZED
 
 
 def display_predicate(predicate: str, raw: str | None) -> str:
@@ -166,29 +209,40 @@ def cypher_predicate(r: str = "r", subject: str = "a", obj: str = "b") -> str:
     `subject` to node `obj`: the predicate to show, NULL when hidden.
 
     Built from module constants only (no value is interpolated), so query
-    text that embeds it stays read-only and parameter-free.
+    text that embeds it stays read-only and parameter-free. One flat CASE: a
+    nested CASE came back with other rows' values on Kuzu 0.11 (a kinship
+    edge read as OPPOSES), so do not "tidy" this into nested form.
     """
     kinds = _list(KINDS)
-    people = _list(_PEOPLE)
-    # coalesce: a NULL kind or predicate must pass through, never hide an edge
+    # coalesce: a NULL kind, predicate or raw must pass through, never hide an edge
     sk, ok = f"coalesce({subject}.kind, '')", f"coalesce({obj}.kind, '')"
-    known = f"{sk} IN {kinds} AND {ok} IN {kinds}"
-    whens = [
-        f"WHEN {r}.predicate = '{p}' AND {r}.predicate_raw IS NOT NULL"
-        f" AND {r}.predicate_raw <> '' AND NOT upper({r}.predicate_raw) IN {_list(raws)}"
-        f" THEN '{UNCATEGORIZED}'"
-        for p, raws in sorted(PREDICATE_SYNONYMS.items())
-    ]
-    whens.append(f"WHEN NOT ({known}) THEN coalesce({r}.predicate, '')")
-    for kind, shown in sorted(_BECOMES_FROM_PERSON.items()):
-        whens.append(f"WHEN {r}.predicate = 'BECOMES' AND {sk} = 'Character'"
-                     f" AND {ok} = '{kind}' THEN '{shown}'")
+    pred, raw = f"coalesce({r}.predicate, '')", f"upper(coalesce({r}.predicate_raw, ''))"
+    known = f"({sk} IN {kinds} AND {ok} IN {kinds})"
+    people = f"{sk} = 'Character' AND {ok} = 'Character'"
+    joins = f"{sk} = 'Character' AND {ok} = 'Faction'"
+    all_kin = _list(r for k in KINSHIP for r in PREDICATE_SYNONYMS[k])
+    # A raw verb that spells a kinship.
+    whens = [f"WHEN {raw} IN {_list(PREDICATE_SYNONYMS[k])} AND (NOT {known} OR {people})"
+             f" THEN '{k}'" for k in KINSHIP]
+    whens += [f"WHEN {raw} IN {all_kin} AND {joins} THEN 'MEMBER_OF'",
+              f"WHEN {raw} IN {all_kin} THEN '{UNCATEGORIZED}'"]
+    # A high-stakes or kinship predicate its raw verb does not back.
+    whens += [f"WHEN {pred} = '{p}' AND {raw} <> '' AND NOT {raw} IN {_list(raws)}"
+              f" THEN '{UNCATEGORIZED}'" for p, raws in sorted(PREDICATE_SYNONYMS.items())]
+    whens.append(f"WHEN NOT {known} THEN {pred}")
+    kinship = _list(KINSHIP)
+    whens += [f"WHEN {pred} IN {kinship} AND {people} THEN {pred}",
+              f"WHEN {pred} IN {kinship} AND {joins} THEN 'MEMBER_OF'",
+              f"WHEN {pred} IN {kinship} THEN '{UNCATEGORIZED}'"]
+    whens += [f"WHEN {pred} = 'BECOMES' AND {sk} = 'Character' AND {ok} = '{kind}'"
+              f" THEN '{shown}'" for kind, shown in sorted(_BECOMES_FROM_PERSON.items())]
+    people_or_groups = _list(_PEOPLE)
     whens += [
-        f"WHEN {r}.predicate = 'BECOMES' THEN NULL",
-        f"WHEN {r}.predicate = 'KILLS' AND NOT {ok} IN {people} THEN NULL",
-        f"WHEN {r}.predicate = 'LOVES' AND NOT {sk} IN {people} THEN NULL",
+        f"WHEN {pred} = 'BECOMES' THEN NULL",
+        f"WHEN {pred} = 'KILLS' AND NOT {ok} IN {people_or_groups} THEN NULL",
+        f"WHEN {pred} = 'LOVES' AND NOT {sk} IN {people_or_groups} THEN NULL",
     ]
-    return f"(CASE {' '.join(whens)} ELSE coalesce({r}.predicate, '') END)"
+    return f"(CASE {' '.join(whens)} ELSE {pred} END)"
 
 
 def shown_clause(r: str = "r", subject: str = "a", obj: str = "b") -> str:

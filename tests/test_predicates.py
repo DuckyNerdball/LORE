@@ -69,10 +69,11 @@ async def test_duplicate_raws_are_embedded_once() -> None:
     assert len(embedded_raws) == 1
 
 
-def test_curated_list_is_the_documented_ten() -> None:
+def test_curated_list_is_the_documented_ten_plus_kinship() -> None:
     assert CURATED_PREDICATES == (
         "ALLEGIANCE_TO", "MEMBER_OF", "LOCATED_IN", "POSSESSES",
         "INTERACTS_WITH", "OPPOSES", "LOVES", "KILLS", "BECOMES", "EXPERIENCES",
+        "PARENT_OF", "CHILD_OF", "SIBLING_OF", "SPOUSE_OF",
     )
 
 
@@ -195,8 +196,9 @@ def test_cypher_predicate_agrees_with_shown_predicate(tmp_path) -> None:
                       {"id": f"x{k}", "k": k})
     store.execute("CREATE (:Entity {id: 'xnull', name: 'xnull'})")  # a NULL kind
     kinds += ("null",)
-    cases = [(p, raw) for p in ("BECOMES", "KILLS", "LOVES", "OPPOSES", UNCATEGORIZED)
-             for raw in (p, "RESEMBLES", "MURDERS", "")]
+    cases = [(p, raw) for p in ("BECOMES", "KILLS", "LOVES", "OPPOSES", "SPOUSE_OF",
+                                "CHILD_OF", UNCATEGORIZED)
+             for raw in (p, "RESEMBLES", "MURDERS", "", "is_son_of", "MARRIED")]
     n = 0
     expected = {}
     for a in kinds:
@@ -213,3 +215,29 @@ def test_cypher_predicate_agrees_with_shown_predicate(tmp_path) -> None:
         f"MATCH (a:Entity)-[r:REL]->(b:Entity) RETURN r.chunk_id, {cypher_predicate()}")}
     assert got == expected
     store.close()
+
+
+# --- Kinship ------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_kinship_spellings_map_exactly_and_never_by_similarity() -> None:
+    mapping = await normalize_predicates(
+        ["IS_SON_OF", "WIFE_OF", "IS_GRANDFATHER_OF"],
+        _like("PARENT_OF", "IS_GRANDFATHER_OF"))
+    assert mapping == {"IS_SON_OF": "CHILD_OF", "WIFE_OF": "SPOUSE_OF",
+                       "IS_GRANDFATHER_OF": UNCATEGORIZED}
+
+
+def test_a_kinship_raw_verb_is_kinship_when_read() -> None:
+    # Stored before kinship existed: CHILD_OF went to MEMBER_OF, MARRIED to LOVES.
+    assert shown_predicate("MEMBER_OF", "CHILD_OF", "Character", "Character") == "CHILD_OF"
+    assert shown_predicate("LOVES", "MARRIED", "Character", "Character") == "SPOUSE_OF"
+    assert shown_predicate(UNCATEGORIZED, "IS_FATHER_OF", "Character", "Character") == "PARENT_OF"
+    assert shown_predicate(UNCATEGORIZED, "IS_FATHER_OF", "", "Character") == "PARENT_OF"
+
+
+def test_kinship_needs_two_people() -> None:
+    # A child of a house belongs to it; a "child of the storm" is no family tie.
+    assert shown_predicate("MEMBER_OF", "CHILD_OF", "Character", "Faction") == "MEMBER_OF"
+    assert shown_predicate("MEMBER_OF", "CHILD_OF", "Character", "Event") == UNCATEGORIZED
+    assert shown_predicate("SPOUSE_OF", "SPOUSE_OF", "Place", "Character") == UNCATEGORIZED
