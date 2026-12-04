@@ -1083,6 +1083,8 @@ def _new_prompt_texts() -> str:
                       write_module.LEAD_LENGTH_RULE,
                       write_module.LEAD_FACT_RULE, write_module.LEAD_RELATION_RULE,
                       __import__('lore.query.storymap', fromlist=['x']).PINPOINT_RULE,
+                      __import__('lore.query.storymap', fromlist=['x']).FOUND_HINT,
+                      __import__('lore.query.storymap', fromlist=['x']).TOGETHER_HINT,
                       __import__('lore.query.storymap', fromlist=['x']).PIECE_HEADING,
                       __import__('lore.query.storymap', fromlist=['x']).PIECE_TITLE))
 

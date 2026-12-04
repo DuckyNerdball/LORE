@@ -792,11 +792,19 @@ class FailingLeadModels(MapModels):
         return await super().generate(prompt, schema)
 
 
-async def test_with_no_gist_the_headings_give_it(config, story_map_on) -> None:
+def _promoted(answer) -> None:
+    """The short answer is one body sentence, moved up: a fact that cites, and no
+    longer in the body; never a list of headings."""
+    (first,) = [s for s in answer.short_answer if s.kind != "limit"]
+    assert first.kind == "fact" and first.claims
+    assert not first.text.startswith("In story order")
+    assert first.text not in [p.text for s in answer.sections for p in s.prose]
+
+
+async def test_with_no_gist_the_body_s_best_answer_moves_up(config, story_map_on) -> None:
     scripted = FailingLeadModels(two_arcs, reject=("better man",))
     answer, _ = await ask(config, scripted)
-    assert [s.text for s in answer.short_answer][:1] == [
-        "In story order: A meeting at the hollow gate; The long road together."]
+    _promoted(answer)
 
 
 async def test_a_pinpoint_answer_with_no_short_answer_promotes_the_body_s_answer(
@@ -957,7 +965,7 @@ class ParaphrasingLeadModels(MapModels):
 
 async def test_a_gist_that_paraphrases_the_body_is_replaced(config, story_map_on) -> None:
     answer, _ = await ask(config, ParaphrasingLeadModels(two_arcs))
-    assert answer.short_answer[0].text.startswith("In story order:")
+    _promoted(answer)
 
 
 class DetailAfterGistModels(MapModels):
@@ -976,7 +984,9 @@ class DetailAfterGistModels(MapModels):
 async def test_a_gist_whose_first_sentence_repeats_the_body_is_not_left_as_a_detail(
         config, story_map_on) -> None:
     answer, _ = await ask(config, DetailAfterGistModels(two_arcs))
-    assert answer.short_answer[0].text.startswith("In story order:")
+    _promoted(answer)
+    assert "Ren Ashby returned to the keep and was trusted." not in [
+        s.text for s in answer.short_answer]
 
 
 def test_the_gist_overlap_ignores_the_question_s_own_names() -> None:
@@ -986,3 +996,110 @@ def test_the_gist_overlap_ignores_the_question_s_own_names() -> None:
         < storymap.GIST_SHARE
     assert storymap.gist_overlap(gist, ["Ann Vole won the harbour post that Edwin Tarr had long wanted."], q) \
         >= storymap.GIST_SHARE
+
+
+# --- round 4: the best answer moves up, echoes go, two people together, rarer words first ------
+
+from lore.query.models import AnswerSection  # noqa: E402
+from lore.query.storymap import (  # noqa: E402
+    Arc, co_mentions, drop_echoes, keyword_first, pair_names, promote_best,
+)
+
+
+def _section(*sentences, heading="H", title="") -> AnswerSection:
+    prose = tuple(sentences)
+    return AnswerSection(heading=heading, prose=prose, text=" ".join(s.text for s in prose),
+                         claims_start=1, claims_end=9, title=title)
+
+
+def test_the_best_answer_moves_up_and_leaves_the_body() -> None:
+    a = _ps("Ann Vole reached the harvest fair at noon.", claims=(1,), new_paragraph=True)
+    b = _ps("Ann Vole found the stolen ring in Edwin Tarr's coat.", claims=(2,))
+    c = _ps("Then she ran to the bailiff.", claims=(3,))
+    d = _ps("Ann Vole told the bailiff that the stolen ring was hers.", claims=(4,))
+    sections = [_section(a, b, c, d)]
+    terms = storymap.key_terms("Where did Ann Vole find the stolen ring?")
+    short, after = promote_best(sections, terms)
+    # The best match (b) is leaned on by c, so the next best that can move does.
+    assert [s.text for s in short] == [d.text]
+    assert [p.text for p in after[0].prose] == [a.text, b.text, c.text]
+
+
+def test_with_nothing_movable_the_best_answer_is_told_in_both_places() -> None:
+    a = _ps("Ann Vole found the stolen ring.", claims=(1,), new_paragraph=True)
+    sections = [_section(a)]
+    short, after = promote_best(sections, storymap.key_terms("Where was the stolen ring?"))
+    assert [s.text for s in short] == [a.text] and after[0].prose == (a,)
+
+
+def test_a_body_sentence_echoing_the_short_answer_goes_unless_it_opens_its_section() -> None:
+    short = (ProseSentence(text="Edwin Tarr is Ann Vole's former employer.", claims=(1,),
+                           passages=(1,), short=True),)
+    opener = _ps("Edwin Tarr was Ann Vole's employer at the mill.", claims=(1,), new_paragraph=True)
+    echo = ProseSentence(text="Ann Vole had worked for Edwin Tarr as her employer.", claims=(2,),
+                         passages=(1,))
+    other = _ps("Ann Vole left the mill in the winter.", claims=(3,))
+    (after,) = drop_echoes([_section(opener, echo, other)], short)
+    assert [p.text for p in after.prose] == [opener.text, other.text]
+
+
+def test_a_relationship_question_finds_the_moments_naming_both(config) -> None:
+    story, _ = _map(config)
+    pair = pair_names(story, ["h_ren", "h_mira"])
+    assert [i for i, _ in pair] == ["h_ren", "h_mira"]
+    both = co_mentions(story, pair)
+    assert any("greets Mira Cole" in b.text for b in both)
+    assert all(("Mira" in b.text or "h_mira" in b.entity_ids) for b in both)
+
+
+def test_passages_naming_both_are_found_by_keyword(config) -> None:
+    from lore.query.keyword import KeywordIndex
+    with open_stores(config) as s:
+        index = KeywordIndex(s.conn)
+        got = index.search_together([["tam"], ["mira", "cole"]], 10)
+        index.close()
+    assert {c for c, _, _ in got} >= {"hb1:1:0", "hb1:2:0"}
+    assert "hb2:2:0" not in {c for c, _, _ in got}
+
+
+def test_a_pinpoint_s_rarer_words_put_the_keyword_passages_first() -> None:
+    beat = Beat(id="x", book_id="b", chapter_seq=1, chunk_id="b:1:0", entities=("Ann Vole",),
+                kind="action", text="Ann Vole walks home", quote="q")
+    arcs = [Arc("Ann's walk", "f", (beat,)), Arc("Later", "g", (beat,))]
+    hits = [("b:7:0", "b", 7)]
+    got = keyword_first(arcs, hits, ["quill"], "Who was Bram Quill?", 2)
+    assert [a.heading for a in got] == ["What the story says about Quill", "Ann's walk"]
+    assert keyword_first(arcs, hits, ["walks"], "Where does Ann walk?", 2)[0] is arcs[0]
+
+
+def test_the_selection_is_told_to_follow_a_surname_title_or_role(config) -> None:
+    story, _ = _map(config)
+    flat = " ".join(storymap.selection_prompt("Who was the colonel?", story).split())
+    assert "names a person by a surname, a title or a role" in flat
+    assert "give such a link as a connection (an inference)" in flat
+
+
+async def test_a_relationship_answer_reads_the_moments_naming_both_first(
+        config, story_map_on) -> None:
+    def one_arc(prompt, ids):
+        return MapSelection(answerable=True, sections=[MapSection(
+            heading="Ren keeps the keep", focus="Ren's winter.",
+            beats=[_beat_line(prompt, "SEQUELBEAT")])])
+    scripted = MapModels(one_arc)
+    answer, _ = await ask(config, scripted, question="How is Ren Ashby connected to Mira Cole?")
+    selection = " ".join(scripted.prompts("selection")[0].split())
+    assert "These beats name both Ren Ashby and Mira Cole" in selection
+    first_claims = scripted.prompts("claims")[0]
+    assert "Question: How is Ren Ashby connected to Mira Cole?" in first_claims
+    assert "MARK-hb1-1" in first_claims  # the meeting that names both was added to section 1
+
+
+async def test_a_counter_case_restating_a_ground_is_left_out(config, story_map_on) -> None:
+    def restating(prompt, ids):
+        got = judged(prompt, ids)
+        got.counter = MapConnection(conclusion="Old Tam walked the long road with Mira Cole.",
+                                    beats=got.counter.beats)
+        return got
+    answer, _ = await ask(config, JudgingModels(restating), question="Is Ren Ashby a good man?")
+    assert answer.template == "storymap"
+    assert answer.sections[-1].heading != "The case against"
