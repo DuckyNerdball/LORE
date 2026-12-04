@@ -203,3 +203,31 @@ async def test_embed_refuses_vectors_of_the_wrong_width() -> None:
     with pytest.raises(ValueError, match="m returned 1024 dimensions; LORE needs 768"):
         await provider.embed(["a"], model="m")
     await provider.aclose()
+
+
+@pytest.mark.asyncio
+async def test_embed_asks_in_batches_and_retries_a_timed_out_batch_once() -> None:
+    # 2026-12-02: a long book's load embedded thousands of predicates in one
+    # request, which timed out on a busy one-CPU server and failed the load.
+    from lore.inference import ollama as ollama_mod
+
+    sizes: list[int] = []
+    timeouts = {"left": 1}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        texts = json.loads(request.content)["input"]
+        sizes.append(len(texts))
+        if len(sizes) == 2 and timeouts["left"]:
+            timeouts["left"] -= 1
+            raise httpx.ReadTimeout("slow", request=request)
+        return httpx.Response(200, json={"embeddings": [[float(len(t))] * 768 for t in texts]})
+
+    provider = OllamaProvider(OllamaConfig())
+    provider._client = httpx.AsyncClient(transport=httpx.MockTransport(handler),
+                                         base_url="http://ollama")
+    texts = [f"t{i}" * (i % 3 + 1) for i in range(ollama_mod.EMBED_BATCH * 2 + 5)]
+    vectors = await provider.embed(texts, model="m")
+    assert [v[0] for v in vectors] == [float(len(t)) for t in texts]   # in order
+    assert max(sizes) <= ollama_mod.EMBED_BATCH
+    assert len(sizes) == 4          # 3 batches, the second asked twice
+    await provider.aclose()
