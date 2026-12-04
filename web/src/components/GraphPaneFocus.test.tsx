@@ -48,7 +48,8 @@ test("a small answer has no focus control and is drawn whole", () => {
 test("the Uncategorized chip in Filters shows the hidden relationships, and hides them again", () => {
   sessionStorage.setItem(FOCUS_KEY, "full");
   render(<GraphPane state={stateOf(ogier as AskEvent[])} {...props} />);
-  const has = () => views.at(-1)!.links.some((l) => /uncategorized/.test(l.label));
+  // Whether the uncategorized relationships are drawn (their links carry their own verbs, so count them).
+  const has = () => !views.at(-1)!.hiddenUncategorized;
   expect(has()).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: EXPLORE.filters }));
   const chip = screen.getByRole("button", { name: new RegExp(`^${EXPLORE.uncategorized}`) });

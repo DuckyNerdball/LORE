@@ -1,5 +1,5 @@
 import type { AskState } from "./askReducer";
-import { EDGE_LABEL, WORLDS } from "./messages";
+import { EDGE_LABEL, WORLDS, shownPredicate } from "./messages";
 import { edgeKey, type Edge, type SubgraphData, type WorldRef } from "./types";
 
 export type NodeState = "shown" | "dim";
@@ -114,7 +114,7 @@ export function deriveGraph(state: AskState, options: ViewOptions): GraphView {
     const dir = (fromSource: boolean): Way | null => {
       const rows = g.rows.filter((r) => ((r.subject_id || r.subject) === g.source) === fromSource);
       const counts = new Map<string, number>();
-      rows.forEach((r) => counts.set(r.predicate, (counts.get(r.predicate) ?? 0) + 1));
+      rows.forEach((r) => { const p = shownPredicate(r.predicate, r.predicate_raw); counts.set(p, (counts.get(p) ?? 0) + 1); });
       return rows.length ? { counts, n: rows.length } : null;
     };
     const fwd = dir(true), back = dir(false);

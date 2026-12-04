@@ -40,6 +40,7 @@ from lore.query import visible
 from lore.query.agent import QueryModels, answer_question, make_query_models
 from lore.query.retrieval import search_chunks
 from lore.query.scope import Scope, UnknownWorld, resolve_scopes, world_books
+from lore.resolve.predicates import shown_predicate
 from lore.query.seed import (
     canonical_ids, embed_question, live_entity_ids, load_name_index,
     named_entity_ids,
@@ -187,6 +188,43 @@ _EDGE_ORDER = (
 )
 
 
+def _shown_rows(rows) -> list[list]:
+    """Rows of `_EDGE_COLUMNS` (and more) whose LAST two columns are the
+    edge's subject and object kinds: each with the predicate it is shown with
+    in column 0 (lore/resolve/predicates.py: a person BECOMES an event is
+    EXPERIENCES), the kinds dropped, and the edges the kind rules hide left
+    out, so a library loaded before the rules reads as if loaded after them.
+    Applied in Python, not in the Cypher: the same rules as a CASE made a
+    hub's card ten times slower, enough to time out concurrent calls."""
+    out = []
+    for row in rows:
+        shown = shown_predicate(row[0], row[1], row[-2], row[-1])
+        if shown is not None:
+            out.append([shown, *row[1:-2]])
+    return out
+
+
+def _shown_count(kuzu, match: str, params: dict) -> int:
+    """How many edges `match` (binding s, r and o) holds that are shown."""
+    return sum(int(n) for p, raw, sk, ok, n in kuzu.execute(
+        f"{match} RETURN r.predicate, r.predicate_raw, s.kind, o.kind, count(r)", params)
+        if shown_predicate(p, raw, sk, ok) is not None)
+
+
+def shown_degrees(kuzu, where: str, params) -> dict[str, int]:
+    """Entity id -> how many shown edges (`_shown_rows`) it has, counted at
+    each end, so a self-loop counts on both, as on the entity card. `where`
+    is a WHERE clause over r, or ""."""
+    degree: dict[str, int] = {}
+    for end in ("s", "o"):
+        for entity_id, p, raw, sk, ok, n in kuzu.execute(
+                f"MATCH (s:Entity)-[r:REL]->(o:Entity){where} RETURN {end}.id,"
+                " r.predicate, r.predicate_raw, s.kind, o.kind, count(r)", params):
+            if shown_predicate(p, raw, sk, ok) is not None:
+                degree[entity_id] = degree.get(entity_id, 0) + int(n)
+    return degree
+
+
 class _NotFound(Exception):
     pass
 
@@ -304,25 +342,25 @@ def _entity_card(kuzu, entity_id: str, edge_cap: int, books=None) -> EntityCard:
     totals = {"id": entity_id, **visible.book_params(books)}
     flt = _book_filter(books)
     edges_out = [
-        _edge(row[1], row[0], r[7], r[8], r) for r in kuzu.execute(
+        _edge(row[1], row[0], r[7], r[8], r) for r in _shown_rows(kuzu.execute(
             f"MATCH (e:Entity)-[r:REL]->(b:Entity) WHERE e.id = $id{flt}"
-            f" RETURN {_EDGE_COLUMNS}, b.name, b.id"
+            f" RETURN {_EDGE_COLUMNS}, b.name, b.id, e.kind, b.kind"
             f" ORDER BY {_EDGE_ORDER}, b.id LIMIT $cap",
             params,
-        )
+        ))
     ]
     edges_in = [
-        _edge(r[7], r[8], row[1], row[0], r) for r in kuzu.execute(
+        _edge(r[7], r[8], row[1], row[0], r) for r in _shown_rows(kuzu.execute(
             f"MATCH (b:Entity)-[r:REL]->(e:Entity) WHERE e.id = $id{flt}"
-            f" RETURN {_EDGE_COLUMNS}, b.name, b.id"
+            f" RETURN {_EDGE_COLUMNS}, b.name, b.id, b.kind, e.kind"
             f" ORDER BY {_EDGE_ORDER}, b.id LIMIT $cap",
             params,
-        )
+        ))
     ]
-    out_total = _count(kuzu, "MATCH (e:Entity)-[r:REL]->(:Entity)"
-                             f" WHERE e.id = $id{flt} RETURN count(r)", totals)
-    in_total = _count(kuzu, "MATCH (:Entity)-[r:REL]->(e:Entity)"
-                            f" WHERE e.id = $id{flt} RETURN count(r)", totals)
+    out_total = _shown_count(kuzu, "MATCH (s:Entity)-[r:REL]->(o:Entity)"
+                                   f" WHERE s.id = $id{flt}", totals)
+    in_total = _shown_count(kuzu, "MATCH (s:Entity)-[r:REL]->(o:Entity)"
+                                  f" WHERE o.id = $id{flt}", totals)
     return EntityCard(id=row[0], name=row[1], kind=row[2] or "",
                       aliases=list(row[3] or []),
                       books=[b for b in row[4] or [] if books is None or b in books],
@@ -490,6 +528,8 @@ def _expand(kuzu, root: str, depth: int, node_cap: int,
         found: list[str] = []
         # No DISTINCT: it does not mix reliably with ORDER BY in this Kuzu.
         # Parallel edges give repeat rows, dropped by `seen` below.
+        # A neighbour reached only by an edge the kind rules hide gets no
+        # link (`_links_among`), and so is dropped with the untouched nodes.
         for _a, b, b_books in kuzu.execute(
             "MATCH (a:Entity)-[r:REL]-(b:Entity) WHERE a.id IN $frontier"
             f"{_book_filter(books)} RETURN a.id, b.id, b.books ORDER BY a.id, b.id",
@@ -543,10 +583,10 @@ def _links_among(kuzu, ids: list[str], names: dict[str, str],
     # Raw rows over a TOTAL order, so grouping is deterministic: within a
     # pair, edges arrive in book/chapter/chunk order and the first are the
     # citations. Both ends are collected nodes, so no link dangles.
-    rows = list(kuzu.execute(
+    rows = _shown_rows(kuzu.execute(
         f"MATCH (s:Entity)-[r:REL]->(o:Entity)"
         f" WHERE s.id IN $ids AND o.id IN $ids{_book_filter(books)}"
-        f" RETURN {_EDGE_COLUMNS}, s.id, o.id"
+        f" RETURN {_EDGE_COLUMNS}, s.id, o.id, s.kind, o.kind"
         f" ORDER BY s.id, o.id, {_EDGE_ORDER}"
         f" LIMIT {SUBGRAPH_RAW_EDGE_LIMIT + 1}",
         {"ids": ids} | visible.book_params(books),
@@ -731,17 +771,10 @@ def _overview_of(kuzu, clamped: int, books, link_cap: int) -> tuple[list, list, 
     links among them: (nodes, links, truncated)."""
     if books is not None and not books:
         return [], [], False
-    where = "" if books is None else " WHERE true" + _book_filter(books)
+    where = " WHERE true" + _book_filter(books)
     params = visible.book_params(books) or None
-    degree: dict[str, int] = {}
-    # Counted per direction, so a self-loop counts on both ends, as on
-    # the entity card. Ranking happens in Python over a total order.
-    for cypher in (f"MATCH (e:Entity)-[r:REL]->(:Entity){where}"
-                   " RETURN e.id, count(r) ORDER BY e.id",
-                   f"MATCH (:Entity)-[r:REL]->(e:Entity){where}"
-                   " RETURN e.id, count(r) ORDER BY e.id"):
-        for entity_id, n in kuzu.execute(cypher, params):
-            degree[entity_id] = degree.get(entity_id, 0) + int(n)
+    # Ranking happens in Python over a total order.
+    degree = shown_degrees(kuzu, where, params)
     stubs = {row[0] for row in kuzu.execute(
         "MATCH (a:Entity)-[:ALIAS_OF]->(:Entity) RETURN a.id ORDER BY a.id")}
     here = set(degree) if books is None else set(_in_books(kuzu, list(degree), books))

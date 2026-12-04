@@ -9,6 +9,7 @@ its RETURN to ROW_FIELDS so assembly never branches on which one ran.
 from __future__ import annotations
 
 from lore.query.models import Template
+from lore.resolve.predicates import cypher_shown
 
 MAX_EVIDENCE_CHARS = 12000
 
@@ -23,8 +24,16 @@ ROW_FIELDS: tuple[str, ...] = (
 # queried entity bound to one side reverses every incoming edge, and
 # aliasing a node r does not touch as subject invents an edge outright.
 # DISTINCT at the source makes LIMIT count facts, not repeats.
+#
+# `predicate` is the predicate as shown (lore/resolve/predicates.py: a person
+# BECOMES an event is EXPERIENCES), and `_SHOWN` drops the edges the kind rules
+# hide, so a library loaded before those rules reads as if loaded after them.
+# It follows each template's own WHERE, so the rules run on the matched edges
+# only.
+_WITH_SHOWN = cypher_shown("r", "a", "b")
+_SHOWN = _WITH_SHOWN + "WHERE shown IS NOT NULL "
 _RETURN = (
-    "RETURN DISTINCT a.name AS subject, r.predicate AS predicate, "
+    "RETURN DISTINCT a.name AS subject, shown AS predicate, "
     "r.predicate_raw AS predicate_raw, b.name AS object, "
     "r.evidence AS evidence, r.confidence AS confidence, "
     "r.book_id AS book_id, r.chapter_seq AS chapter_seq, "
@@ -96,8 +105,8 @@ _FACT_KEY = " + ".join([
 #   other templates are unaffected because their ORDER BY carries a LIMIT.
 _ACROSS_BOOKS = (
     "MATCH (a:Entity)-[r:REL]->(b:Entity) "
-    "WHERE a.id = $entity_id OR b.id = $entity_id "
-    "WITH DISTINCT a.name AS subject, r.predicate AS predicate, "
+    "WHERE (a.id = $entity_id OR b.id = $entity_id) " + _SHOWN +
+    "WITH DISTINCT a.name AS subject, shown AS predicate, "
     "r.predicate_raw AS predicate_raw, b.name AS object, "
     "r.evidence AS evidence, r.confidence AS confidence, "
     "r.book_id AS book_id, r.chapter_seq AS chapter_seq, "
@@ -126,7 +135,7 @@ TEMPLATES: dict[str, Template] = {
         name="neighbours",
         cypher=(
             "MATCH (a:Entity)-[r:REL]->(b:Entity) "
-            "WHERE a.id = $entity_id OR b.id = $entity_id "
+            "WHERE (a.id = $entity_id OR b.id = $entity_id) " + _SHOWN
             + _RETURN + _ORDER + "LIMIT $limit"
         ),
         slots=("entity_id", "limit"),
@@ -145,7 +154,7 @@ TEMPLATES: dict[str, Template] = {
             "WITH e, collect(DISTINCT m.id) AS mids "
             "MATCH (a:Entity)-[r:REL]->(b:Entity) "
             "WHERE (a.id IN mids OR b.id IN mids) "
-            "AND a.id <> e.id AND b.id <> e.id "
+            "AND a.id <> e.id AND b.id <> e.id " + _SHOWN
             + _RETURN + _ORDER + "LIMIT $limit"
         ),
         slots=("entity_id", "limit"),
@@ -166,10 +175,10 @@ TEMPLATES: dict[str, Template] = {
             "WHERE m.id <> p.id AND m.id <> q.id "
             "WITH p, q, collect(DISTINCT m.id) AS mids "
             "MATCH (a:Entity)-[r:REL]->(b:Entity) "
-            "WHERE (a.id = p.id AND b.id = q.id) "
+            "WHERE ((a.id = p.id AND b.id = q.id) "
             "OR (a.id = q.id AND b.id = p.id) "
             "OR ((a.id = p.id OR a.id = q.id) AND b.id IN mids) "
-            "OR ((b.id = p.id OR b.id = q.id) AND a.id IN mids) "
+            "OR ((b.id = p.id OR b.id = q.id) AND a.id IN mids)) " + _SHOWN
             + _RETURN + _ORDER + "LIMIT $limit"
         ),
         slots=("a_id", "b_id", "limit"),
@@ -183,7 +192,7 @@ TEMPLATES: dict[str, Template] = {
         cypher=(
             "MATCH (a:Entity)-[r:REL]->(b:Entity) "
             "WHERE (a.id = $entity_id OR b.id = $entity_id) "
-            "AND r.predicate = $predicate "
+            + _WITH_SHOWN + "WHERE shown = $predicate "
             + _RETURN + _ORDER + "LIMIT $limit"
         ),
         slots=("entity_id", "predicate", "limit"),
@@ -197,7 +206,7 @@ TEMPLATES: dict[str, Template] = {
         name="shared_neighbours",
         cypher=(
             "MATCH (a:Entity)-[r:REL]->(b:Entity) "
-            "WHERE a.id IN [$a_id, $b_id] OR b.id IN [$a_id, $b_id] "
+            "WHERE (a.id IN [$a_id, $b_id] OR b.id IN [$a_id, $b_id]) " + _SHOWN
             + _RETURN + _ORDER + "LIMIT $limit"
         ),
         slots=("a_id", "b_id", "limit"),
@@ -223,7 +232,7 @@ TEMPLATES: dict[str, Template] = {
         cypher=(
             "MATCH (a:Entity)-[r:REL]->(b:Entity) "
             "WHERE (a.id = $entity_id OR b.id = $entity_id) "
-            "AND r.chapter_seq >= $lo AND r.chapter_seq <= $hi "
+            "AND r.chapter_seq >= $lo AND r.chapter_seq <= $hi " + _SHOWN
             + _RETURN + _ORDER_BY_CHAPTER + "LIMIT $limit"
         ),
         slots=("entity_id", "lo", "hi", "limit"),

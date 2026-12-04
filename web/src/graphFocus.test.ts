@@ -120,10 +120,14 @@ test("uncategorized predicates leave an expansion's labels too, and a link with 
   expect(on.links.some((l) => l.id === "a<->f")).toBe(false);
 });
 
-test("the big answers' views carry no uncategorized label while hidden", () => {
+test("the big answers' views leave the uncategorized relationships out while hidden", () => {
+  // Counted, not read from labels: an uncategorized link is labelled with its own verb ("resembles").
+  const total = (v: ReturnType<typeof whole>) => v.links.reduce((s, l) => s + l.count, 0);
   for (const events of Object.values(BIG)) {
-    expect(whole(events, false).links.some((l) => /uncategorized/.test(l.label))).toBe(true);
-    expect(whole(events, true).links.some((l) => /uncategorized/.test(l.label))).toBe(false);
+    const shown = whole(events, false), hidden = whole(events, true);
+    expect(hidden.hiddenUncategorized).toBeGreaterThan(0);
+    expect(shown.hiddenUncategorized ?? 0).toBe(0);
+    expect(total(shown)).toBeGreaterThan(total(hidden));
   }
 });
 

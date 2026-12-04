@@ -29,14 +29,15 @@ from lore.ingest.registry import book_rows
 from lore.mcp.shapes import error
 from lore.mcp.stores import open_stores
 from lore.mcp.tools import (
-    _EDGE_COLUMNS, _EDGE_ORDER, _entity_scope, _guarded, _in_world, _scoped,
-    _world_error,
+    _EDGE_COLUMNS, _EDGE_ORDER, _entity_scope, _guarded, _in_world, _scoped, _shown_rows,
+    _world_error, shown_degrees,
 )
 from lore.query import visible
 from lore.query.models import Passage
 from lore.query.position import order_passages
 from lore.query.scope import UnknownWorld, world_books
 from lore.query.seed import canonical_ids
+from lore.resolve.predicates import display_predicate, shown_predicate
 
 EVIDENCE_PER_RELATION = 3
 EVIDENCE_PER_HOP = 3
@@ -104,14 +105,16 @@ def _edge_rows(kuzu, entity_id: str, books, other_id: str | None = None) -> list
     A self-loop is left out: it relates the entity to nothing else."""
     flt, extra = _flt(books)
     out: list[dict] = []
-    for direction, pattern in (("out", "(e:Entity)-[r:REL]->(b:Entity)"),
-                               ("in", "(b:Entity)-[r:REL]->(e:Entity)")):
+    for direction, pattern, kinds in (("out", "(e:Entity)-[r:REL]->(b:Entity)",
+                                       "e.kind AS subject_kind, b.kind AS object_kind"),
+                                      ("in", "(b:Entity)-[r:REL]->(e:Entity)",
+                                       "b.kind AS subject_kind, e.kind AS object_kind")):
         pair = " AND b.id = $other" if other_id else ""
         params = {"id": entity_id, **extra, **({"other": other_id} if other_id else {})}
-        for r in kuzu.execute(
+        for r in _shown_rows(kuzu.execute(
                 f"MATCH {pattern} WHERE e.id = $id AND b.id <> $id{flt}{pair}"
-                f" RETURN {_EDGE_COLUMNS}, b.id, b.name, b.kind, b.books"
-                f" ORDER BY {_EDGE_ORDER}, b.id", params):
+                f" RETURN {_EDGE_COLUMNS}, b.id, b.name, b.kind, b.books, {kinds}"
+                f" ORDER BY {_EDGE_ORDER}, b.id", params)):
             if books is not None and not any(x in books for x in r[10] or ()):
                 continue  # an edge into another world is never shown
             out.append({
@@ -144,8 +147,11 @@ def _distinct_evidence(rows: list[dict], cap: int) -> list[dict]:
 
 
 def _predicates(rows: list[dict]) -> list[dict]:
-    """[{predicate, count, direction}], most frequent first."""
-    counts = Counter((r["predicate"], r["direction"]) for r in rows)
+    """[{predicate, count, direction}], most frequent first. An UNCATEGORIZED
+    edge counts under its own extracted verb ("resembles"), which says more
+    than "uncategorized" does."""
+    counts = Counter((display_predicate(r["predicate"], r["predicate_raw"]), r["direction"])
+                     for r in rows)
     ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     return [{"predicate": p, "count": n, "direction": d} for (p, d), n in ranked]
 
@@ -527,12 +533,7 @@ def edge(config: LoreConfig, a: str, b: str, world: int | str | None = None,
 def _degrees(kuzu, books) -> dict[str, int]:
     flt, extra = _flt(books)
     where = f" WHERE true{flt}" if flt else ""
-    degree: dict[str, int] = {}
-    for cypher in (f"MATCH (e:Entity)-[r:REL]->(:Entity){where} RETURN e.id, count(r)",
-                   f"MATCH (:Entity)-[r:REL]->(e:Entity){where} RETURN e.id, count(r)"):
-        for entity_id, n in kuzu.execute(cypher, extra or None):
-            degree[entity_id] = degree.get(entity_id, 0) + int(n)
-    return degree
+    return shown_degrees(kuzu, where, extra or None)
 
 
 def _match_tier(q: str, name: str, aliases: list[str]) -> tuple[float, str | None] | None:
@@ -626,9 +627,16 @@ def search(config: LoreConfig, q: str, world: int | str | None = None,
 def _neighbours(kuzu, frontier: list[str], books) -> dict[str, set[str]]:
     flt, extra = _flt(books)
     found: dict[str, set[str]] = {}
-    for r in kuzu.execute(
-            f"MATCH (e:Entity)-[r:REL]-(b:Entity) WHERE e.id IN $ids AND b.id <> e.id"
-            f"{flt} RETURN e.id, b.id, b.books, count(r)", {"ids": frontier, **extra}):
+    # Each direction with the edge's predicate and kinds, so an edge the kind
+    # rules hide is no step on a path.
+    rows = [r for pattern, ends in (("(e:Entity)-[r:REL]->(b:Entity)", "e.kind, b.kind"),
+                                    ("(e:Entity)<-[r:REL]-(b:Entity)", "b.kind, e.kind"))
+            for r in kuzu.execute(
+                f"MATCH {pattern} WHERE e.id IN $ids AND b.id <> e.id{flt}"
+                f" RETURN e.id, b.id, b.books, r.predicate, r.predicate_raw, {ends}",
+                {"ids": frontier, **extra})
+            if shown_predicate(r[3], r[4], r[5], r[6]) is not None]
+    for r in rows:
         if books is not None and not any(x in books for x in r[2] or ()):
             continue
         found.setdefault(r[0], set()).add(r[1])

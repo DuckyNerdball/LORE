@@ -20,6 +20,25 @@ HONORIFICS = frozenset({
     "captain", "colonel", "major", "general", "king", "queen", "prince",
     "princess", "st", "saint", "father", "mother", "uncle", "aunt",
 })
+# Titles of other languages ("M. Ann Vole", "Signora Vole", "Herr Vole").
+# NOT stripped by `normalize_name`: an entity id is a hash of the normalized
+# name (`entity_id`), so stripping them there would change the id of every
+# existing entity named with one, and break the codex, beats and links that
+# point at it. They act only where names are COMPARED: `match_name` (the
+# resolver's exact-name pass), `leading_titles` (title conflicts) and the
+# resolver's identity tokens. A bare "m" is a title only as "M." before a
+# capitalised name (`_M_DOT`); "m" alone is never stripped.
+FOREIGN_TITLES = frozenset({
+    "monsieur", "madame", "mme", "mademoiselle", "mlle", "messieurs",
+    "signor", "signore", "signora", "signorina",
+    "señor", "senor", "señora", "senora", "señorita", "senorita",
+    "don", "doña", "dona",
+    "herr", "frau", "fräulein", "fraulein",
+})
+# "M." then a capitalised name, or a particle and one ("M. de Vole").
+_M_DOT = re.compile(
+    r"^\s*(?:(?:the|a|an)\s+)?M\.\s*(?:(?:de|du|des|d'|d’|le|la|van|von|di|da)\s*)?"
+    r"[A-Z\u00C0-\u00DE]")
 _ARTICLES = frozenset({"the", "a", "an"})
 _POSSESSIVE = re.compile(r"['']s\b")
 _NON_WORD = re.compile(r"[^\w\s]")
@@ -57,8 +76,27 @@ def normalize_name(name: str) -> str:
         return ""
 
 
-# Two spellings of one title are one title ("Dr. Watson", "Doctor Watson").
-_TITLE_SPELLINGS = {"dr": "doctor", "st": "saint", "ms": "miss"}
+# Two spellings of one title are one title ("Dr. Watson", "Doctor Watson"),
+# in any language: "Mme Vole" and "Mrs. Vole" are one title, and "M. Vole"
+# and "Mme Vole" two (a husband and a wife, by name alone).
+_TITLE_SPELLINGS = {
+    "dr": "doctor", "st": "saint", "ms": "miss",
+    "m": "mr", "monsieur": "mr", "signor": "mr", "signore": "mr", "señor": "mr",
+    "senor": "mr", "herr": "mr", "messieurs": "mr",
+    "madame": "mrs", "mme": "mrs", "signora": "mrs", "señora": "mrs", "senora": "mrs",
+    "frau": "mrs",
+    "mademoiselle": "miss", "mlle": "miss", "signorina": "miss", "señorita": "miss",
+    "senorita": "miss", "fräulein": "miss", "fraulein": "miss",
+    "doña": "don", "dona": "don",
+}
+
+
+def _is_title(token: str, position: int, raw: str) -> bool:
+    """Whether a leading `token` of `raw` is a title: an English honorific, a
+    foreign title, or "m" written as "M." before a capitalised name."""
+    if token in HONORIFICS or token in FOREIGN_TITLES:
+        return True
+    return token == "m" and position == 0 and bool(_M_DOT.match(raw))
 
 
 def leading_titles(name: str) -> frozenset[str]:
@@ -78,10 +116,27 @@ def leading_titles(name: str) -> frozenset[str]:
     while tokens and tokens[0] in _ARTICLES:
         tokens = tokens[1:]
     titles: set[str] = set()
-    while tokens and tokens[0] in HONORIFICS:
+    position = 0
+    while tokens and _is_title(tokens[0], position, name):
         titles.add(_TITLE_SPELLINGS.get(tokens[0], tokens[0]))
         tokens = tokens[1:]
+        position += 1
     return frozenset(titles) if tokens else frozenset()
+
+
+def match_name(name: str) -> str:
+    """`normalize_name` with foreign titles stripped too: the key the resolver
+    COMPARES names by ("M. Ann Vole" and "Ann Vole" are one name). Never used
+    for an id (see FOREIGN_TITLES). Never empty for a name with a word in it:
+    a name that is nothing but titles keeps them."""
+    normalized = normalize_name(name)
+    tokens = normalized.split()
+    position = 0
+    while len(tokens) > 1 and _is_title(tokens[0], position, name) \
+            and tokens[0] not in HONORIFICS:
+        tokens = tokens[1:]
+        position += 1
+    return " ".join(tokens)
 
 
 def entity_id(normalized_name: str, kind: str) -> str:

@@ -448,6 +448,9 @@ export const EXAMPLES = {
 // The graph explorer: the graph pane's modes, the entity and edge panels, search, paths and filters.
 const nth = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const pretty = (p: string) => p.toLowerCase().replace(/_/g, " ");
+/** The predicate a reader sees: an "uncategorized" edge shows its own extracted verb ("resembles"). */
+export const shownPredicate = (predicate: string, raw?: string | null) =>
+  predicate === "UNCATEGORIZED" && raw ? raw : predicate;
 export const EXPLORE = {
   modeLabel: "Graph view", modeAnswer: "This answer", modeLibrary: "Library",
   panelLabel: "Entity", edgeLabel: "Relationship", close: "Close", back: "Back",
@@ -493,7 +496,8 @@ export const EXPLORE = {
   // Edge view
   edgeBetween: (a: string, b: string) => `${a} and ${b}`,
   noEdges: "No relationships recorded between these two.",
-  edgeStatement: (subject: string, predicate: string, object: string) => `${subject} ${pretty(predicate)} ${object}`,
+  edgeStatement: (subject: string, predicate: string, object: string, raw?: string | null) =>
+    `${subject} ${pretty(shownPredicate(predicate, raw))} ${object}`,
   // Search
   searchLabel: "Find an entity", searchPlaceholder: "Find an entity\u2026", searchResults: "Matching entities",
   noMatches: "No entity matches that.", searching: "Searching\u2026",
