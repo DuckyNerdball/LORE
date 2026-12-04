@@ -197,15 +197,12 @@ kept most relevant first, one book at a time in turn, until 12,000 characters.
 Cutting by chapter instead kept the earliest chapters and lost the passages
 that answered the question.
 
-#### Most questions: a story map of the book so far
+#### Every question: a story map of the book so far
 
-A lookup of one concrete datum (where, when, which, how many, how much, how
-old, how long, or what something is called) is answered by the pipeline
-above. Every other question (who someone is or really is, events, a person's
-story, how two people are connected, a judgement or a comparison) is answered
-from a story map instead (`lore/query/storymap.py`).
-Which path a question takes is decided from its words and its parts' kinds
-before any map is built.
+Every question is answered from a story map (`lore/query/storymap.py`); the
+pipeline above is its fallback. The question's form only shapes the answer: a
+question for one fact gets that fact first, a question about two people what
+they are to each other first, anything broader a short gist first.
 
 1. **Map.** Every story beat the reader has reached, in story order under
    chapter markers, each with a short id. Nothing past the reading position is
@@ -216,11 +213,18 @@ before any map is built.
    sections, each a thread of the story with the beats that tell it, plus the
    connections between threads and what the story has not settled yet.
    Passages naming the question's rarer words (keyword search) and, for two
-   people, the moments naming both are pointed out to it.
+   people, the moments naming both are pointed out to it. With `THREADS`, so
+   are the moments about the people and things the graph ties to the
+   question's subject (kin, lovers, victims, possessions), even where the
+   subject is not named, and the plan names those threads, each with its
+   beats, and follows each to what it became.
 3. **Write.** Each section is written from its beats' passages in story
-   order, as checked claims and then connected prose that never retells an
+   order (for a question for one fact, the first section also reads the
+   passages nearest the question by vector, as the pipeline above retrieves
+   them), as checked claims and then connected prose that never retells an
    earlier section. "Putting it together" adds hedged inferences that each
-   rest on at least two checked passages.
+   rest on at least two checked passages, among them each thread's chain
+   (whose child, found by whom, raised as whom, who it appears to be now).
 4. **Short answer.** A short gist of the sections (for two people, what they
    are to each other) opens the answer; whatever the story has not settled
    yet is said as a limit.
