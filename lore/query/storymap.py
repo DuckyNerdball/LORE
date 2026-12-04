@@ -1557,18 +1557,19 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
         if len(pair) == 2:
             arcs = with_pair(arcs, together, co_mention_passages(conn, pair, visible),
                              {b.id: i for i, b in enumerate(story.beats)})
-        if form == PINPOINT:
-            arcs = with_retrieved(arcs, [r for r in retrieved if scope.allows(r[1])
-                                         and visible_module.sees(scope.books, r[1], r[2])])
-        order = {b.id: i for i, b in enumerate(story.beats)}
-        if selection.threads:
-            arcs = with_threads(arcs, selection.threads, order, max(MAX_SECTIONS, len(arcs)),
-                                story_order=not weighing)
-        if selection.answer_beats:
-            # Every beat that establishes the answer is told: one no section holds
-            # joins the section nearest it in the story.
-            arcs = with_threads(arcs, [Thread("the answer", selection.answer_beats)], order,
-                                len(arcs), story_order=not weighing)
+    if form == PINPOINT:
+        # Whatever the sections are, the passages nearest the question join the first.
+        arcs = with_retrieved(arcs, [r for r in retrieved if scope.allows(r[1])
+                                     and visible_module.sees(scope.books, r[1], r[2])])
+    order = {b.id: i for i, b in enumerate(story.beats)}
+    if selection.threads:
+        arcs = with_threads(arcs, selection.threads, order, max(MAX_SECTIONS, len(arcs)),
+                            story_order=not weighing)
+    if selection.answer_beats:
+        # Every beat that establishes the answer is told: one no section holds
+        # joins the section nearest it in the story.
+        arcs = with_threads(arcs, [Thread("the answer", selection.answer_beats)], order,
+                            len(arcs), story_order=not weighing)
     emit(on_event, "step", name="plan", state="done", part=None,
          detail=f"{len(arcs)} section" + ("s" if len(arcs) != 1 else ""))
     if not arcs:

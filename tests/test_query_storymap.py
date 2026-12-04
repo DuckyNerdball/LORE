@@ -512,6 +512,16 @@ async def test_a_question_for_one_fact_is_answered_by_the_story_map_with_its_nea
     assert "MARK-hb2-2" not in " ".join(scripted.prompts("claims")[1:2])
 
 
+async def test_a_question_for_one_fact_the_map_has_no_beat_for_still_reads_its_nearest_passages(
+        config, story_map_on) -> None:
+    # The selection finds nothing on the map: the books' passages naming the
+    # question's words are the section, and the passages nearest it join them.
+    scripted = MapModels(lambda prompt, ids: MapSelection(answerable=True, sections=[]))
+    answer, _ = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
+    assert answer.template == "storymap"
+    assert "MARK-hb2-2" in scripted.prompts("claims")[0]
+
+
 async def test_a_question_for_one_fact_never_reads_a_nearest_passage_past_the_position(
         config, story_map_on) -> None:
     position(config, "hb1", 2)
