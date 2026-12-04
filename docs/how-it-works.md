@@ -229,7 +229,8 @@ they are to each other first, anything broader a short gist first.
    rest on at least two checked passages, among them each thread's chain
    (whose child, found by whom, raised as whom, who it appears to be now).
    Only a judgement or a comparison the story leaves open gets a position and
-   the case against it.
+   the case against it; a question asking the reader to judge someone is open
+   unless the story itself gives the verdict as plain fact.
 4. **Short answer.** Written from the claims of the answer's own passages,
    told the planned answer, and opened by what was asked: the fact, the
    relationship, or a short gist. One small call asks whether it answers the

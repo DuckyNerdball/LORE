@@ -429,8 +429,11 @@ First decide the answer, then plan only what shows it. Return JSON with:
     and connections it rests on.
 - "settled": true when the map settles the question (the story states the
   answer, or the beats make it plain, even if a character in the story does not
-  know it); false only when the question asks for a judgement or a comparison
-  the story leaves open, or the story has not answered it yet.
+  know it); false when the question asks for a judgement or a comparison the
+  story leaves open, or the story has not answered it yet. A question that asks
+  the reader to judge someone (whether they are good at something, right, to
+  blame, what kind of person they are) is open unless the story itself gives
+  that verdict as plain fact: the beats then are grounds, not the answer.
 - "scope": one sentence: how many sections this answer needs and why. A direct
   question (who someone really is, one fact, one event, one relationship)
   needs the scene that shows the answer and what leads to it: one or two short
