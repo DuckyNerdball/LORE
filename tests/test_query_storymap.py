@@ -938,6 +938,23 @@ class OffPointLeadModels(MapModels):
         return await super().generate(prompt, schema)
 
 
+class GuidedLeadModels(MapModels):
+    """The short answer's writer opens with the fact that best matches the answer
+    it is told (as a writer given the planned answer does)."""
+
+    async def generate(self, prompt, schema):
+        if "sentences" in getattr(schema, "model_fields", {}) and \
+                "this is the short answer that opens" in prompt:
+            self.calls.append(("lead", prompt))
+            told = set(re.findall(r"\w+", prompt.split("What the story shows", 1)[1]
+                                  .split(")", 1)[0].casefold()))
+            quotes = re.findall(r"^\s+quote: (.*)$", prompt.split("Facts:")[-1], re.M)
+            best = max(range(len(quotes)),
+                       key=lambda i: len(told & set(re.findall(r"\w+", quotes[i].casefold()))))
+            return Prose(sentences=[Sentence(text=self.sentence(quotes[best]), claims=[best + 1])])
+        return await super().generate(prompt, schema)
+
+
 def revealed(prompt, ids):
     """Sections that tell the long cover story first; the answer rests on the reveal."""
     got = two_arcs(prompt, ids)
@@ -948,13 +965,12 @@ def revealed(prompt, ids):
 
 async def test_an_identity_question_s_short_answer_states_the_real_identity(
         config, story_map_on) -> None:
-    scripted = MapModels(revealed)
+    scripted = GuidedLeadModels(revealed)
     answer, _ = await ask(config, scripted, question="Who is Old Tam really?")
-    lead = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p][0]
-    # Told the selection's answer, and written from the reveal's own passage.
+    lead = scripted.prompts("lead")[0]
+    # Told the selection's answer, and given the reveal's own passage.
     assert "What the story shows" in lead and "Old Tam is truly Ren Ashby." in lead
-    facts = lead.split("Facts:")[-1]
-    assert "MARK-hb1-3" in facts and "MARK-hb2-2" not in facts
+    assert "MARK-hb1-3" in lead.split("Facts:")[-1]
     assert "truly Ren Ashby" in answer.short_answer[0].text
 
 
@@ -967,6 +983,28 @@ async def test_a_sentence_that_only_shares_a_name_never_stays_the_short_answer(
     texts = [s.text for s in answer.short_answer]
     assert "Ren Ashby held the keep through the winter." not in texts
     assert texts[0] == "Old Tam was truly Ren Ashby, who betrayed Mira Cole."
+
+
+class UncheckedLeadModels(MapModels):
+    """The short answer's first draft fails the check; told so, the next stands."""
+
+    async def generate(self, prompt, schema):
+        if "sentences" in getattr(schema, "model_fields", {}) and \
+                "this is the short answer that opens" in prompt:
+            self.calls.append(("lead", prompt))
+            if "did not stand the check" in prompt:
+                return Prose(sentences=[Sentence(text="Old Tam was truly Ren Ashby.", claims=[1])])
+            return Prose(sentences=[Sentence(text="Old Tam was a king in the far north.",
+                                             claims=[1])])
+        return await super().generate(prompt, schema)
+
+
+async def test_a_short_answer_that_fails_the_check_is_written_once_more(
+        config, story_map_on) -> None:
+    scripted = UncheckedLeadModels(revealed, reject=("far north",))
+    answer, _ = await ask(config, scripted, question="Who is Old Tam really?")
+    assert len(scripted.prompts("lead")) == 2
+    assert answer.short_answer[0].text == "Old Tam was truly Ren Ashby."
 
 
 async def test_a_settled_question_has_no_case_against(config, story_map_on) -> None:
@@ -1013,7 +1051,7 @@ async def test_an_answer_beat_no_section_holds_joins_the_nearest_section(
                                                       beats=[_beat_line(prompt, "LATEBEAT")]),
                             sections=[MapSection(heading="At the hollow gate", focus="f",
                                                  beats=[_beat_line(prompt, "greets")])])
-    scripted = MapModels(apart)
+    scripted = GuidedLeadModels(apart)
     answer, _ = await ask(config, scripted, question="Who is Old Tam really?")
     assert len(scripted.prompts("claims")) >= 1 and "MARK-hb1-3" in scripted.prompts("claims")[0]
     assert "truly Ren Ashby" in answer.short_answer[0].text

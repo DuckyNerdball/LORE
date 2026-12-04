@@ -1311,6 +1311,8 @@ ANSWER_GUIDE = (" (What the story shows, to be stated from the facts below and o
                 "as they support it: {answer})")
 RETRY_GUIDE = (" (A first draft did not answer the question directly: {why} Open with the "
                "answer itself.)")
+UNCHECKED_GUIDE = (" (A first draft did not stand the check against the facts: say only what "
+                   "the facts below state, in their words for people and places.)")
 
 
 class Direct(BaseModel):
@@ -1350,14 +1352,13 @@ def _arcs_only(sections: Sequence[AnswerSection]) -> list[AnswerSection]:
 def answer_claims(claims: Sequence[Claim], passages: Sequence[Passage], chunks: set[str],
                   sections: Sequence[AnswerSection], limit: int = LEAD_CLAIMS) -> list[int]:
     """The numbers of the claims that come from the answer's own passages
-    (`chunks`, the beats that establish it); when none does, the first
-    section's claims."""
+    (`chunks`, the beats that establish it), then the first section's (the
+    context they need: who is there, where), to `limit`."""
     chunk_of = {p.n: p.chunk_id for p in passages}
     mine = [k for k, c in enumerate(claims, start=1) if chunk_of.get(c.passage) in chunks]
-    if not mine:
-        first = next(iter(_arcs_only(sections)), None)
-        if first is not None and first.claims_start:
-            mine = list(range(first.claims_start, first.claims_end + 1))
+    first = next(iter(_arcs_only(sections)), None)
+    if first is not None and first.claims_start:
+        mine += [k for k in range(first.claims_start, first.claims_end + 1) if k not in mine]
     return mine[:limit]
 
 
@@ -1397,8 +1398,9 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
     (write.LEAD_LENGTH_RULE and its kin). One small call then asks whether it
     answers the question directly; when it does not, it is written once more,
     told why. For a question weighed both ways, the checked position opens it and
-    the writer is asked for facts only. Never empty: with no fact sentence, code's
-    line says so."""
+    the writer is asked for facts only. A first draft none of whose sentences
+    stands the check is written once more instead. Never empty: with no fact
+    sentence, code's line says so."""
     numbers = answer_claims(claims, passages, set(answer_chunks), sections)
     ask = question + (FACTS_FOR_JUDGEMENT if weighing else "")
     written_for = ask + (ANSWER_GUIDE.format(answer=answer) if answer else "")
@@ -1419,7 +1421,10 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
         return list(unpreambled(facts))[:LEAD_SENTENCES[form]]
 
     facts = await write(written_for)
-    if facts and models.check is not None and not weighing:
+    if not facts:
+        # Nothing stood the check: written once more, told so.
+        facts = await write(written_for + UNCHECKED_GUIDE)
+    elif models.check is not None and not weighing:
         verdict = await answers_directly(question, compose_text(facts), models.check)
         if not verdict.answers:
             again = await write(written_for + RETRY_GUIDE.format(
