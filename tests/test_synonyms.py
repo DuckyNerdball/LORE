@@ -155,6 +155,22 @@ def test_name_shapes_the_resolver_rules_on_are_never_candidates() -> None:
     assert syn.candidate_pairs(ents, [], chunks, {}) == []
 
 
+def test_a_shared_first_name_held_ambiguous_is_never_a_candidate() -> None:
+    # Bare "Ann" nests inside two people's names, so the resolver kept it apart
+    # from both; its mentions may be of either. A cue pairing it with a third
+    # name ("Ann: See the Grey Lady") must not hand them all to one person.
+    ents = [_e("M. Ann", "Character", "Ann"), _e("Ann Vole"), _e("Ann Tarn"),
+            _e("the Grey Lady")]
+    chunks = [("b:9:1", "Ann: See the Grey Lady.")]
+    assert syn.ambiguous_entities(ents) == {"id:M. Ann"}
+    assert syn.candidate_pairs(ents, [], chunks, {}) == []
+    # With one rival only, "Ann" is no longer ambiguous and the cue stands.
+    ents = [_e("M. Ann", "Character", "Ann"), _e("Ann Vole"), _e("the Grey Lady")]
+    assert syn.ambiguous_entities(ents) == frozenset()
+    assert {frozenset({p.a, p.b}) for p in syn.candidate_pairs(ents, [], chunks, {})} == {
+        frozenset({"id:M. Ann", "id:the Grey Lady"})}
+
+
 def test_a_pair_met_only_together_has_no_context_similarity() -> None:
     edges = [Edge("a", "X", "c", "ev", "b:1:1"), Edge("b", "X", "c", "ev", "b:1:1")]
     contexts = syn.Contexts(edges, {"b:1:1": [1.0, 0.0], "b:1:2": [0.0, 1.0]})

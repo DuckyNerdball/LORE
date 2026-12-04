@@ -43,7 +43,12 @@ Candidates are ranked (glossary cross-references, glossary entries, stated
 edges, narrated namings, then appositives, IS_A and similarity) and capped
 per book (`MAX_CANDIDATES`), so a book costs a handful of batched requests.
 Names the resolver already rules on (one inside the other, two of a kind,
-a bare title) are never candidates, and kinds must be compatible.
+a bare title) are never candidates, and kinds must be compatible. Nor is an
+entity that answers to a bare name the resolver held as AMBIGUOUS (it nests
+inside two or more different longer names of the book, as a shared first name
+does): its mentions may be of several people, and a "same" would hand all of
+them to one. That is the ambiguity refusal coming back through another door
+(`ambiguous_entities`).
 
 Pure functions; nothing here knows a title.
 """
@@ -59,6 +64,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np  # installed with lancedb
 
 from lore.resolve.normalize import HONORIFICS, normalize_name
+from lore.resolve.resolver import superset_counts
 
 # Candidate pairs asked per book: three requests of 20.
 MAX_CANDIDATES = 60
@@ -479,6 +485,18 @@ def listed_together(chunks: Iterable[tuple[str, str]], entities: Iterable[Entity
     return out
 
 
+def ambiguous_entities(entities: Iterable[Entity]) -> frozenset[str]:
+    """The entities that answer to a name the resolver's ambiguity rule refused
+    (`resolver.superset_counts` over the book's names, per kind): a bare given
+    name shared by two people ("Ann" beside "Ann Vole" and "Ann Tarn")."""
+    entities = list(entities)
+    names = {e.id: {n for n in (normalize_name(x) for x in (e.name, *e.names)) if n}
+             for e in entities}
+    counts = superset_counts(("", e.kind, n) for e in entities for n in names[e.id])
+    return frozenset(e.id for e in entities
+                     if any(counts.get(("", e.kind, n), 0) >= 2 for n in names[e.id]))
+
+
 def candidate_pairs(
     entities: Iterable[Entity],
     edges: Iterable[Edge],
@@ -510,9 +528,12 @@ def candidate_pairs(
                 if a in features and b in features else 0.0)
         return 0.5 * ctx + 0.5 * dist, ctx, dist
 
+    mixed = ambiguous_entities(entities.values())
+
     def eligible(a: str, b: str) -> bool:
         ea, eb = entities[a], entities[b]
-        return compatible(ea.kind, eb.kind) and not _plainly_different(ea, eb)
+        return (compatible(ea.kind, eb.kind) and not _plainly_different(ea, eb)
+                and a not in mixed and b not in mixed)
 
     pairs: dict[frozenset[str], Pair] = {}
     cues = text_cues(chunks, entities.values()) + stated_pairs(edges)
