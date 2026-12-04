@@ -896,12 +896,15 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
         # The whole visible story, read once, then written up as the arcs that
         # answer the question: for a judgement or a comparison, the grounds on
         # each side and a position; plain models: it announces its own steps.
+        # A question for one fact goes the ordinary way, decided from its words
+        # before anything of the map is built or asked.
         kind = storymap_module.question_kind(
             question, [p.kind for p in plan.parts] if plan is not None else [])
-        mapped = await _storymap(conn, kuzu, lance, question, plain_models, vector, scopes,
-                                 nearest, titles, books, on_event, kind=kind)
-        if mapped is not None:
-            return mapped
+        if storymap_module.maps(question, kind):
+            mapped = await _storymap(conn, kuzu, lance, question, plain_models, vector,
+                                     scopes, nearest, titles, books, on_event, kind=kind)
+            if mapped is not None:
+                return mapped
     if decompose_module.DEEP and depth == "deep" and not shaped_plan:
         deeper = await _deep(conn, kuzu, lance, question, plain_models, vector, plan,
                              scopes, nearest, titles, books, on_event)

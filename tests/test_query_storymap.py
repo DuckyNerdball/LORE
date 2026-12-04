@@ -380,6 +380,13 @@ def story_map_on(monkeypatch):
     monkeypatch.setattr(storymap, "STORY_MAP", True)
 
 
+@pytest.fixture
+def pinpoint_mapped(monkeypatch):
+    """A question for one fact goes the ordinary way (storymap.maps); these tests
+    check how the story map would still answer one, called on it directly."""
+    monkeypatch.setattr(storymap, "maps", lambda question, kind=storymap.FACTUAL: True)
+
+
 # --- end to end ---------------------------------------------------------------------------
 
 async def test_an_answer_from_the_story_map_renders_as_sections_with_claims(
@@ -472,7 +479,7 @@ async def test_no_beats_in_scope_answers_the_ordinary_way(tmp_path, monkeypatch)
 async def test_a_name_no_beat_mentions_is_answered_from_its_keyword_passages(
         config, story_map_on) -> None:
     scripted = MapModels(lambda prompt, ids: MapSelection(answerable=False, unsettled=["Dorn Vale"]))
-    answer, _ = await ask(config, scripted, question="Who was Dorn Vale?")
+    answer, _ = await ask(config, scripted, question="What has happened to Dorn Vale?")
     assert answer.template == "storymap"
     assert "hb1:3:0" in {p.chunk_id for p in answer.passages}
     assert answer.sections[0].heading == "What the story says about Dorn Vale"
@@ -480,13 +487,43 @@ async def test_a_name_no_beat_mentions_is_answered_from_its_keyword_passages(
     assert not any(s.kind == "limit" and "settle" in s.text for s in answer.short_answer)
 
 
-async def test_story_map_off_changes_nothing(config) -> None:
-    assert storymap.STORY_MAP is False
+async def test_story_map_off_changes_nothing(config, monkeypatch) -> None:
+    monkeypatch.setattr(storymap, "STORY_MAP", False)
     scripted = MapModels(two_arcs)
     answer, events = await ask(config, scripted)
     assert not scripted.prompts("selection")
     assert answer.template != "storymap"
     assert not any(e["type"] == "step" and e["name"] == "storymap" for e in events)
+
+
+def test_the_story_map_is_on_by_default() -> None:
+    assert storymap.STORY_MAP is True
+
+
+def test_every_form_but_a_pinpoint_goes_to_the_story_map() -> None:
+    assert not storymap.maps("Where did Ann Vole hide the letter?", storymap.FACTUAL)
+    assert not storymap.maps("Who was Tessa Marlow?", storymap.FACTUAL)
+    assert storymap.maps("What happened at the harvest fair?", storymap.FACTUAL)
+    assert storymap.maps("How is Edwin Tarr connected to Mara Hale?", storymap.FACTUAL)
+    # A judgement or a comparison is never a pinpoint, whatever its first word.
+    assert storymap.maps("Who is the better captain?", storymap.COMPARISON)
+    assert storymap.maps("Who is to blame?", storymap.INTERPRETIVE)
+
+
+async def test_a_pinpoint_question_never_touches_the_story_map(config, story_map_on) -> None:
+    scripted = MapModels(two_arcs)
+    answer, events = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
+    assert not scripted.prompts("selection")
+    assert answer.template != "storymap"
+    assert not any(e["type"] == "step" and e["name"] == "storymap" for e in events)
+    assert scripted.prompts("select")  # the existing path answered it
+
+
+async def test_a_broad_question_goes_to_the_story_map(config, story_map_on) -> None:
+    scripted = MapModels(two_arcs)
+    answer, _ = await ask(config, scripted, question="What happened to Mira Cole?")
+    assert scripted.prompts("selection")
+    assert answer.template == "storymap"
 
 
 # --- putting it together ----------------------------------------------------------------
@@ -808,7 +845,7 @@ async def test_with_no_gist_the_body_s_best_answer_moves_up(config, story_map_on
 
 
 async def test_a_pinpoint_answer_with_no_short_answer_promotes_the_body_s_answer(
-        config, story_map_on) -> None:
+        config, story_map_on, pinpoint_mapped) -> None:
     scripted = FailingLeadModels(two_arcs, reject=("better man",))
     answer, _ = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
     first = answer.short_answer[0]
@@ -908,7 +945,7 @@ async def test_a_comparison_keeps_its_sides_in_the_planned_order(config, story_m
 
 
 async def test_a_question_for_one_fact_plans_at_most_two_sections_and_leads_with_the_fact(
-        config, story_map_on) -> None:
+        config, story_map_on, pinpoint_mapped) -> None:
     def three(prompt, ids):
         got = two_arcs(prompt, ids)
         got.sections.append(MapSection(heading="An extra arc", focus="More.",
@@ -935,7 +972,7 @@ class OffPointLeadModels(MapModels):
 
 
 async def test_a_pinpoint_short_answer_that_misses_the_question_gives_way_to_the_body_s_answer(
-        config, story_map_on) -> None:
+        config, story_map_on, pinpoint_mapped) -> None:
     answer, _ = await ask(config, OffPointLeadModels(two_arcs),
                           question="Where did Old Tam meet Mira Cole?")
     first = answer.short_answer[0].text

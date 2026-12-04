@@ -98,8 +98,12 @@ from lore.query.write import Sentence, compose_sections, compose_text
 log = logging.getLogger(__name__)
 
 # The switch (CONTRIBUTING.md: an answer-quality change ships off until it wins a
-# blind paired eval on held-out questions).
-STORY_MAP = False
+# blind paired eval on held-out questions). On since 2026-12-04: on all 58 eval
+# questions (reveals, mixed and a held-out book), graded blind, the story map was
+# preferred 38 to 15 (sign test p = 0.002) with more core facts (72% against 48%)
+# and fewer false claims. Questions for one fact were the exception, on two
+# models, so they still go the ordinary way (maps). Off: every question does.
+STORY_MAP = True
 
 # The map's size. Measured 2026-12-03: a whole long novel's beats (1,922 for one
 # of ~1,200 pages) come to ~43k tokens, so one book always fits and only a long
@@ -1178,6 +1182,14 @@ def answer_form(question: str, kind: str = FACTUAL) -> str:
     if _BROAD_FORM.search(question):
         return BROAD
     return PINPOINT if _PINPOINT_FORM.search(question) else BROAD
+
+
+def maps(question: str, kind: str = FACTUAL) -> bool:
+    """Whether the story map answers this question: every form but a question for
+    one fact (PINPOINT), which the ordinary pipeline answered better in the blind
+    eval, on two models. Decided from the question's words and the decomposer's
+    part kinds alone, before the map is built or the selection call is made."""
+    return answer_form(question, kind) != PINPOINT
 
 
 # The short answer: at most this many sentences, from at most this many claims.
