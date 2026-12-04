@@ -199,10 +199,11 @@ that answered the question.
 
 #### Most questions: a story map of the book so far
 
-A question for one fact (what, which, where, when or who, asking for a single
-detail) is answered by the pipeline above. Every other question (about
-events, a person's story, how two people are connected, a judgement or a
-comparison) is answered from a story map instead (`lore/query/storymap.py`).
+A lookup of one concrete datum (where, when, which, how many, how much, how
+old, how long, or what something is called) is answered by the pipeline
+above. Every other question (who someone is or really is, events, a person's
+story, how two people are connected, a judgement or a comparison) is answered
+from a story map instead (`lore/query/storymap.py`).
 Which path a question takes is decided from its words and its parts' kinds
 before any map is built.
 

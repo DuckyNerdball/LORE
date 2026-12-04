@@ -134,7 +134,7 @@ question → split into parts → starting entities → graph walk → passages
          → claims, each quoting a passage → check every claim → cited prose
 ```
 
-Most questions (anything but a request for one fact) are answered from a story
+Most questions (all but a lookup of one datum: a place, a time, a count, a name) are answered from a story
 map instead: every story beat the reader has reached, in story order, from
 which one call plans sections, each a thread of the story; each section is then
 written from its own passages, in story order, as checked, cited prose.

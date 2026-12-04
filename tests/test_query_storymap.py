@@ -500,14 +500,25 @@ def test_the_story_map_is_on_by_default() -> None:
     assert storymap.STORY_MAP is True
 
 
-def test_every_form_but_a_pinpoint_goes_to_the_story_map() -> None:
-    assert not storymap.maps("Where did Ann Vole hide the letter?", storymap.FACTUAL)
-    assert not storymap.maps("Who was Tessa Marlow?", storymap.FACTUAL)
-    assert storymap.maps("What happened at the harvest fair?", storymap.FACTUAL)
-    assert storymap.maps("How is Edwin Tarr connected to Mara Hale?", storymap.FACTUAL)
-    # A judgement or a comparison is never a pinpoint, whatever its first word.
-    assert storymap.maps("Who is the better captain?", storymap.COMPARISON)
-    assert storymap.maps("Who is to blame?", storymap.INTERPRETIVE)
+def test_only_a_question_for_one_concrete_datum_goes_the_ordinary_way() -> None:
+    ordinary = ["Where did Edwin Tarr move?", "How old is Bram Quill?",
+                "What was Mira's father called?", "When did Ann Vole leave the mill?",
+                "How many ships did Edwin Tarr own?", "Which inn did Bram Quill keep?",
+                "What is the name of Ann Vole's dog?", "What was the ferry called?"]
+    for question in ordinary:
+        assert not storymap.maps(question, storymap.FACTUAL), question
+    mapped = ["Who is Ann Vole really?", "Who was Tessa Marlow?", "Whose letter was it?",
+              "What happened at the mill?", "What did Edwin Tarr find in the cellar?",
+              "How is Edwin Tarr connected to Mara Hale?",
+              "Where was Ann Vole really born?",  # an identity word
+              "Which of them wore a disguise?",
+              "What is the true identity of the ferryman?",
+              "When did Bram Quill's troubles begin, and why?"]  # a broad word
+    for question in mapped:
+        assert storymap.maps(question, storymap.FACTUAL), question
+    # A judgement or a comparison is never a datum, whatever its first word.
+    assert storymap.maps("Which captain is the better man?", storymap.COMPARISON)
+    assert storymap.maps("Where did Ann Vole go wrong?", storymap.INTERPRETIVE)
 
 
 async def test_a_pinpoint_question_never_touches_the_story_map(config, story_map_on) -> None:

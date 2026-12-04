@@ -101,8 +101,9 @@ log = logging.getLogger(__name__)
 # blind paired eval on held-out questions). On since 2026-12-04: on all 58 eval
 # questions (reveals, mixed and a held-out book), graded blind, the story map was
 # preferred 38 to 15 (sign test p = 0.002) with more core facts (72% against 48%)
-# and fewer false claims. Questions for one fact were the exception, on two
-# models, so they still go the ordinary way (maps). Off: every question does.
+# and fewer false claims. Narrow lookups of one datum (a place, a time, a count,
+# a name) were the exception, on two models, so they still go the ordinary way
+# (maps); who-questions and identities stay on the map. Off: every question does.
 STORY_MAP = True
 
 # The map's size. Measured 2026-12-03: a whole long novel's beats (1,922 for one
@@ -1184,12 +1185,29 @@ def answer_form(question: str, kind: str = FACTUAL) -> str:
     return PINPOINT if _PINPOINT_FORM.search(question) else BROAD
 
 
+# Which questions the ordinary pipeline answers: a question for one concrete
+# datum, a place, a time, a count, an age, a length, a choice among named things
+# or a name. In the blind eval it beat the story map only on such lookups; on
+# who-questions and identities ("who was really ...") the map did far better.
+_DATUM_FORM = re.compile(
+    r"^\W*(?:where|when|which|how (?:many|much|old|long))\b"
+    r"|^\W*what (?:is|was|were|are) the names? of\b"
+    r"|^\W*what\b.*\bcalled\W*$", re.I)
+# Words that make a question about who someone is, or what is hidden.
+_IDENTITY = re.compile(
+    r"\b(?:really|real|true identity|secret\w*|disguis\w*|who (?:is|was|were|are))\b",
+    re.I)
+
+
 def maps(question: str, kind: str = FACTUAL) -> bool:
-    """Whether the story map answers this question: every form but a question for
-    one fact (PINPOINT), which the ordinary pipeline answered better in the blind
-    eval, on two models. Decided from the question's words and the decomposer's
+    """Whether the story map answers this question: all but a question for one
+    concrete datum (_DATUM_FORM) with no broad, relation or identity words and
+    no interpretive part. Decided from the question's words and the decomposer's
     part kinds alone, before the map is built or the selection call is made."""
-    return answer_form(question, kind) != PINPOINT
+    if kind in (INTERPRETIVE, COMPARISON) or not _DATUM_FORM.search(question):
+        return True
+    return bool(_RELATION_FORM.search(question) or _BROAD_FORM.search(question)
+                or _IDENTITY.search(question))
 
 
 # The short answer: at most this many sentences, from at most this many claims.
