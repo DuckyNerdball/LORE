@@ -39,6 +39,7 @@ async def capture(config) -> dict:
     return out
 
 
+@pytest.mark.usefixtures("ordinary_pipeline")  # pins the ordinary pipeline, which this tests
 async def test_with_the_position_off_outputs_are_golden(tmp_path, monkeypatch) -> None:
     before_prose_precision(monkeypatch)  # pinned before prose-precision
     # The golden predates recap answers, whose rule the decomposer prompt carries.

@@ -34,6 +34,7 @@ def passage_books(answer):
 
 # --- a question in one world ---------------------------------------------------
 
+@pytest.mark.usefixtures("ordinary_pipeline")  # pins the ordinary pipeline, which this tests
 @pytest.mark.parametrize("world, mine, other, seed, marker, foreign", [
     (ALPHA, {"ba1", "ba2"}, {"bb1"}, "a_zed", "ALPHAMARK", "BETAMARK"),
     (BETA, {"bb1"}, {"ba1", "ba2"}, "b_zed", "BETAMARK", "ALPHAMARK"),
@@ -175,6 +176,7 @@ async def test_with_one_world_nothing_changes(tmp_path) -> None:
 GOLDEN_PROMPT = Path(__file__).parent / "golden" / "one_world_claims_prompt.txt"
 
 
+@pytest.mark.usefixtures("ordinary_pipeline")  # pins the ordinary pipeline, which this tests
 async def test_a_one_world_claims_prompt_matches_the_one_before_worlds(tmp_path, monkeypatch) -> None:
     """The claims prompt for a one-world library is byte for byte what the code
     before world scoping (03d3c15, before the query changes) built for the same

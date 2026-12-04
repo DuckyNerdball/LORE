@@ -823,6 +823,7 @@ async def test_the_union_adds_a_vector_only_chunk_to_the_evidence(tmp_path: Path
     conn.close()
 
 
+@pytest.mark.usefixtures("ordinary_pipeline")  # pins the ordinary pipeline, which this tests
 async def test_a_single_part_question_is_todays_pipeline_plus_the_union(tmp_path: Path) -> None:
     conn = _conn(tmp_path)
     lance = VectorLance({tuple(Q): [_row("b1:1:0", ["e1"], 0.2, 1)]}, {"b1:1:0": Q})
@@ -1220,6 +1221,7 @@ async def _ask_with_events(tmp_path, on_event):
     return answer, calls
 
 
+@pytest.mark.usefixtures("ordinary_pipeline")  # pins the ordinary pipeline, which this tests
 async def test_events_arrive_in_stage_order(tmp_path: Path) -> None:
     events = []
     await _ask_with_events(tmp_path, events.append)
