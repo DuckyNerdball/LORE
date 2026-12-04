@@ -204,7 +204,8 @@ def _list(values) -> str:
     return "[" + ", ".join(f"'{v}'" for v in sorted(values)) + "]"
 
 
-def cypher_predicate(r: str = "r", subject: str = "a", obj: str = "b") -> str:
+def cypher_predicate(r: str = "r", subject: str = "a", obj: str = "b",
+                     raw: str | None = None) -> str:
     """`shown_predicate` as a Cypher expression over the edge `r` from node
     `subject` to node `obj`: the predicate to show, NULL when hidden.
 
@@ -212,11 +213,16 @@ def cypher_predicate(r: str = "r", subject: str = "a", obj: str = "b") -> str:
     text that embeds it stays read-only and parameter-free. One flat CASE: a
     nested CASE came back with other rows' values on Kuzu 0.11 (a kinship
     edge read as OPPOSES), so do not "tidy" this into nested form.
+
+    `raw`, when given, is an expression already holding the upper-cased raw
+    verb (`cypher_shown` binds it once): `upper` repeated in every WHEN was
+    two thirds of the expression's cost.
     """
     kinds = _list(KINDS)
     # coalesce: a NULL kind, predicate or raw must pass through, never hide an edge
     sk, ok = f"coalesce({subject}.kind, '')", f"coalesce({obj}.kind, '')"
-    pred, raw = f"coalesce({r}.predicate, '')", f"upper(coalesce({r}.predicate_raw, ''))"
+    pred = f"coalesce({r}.predicate, '')"
+    raw = raw or f"upper(coalesce({r}.predicate_raw, ''))"
     known = f"({sk} IN {kinds} AND {ok} IN {kinds})"
     people = f"{sk} = 'Character' AND {ok} = 'Character'"
     joins = f"{sk} = 'Character' AND {ok} = 'Faction'"
@@ -245,6 +251,9 @@ def cypher_predicate(r: str = "r", subject: str = "a", obj: str = "b") -> str:
     return f"(CASE {' '.join(whens)} ELSE {pred} END)"
 
 
-def shown_clause(r: str = "r", subject: str = "a", obj: str = "b") -> str:
-    """The Cypher condition keeping only the edges `cypher_predicate` shows."""
-    return f"{cypher_predicate(r, subject, obj)} IS NOT NULL"
+def cypher_shown(r: str = "r", subject: str = "a", obj: str = "b",
+                 keep: str = "a, r, b", alias: str = "shown") -> str:
+    """Two WITH clauses carrying `keep` on, binding the edge's shown predicate
+    as `alias` (NULL when hidden): follow with `WHERE alias IS NOT NULL`."""
+    return (f"WITH {keep}, upper(coalesce({r}.predicate_raw, '')) AS raw_upper "
+            f"WITH {keep}, {cypher_predicate(r, subject, obj, raw='raw_upper')} AS {alias} ")

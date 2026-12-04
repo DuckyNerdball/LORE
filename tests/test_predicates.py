@@ -241,3 +241,40 @@ def test_kinship_needs_two_people() -> None:
     assert shown_predicate("MEMBER_OF", "CHILD_OF", "Character", "Faction") == "MEMBER_OF"
     assert shown_predicate("MEMBER_OF", "CHILD_OF", "Character", "Event") == UNCATEGORIZED
     assert shown_predicate("SPOUSE_OF", "SPOUSE_OF", "Place", "Character") == UNCATEGORIZED
+
+
+def test_the_entity_card_and_templates_show_edges_by_the_kind_rules(tmp_path) -> None:
+    """A library loaded before the rules: the card, the relationship rows and
+    the query templates all read it as if loaded after them."""
+    from lore.db.kuzu_store import KuzuStore
+    from lore.mcp.tools import _entity_card
+    from lore.query.explore import _edge_rows
+    from lore.query.models import TemplateCall
+    from lore.query.subgraph import run_template
+
+    store = KuzuStore(tmp_path / "g")
+    for i, k in (("ann", "Character"), ("fair", "Event"), ("key", "Object"), ("tam", "Character")):
+        store.execute("CREATE (:Entity {id: $id, name: $id, kind: $k})", {"id": i, "k": k})
+    for n, (s, p, raw, o) in enumerate([("ann", "BECOMES", "BECOMES", "fair"),
+                                        ("key", "BECOMES", "BECOMES", "fair"),
+                                        ("ann", "MEMBER_OF", "CHILD_OF", "tam"),
+                                        ("ann", "BECOMES", "RESEMBLES", "tam")]):
+        store.execute(
+            "MATCH (s:Entity), (o:Entity) WHERE s.id = $s AND o.id = $o CREATE (s)-[:REL "
+            "{predicate: $p, predicate_raw: $raw, evidence: 'ev', confidence: 0.9, "
+            "book_id: 'b', chapter_seq: 1, chunk_id: $c}]->(o)",
+            {"s": s, "o": o, "p": p, "raw": raw, "c": f"b:1:{n}"})
+    want = {("ann", "EXPERIENCES", "fair"), ("ann", "CHILD_OF", "tam"),
+            ("ann", "UNCATEGORIZED", "tam")}
+    card = _entity_card(store, "ann", 50)
+    assert {(e.subject, e.predicate, e.object) for e in card.edges_out} == want
+    assert card.edges_out_total == 3
+    assert _entity_card(store, "fair", 50).edges_in_total == 1  # the key's edge is hidden
+    assert {("ann", r["predicate"], r["other"]["id"]) for r in _edge_rows(store, "ann", None)} == want
+    rows = run_template(store, TemplateCall(template="neighbours",
+                                            slots={"entity_id": "fair", "limit": 10}))
+    assert {(r.subject, r.predicate, r.object) for r in rows} == {("ann", "EXPERIENCES", "fair")}
+    rows = run_template(store, TemplateCall(template="by_predicate", slots={
+        "entity_id": "ann", "predicate": "CHILD_OF", "limit": 10}))
+    assert [(r.subject, r.predicate, r.object) for r in rows] == [("ann", "CHILD_OF", "tam")]
+    store.close()

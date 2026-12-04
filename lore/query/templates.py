@@ -9,7 +9,7 @@ its RETURN to ROW_FIELDS so assembly never branches on which one ran.
 from __future__ import annotations
 
 from lore.query.models import Template
-from lore.resolve.predicates import cypher_predicate, shown_clause
+from lore.resolve.predicates import cypher_shown
 
 MAX_EVIDENCE_CHARS = 12000
 
@@ -28,10 +28,12 @@ ROW_FIELDS: tuple[str, ...] = (
 # `predicate` is the predicate as shown (lore/resolve/predicates.py: a person
 # BECOMES an event is EXPERIENCES), and `_SHOWN` drops the edges the kind rules
 # hide, so a library loaded before those rules reads as if loaded after them.
-_PREDICATE = cypher_predicate("r", "a", "b")
-_SHOWN = "AND " + shown_clause("r", "a", "b") + " "
+# It follows each template's own WHERE, so the rules run on the matched edges
+# only.
+_WITH_SHOWN = cypher_shown("r", "a", "b")
+_SHOWN = _WITH_SHOWN + "WHERE shown IS NOT NULL "
 _RETURN = (
-    "RETURN DISTINCT a.name AS subject, " + _PREDICATE + " AS predicate, "
+    "RETURN DISTINCT a.name AS subject, shown AS predicate, "
     "r.predicate_raw AS predicate_raw, b.name AS object, "
     "r.evidence AS evidence, r.confidence AS confidence, "
     "r.book_id AS book_id, r.chapter_seq AS chapter_seq, "
@@ -104,7 +106,7 @@ _FACT_KEY = " + ".join([
 _ACROSS_BOOKS = (
     "MATCH (a:Entity)-[r:REL]->(b:Entity) "
     "WHERE (a.id = $entity_id OR b.id = $entity_id) " + _SHOWN +
-    "WITH DISTINCT a.name AS subject, " + _PREDICATE + " AS predicate, "
+    "WITH DISTINCT a.name AS subject, shown AS predicate, "
     "r.predicate_raw AS predicate_raw, b.name AS object, "
     "r.evidence AS evidence, r.confidence AS confidence, "
     "r.book_id AS book_id, r.chapter_seq AS chapter_seq, "
@@ -190,7 +192,7 @@ TEMPLATES: dict[str, Template] = {
         cypher=(
             "MATCH (a:Entity)-[r:REL]->(b:Entity) "
             "WHERE (a.id = $entity_id OR b.id = $entity_id) "
-            "AND " + _PREDICATE + " = $predicate "
+            + _WITH_SHOWN + "WHERE shown = $predicate "
             + _RETURN + _ORDER + "LIMIT $limit"
         ),
         slots=("entity_id", "predicate", "limit"),
