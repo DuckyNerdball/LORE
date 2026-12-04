@@ -209,15 +209,18 @@ they are to each other first, anything broader a short gist first.
    ever in it. Over about 60,000 tokens (a long series; one long novel fits),
    it keeps the beats naming the question's people or words and an even spread
    of the rest.
-2. **Select.** One call reads the map and the question and plans 1 to 6
-   sections, each a thread of the story with the beats that tell it, plus the
-   connections between threads and what the story has not settled yet.
-   Passages naming the question's rarer words (keyword search) and, for two
-   people, the moments naming both are pointed out to it. With `THREADS`, so
-   are the moments about the people and things the graph ties to the
-   question's subject (kin, lovers, victims, possessions), even where the
-   subject is not named, and the plan names those threads, each with its
-   beats, and follows each to what it became.
+2. **Select.** One call reads the map and the question and decides the
+   answer first: what the reader should conclude, the beats that establish it,
+   and whether the story settles the question. Then it plans only the sections
+   that show and explain that answer (it says how many and why; a direct
+   question gets one or two, "tell me everything" more, never over 6), the
+   connections between threads, and what the story has not settled yet. It is
+   pointed to the passages naming the question's rarer words (keyword search),
+   for two people the moments naming both, and the moments about the people
+   and things the graph ties to the question's subject (kin, lovers, victims,
+   possessions), even where the subject is not named. It names those threads,
+   each with its beats, and follows each to what it became
+   (`lore/query/identity.py`, which the codex can use too).
 3. **Write.** Each section is written from its beats' passages in story
    order (for a question for one fact, the first section also reads the
    passages nearest the question by vector, as the pipeline above retrieves
@@ -225,9 +228,13 @@ they are to each other first, anything broader a short gist first.
    earlier section. "Putting it together" adds hedged inferences that each
    rest on at least two checked passages, among them each thread's chain
    (whose child, found by whom, raised as whom, who it appears to be now).
-4. **Short answer.** A short gist of the sections (for two people, what they
-   are to each other) opens the answer; whatever the story has not settled
-   yet is said as a limit.
+   Only a judgement or a comparison the story leaves open gets a position and
+   the case against it.
+4. **Short answer.** Written from the claims of the answer's own passages,
+   told the planned answer, and opened by what was asked: the fact, the
+   relationship, or a short gist. One small call asks whether it answers the
+   question directly; if not, it is written once more. Whatever the story has
+   not settled yet is said as a limit.
 
 An empty map or an unusable plan falls back to the pipeline above. The switch
 is `STORY_MAP` in `lore/query/storymap.py`: on by default; off sends every
