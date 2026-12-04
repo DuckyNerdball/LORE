@@ -197,6 +197,37 @@ kept most relevant first, one book at a time in turn, until 12,000 characters.
 Cutting by chapter instead kept the earliest chapters and lost the passages
 that answered the question.
 
+#### Most questions: a story map of the book so far
+
+A question for one fact (what, which, where, when or who, asking for a single
+detail) is answered by the pipeline above. Every other question (about
+events, a person's story, how two people are connected, a judgement or a
+comparison) is answered from a story map instead (`lore/query/storymap.py`).
+Which path a question takes is decided from its words and its parts' kinds
+before any map is built.
+
+1. **Map.** Every story beat the reader has reached, in story order under
+   chapter markers, each with a short id. Nothing past the reading position is
+   ever in it. Over about 60,000 tokens (a long series; one long novel fits),
+   it keeps the beats naming the question's people or words and an even spread
+   of the rest.
+2. **Select.** One call reads the map and the question and plans 1 to 6
+   sections, each a thread of the story with the beats that tell it, plus the
+   connections between threads and what the story has not settled yet.
+   Passages naming the question's rarer words (keyword search) and, for two
+   people, the moments naming both are pointed out to it.
+3. **Write.** Each section is written from its beats' passages in story
+   order, as checked claims and then connected prose that never retells an
+   earlier section. "Putting it together" adds hedged inferences that each
+   rest on at least two checked passages.
+4. **Short answer.** A short gist of the sections (for two people, what they
+   are to each other) opens the answer; whatever the story has not settled
+   yet is said as a limit.
+
+An empty map or an unusable plan falls back to the pipeline above. The switch
+is `STORY_MAP` in `lore/query/storymap.py`: on by default; off sends every
+question the ordinary way.
+
 Every answer reports one of four modes:
 
 - **graph**: a search returned edges, and the answer is built from them.

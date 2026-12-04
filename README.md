@@ -134,6 +134,11 @@ question → split into parts → starting entities → graph walk → passages
          → claims, each quoting a passage → check every claim → cited prose
 ```
 
+Most questions (anything but a request for one fact) are answered from a story
+map instead: every story beat the reader has reached, in story order, from
+which one call plans sections, each a thread of the story; each section is then
+written from its own passages, in story order, as checked, cited prose.
+
 Reading progress becomes a per-book chapter cap applied as a prefilter on every
 vector search, graph query and profile, so later chapters are never retrieved.
 Behaviour changes ship behind switches, each judged by blind paired evals on
