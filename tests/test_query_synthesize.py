@@ -1591,3 +1591,16 @@ def test_the_claim_check_treats_a_quote_as_a_pointer_into_its_passage(monkeypatc
     assert "only shows where in the passage to look" in prompt
     monkeypatch.setattr(s, "QUOTE_POINTER", False)
     assert "only shows where in the passage to look" not in s.faithfulness_prompt(claims, [S1])
+
+
+def test_a_story_map_section_s_claims_keep_their_scene_s_setting_and_other_claims_are_as_before() -> None:
+    from lore.query.synthesize import SectionSpec, _build_prompt as build
+    passages = (Passage(n=1, chunk_id="b:1:0", book_id="b", chapter_seq=1, text="t " * 10),)
+    evidence = Evidence(edges=(), passages=passages, truncated=False)
+    arc = SectionSpec(part_of="Where did Ana meet Bo?", max_claims=12, length="arc",
+                      focus="Ana meets Bo")
+    plain = SectionSpec(part_of="Where did Ana meet Bo?", max_claims=12, length="section")
+    rule = "says where its moment happens"
+    assert rule in " ".join(build("Where?", evidence, {"b": "B"}, section=arc).split())
+    assert rule not in " ".join(build("Where?", evidence, {"b": "B"}, section=plain).split())
+    assert rule not in " ".join(build("Where?", evidence, {"b": "B"}).split())

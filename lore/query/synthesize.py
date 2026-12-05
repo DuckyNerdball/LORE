@@ -84,8 +84,6 @@ over passages that only mention its subject.
 Quotes are checked by code. Any claim whose quote is not found, exactly as
 written, in the passage it names is discarded. A claim must say only what
 its quote says; do not combine passages into something neither one states.
-When a passage says where its moment happens (a city, a house, a room, an
-occasion), the claim says so too, and its quote includes those words.
 Use only what the passages say; never guess. Set can_answer to false only
 when no passage bears on the question, or when they answer only part of it
 -- then still give the claims they do support. A claim
@@ -709,6 +707,8 @@ ARC_CONTEXT = ("This is one section of a detailed answer to the question: {part_
                "each other, and how one event leads to the next. The central facts come "
                "first in importance: identities, secrets, relationships and turning points. "
                "Skip incidental detail that does not serve the question, however vivid. "
+               "When a passage says where its moment happens (a city, a house, a room, an "
+               "occasion), the claim says so too, and its quote includes those words. "
                "State each fact once, even when several passages tell it. Give as many "
                "claims as the passages support; the other sections are written separately.\n")
 # The beats shown with a story-map section: the moments its thread rests on.
