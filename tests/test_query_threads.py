@@ -195,6 +195,41 @@ async def test_a_thread_that_never_names_the_subject_is_told_and_its_chain_read(
                for p in piece.prose)
 
 
+async def test_a_chain_through_the_answer_s_beats_opens_the_short_answer(
+        config, threads_on, monkeypatch) -> None:
+    monkeypatch.setattr(storymap, "keyword_candidates", lambda *a, **k: ([], []))
+
+    def answered(prompt, ids):
+        selection = only_named(prompt, ids)
+        selection.answer = storymap.MapAnswer(
+            text="Her child appears to be Kit Rowe.",
+            beats=[_beat_line(prompt, "CHILDBEAT"), _beat_line(prompt, "KITBEAT")])
+        return selection
+    answer, _ = await _ask(config, ThreadModels(answered))
+    first = answer.short_answer[0]
+    assert first.kind == "reading" and "Kit Rowe" in first.text
+
+
+class AbsentLead(ThreadModels):
+    """The short answer's writer says what the facts do not give, then a fact."""
+
+    async def generate(self, prompt, schema):
+        if "sentences" in getattr(schema, "model_fields", {}) and \
+                "this is the short answer that opens" in prompt:
+            from lore.query.write import Prose, Sentence
+            return Prose(sentences=[
+                Sentence(text="The facts do not name where Mira was born.", claims=[1]),
+                Sentence(text="Mira Cole walked the long road.", claims=[1])])
+        return await super().generate(prompt, schema)
+
+
+async def test_the_short_answer_never_says_what_the_facts_do_not_give(
+        config, threads_on) -> None:
+    answer, _ = await _ask(config, AbsentLead(only_named))
+    assert all("facts" not in s.text for s in answer.short_answer)
+    assert any("long road" in s.text for s in answer.short_answer)
+
+
 async def test_a_chain_that_says_more_than_its_facts_is_restated_once_and_stands(
         config, threads_on, monkeypatch) -> None:
     monkeypatch.setattr(storymap, "keyword_candidates", lambda *a, **k: ([], []))

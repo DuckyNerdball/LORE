@@ -1378,6 +1378,11 @@ ANSWER_GUIDE = (" (What the story shows, to be stated from the facts below and o
                 "say, name or give: say what they do.)")
 RETRY_GUIDE = (" (A first draft did not answer the question directly: {why} Open with the "
                "answer itself.)")
+# A sentence about the writer's facts themselves ("the facts do not name the
+# place"): what they leave out is never said to the reader as the story's.
+ABOUT_THE_FACTS = re.compile(
+    r"\b(?:the|these|those) (?:facts|passages|claims) (?:do|does|did|don't|doesn't|never|only"
+    r"|give|say|show|name|mention|state|leave)\b", re.I)
 UNCHECKED_GUIDE = (" (A first draft did not stand the check against the facts: say only what "
                    "the facts below state, in their words for people and places.)")
 
@@ -1457,7 +1462,8 @@ def drop_echoes(sections: Sequence[AnswerSection], short: Sequence[ProseSentence
 async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: Sequence[Claim],
                       passages: Sequence[Passage], models, *, answer: str = "",
                       answer_chunks: set[str] = frozenset(),
-                      position: ProseSentence | None = None, weighing: bool = False,
+                      position: ProseSentence | None = None,
+                      reading: ProseSentence | None = None, weighing: bool = False,
                       form: str = BROAD, book_titles: Mapping[str, str] | None = None,
                       books: Mapping[str, BookInfo] | None = None
                       ) -> tuple[ProseSentence, ...]:
@@ -1467,9 +1473,11 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
     (write.LEAD_LENGTH_RULE and its kin). One small call then asks whether it
     answers the question directly; when it does not, it is written once more,
     told why. For a question weighed both ways, the checked position opens it and
-    the writer is asked for facts only. A first draft none of whose sentences
-    stands the check is written once more instead. Never empty: with no fact
-    sentence, code's line says so."""
+    the writer is asked for facts only. A checked reading that is the answer (a
+    thread's chain through the answer's beats: `reading`) opens it likewise. A
+    first draft none of whose sentences stands the check is written once more
+    instead. A sentence about the facts themselves (what they do not give) is
+    never the reader's. Never empty: with no fact sentence, code's line says so."""
     numbers = answer_claims(claims, passages, set(answer_chunks), sections)
     ask = question + (FACTS_FOR_JUDGEMENT if weighing else "")
     written_for = ask + (ANSWER_GUIDE.format(answer=answer) if answer else "")
@@ -1486,7 +1494,7 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
             log.exception("the story-map short answer failed")
             return []
         facts = [replace(s, claims=tuple(numbers[k - 1] for k in s.claims))
-                 for s in got or () if s.kind == "fact"]
+                 for s in got or () if s.kind == "fact" and not ABOUT_THE_FACTS.search(s.text)]
         return list(unpreambled(facts))[:LEAD_SENTENCES[form]]
 
     facts = await write(written_for)
@@ -1494,12 +1502,13 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
         # Nothing stood the check: written once more, told so.
         facts = await write(written_for + UNCHECKED_GUIDE)
     elif models.check is not None and not weighing:
-        verdict = await answers_directly(question, compose_text(facts), models.check)
+        opening = [reading] if reading is not None else []
+        verdict = await answers_directly(question, compose_text(opening + facts), models.check)
         if not verdict.answers:
             again = await write(written_for + RETRY_GUIDE.format(
                 why=" ".join(verdict.why.split()) or "it did not say what was asked."))
             facts = again or facts
-    chosen = ([position] if position is not None else []) + facts
+    chosen = [p for p in (position, reading) if p is not None] + facts
     if not chosen:  # no fact sentence anywhere: code's line, never an empty short answer
         return (ProseSentence(text=deep_module.NO_SUMMARY_LINE, claims=(), passages=(),
                               new_paragraph=True, kind="limit", short=True),)
@@ -1739,6 +1748,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             ctr_at = len(items)
             items.append(selection.counter)
     position = None
+    answered_by: ProseSentence | None = None
     index = len(arcs)
     if items and (day_ok is None or day_ok()):
         try:
@@ -1749,10 +1759,16 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             log.exception("the story-map readings failed")
             got = Readings()
         pieces: list[ProseSentence] = []
+        answer_ids = {b.id for b in selection.answer_beats}
         for i in range(len(conclusions)):
             p = got.standing.get(i)
             if p is not None and not retells(p.text, told + [q.text for q in pieces], READING_SHARE):
                 pieces.append(p)
+                if (answered_by is None and any(conclusions[i] is c for c in chains)
+                        and answer_ids & {b.id for b in conclusions[i].beats}):
+                    # A thread's chain through the answer's own beats: it is the
+                    # answer, as the story implies it, and opens the short answer.
+                    answered_by = p
         position = got.standing.get(pos_at) if pos_at is not None else None
         against = got.standing.get(ctr_at) if ctr_at is not None else None
         if against is not None and retells(against.text, told + [q.text for q in pieces],
@@ -1781,7 +1797,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
         question, done, claims, passages,
         replace(models, spend_ok=deep_module.repair_budget(spend, day_ok, 0)),
         answer=selection.answer, answer_chunks=answer_chunks, position=position,
-        weighing=weighing, form=form, book_titles=titles, books=books)
+        reading=answered_by, weighing=weighing, form=form, book_titles=titles, books=books)
     done = drop_echoes(done, short)
     shown = open_questions(unsettled, claims, question, selection.answerable)
     if shown:
