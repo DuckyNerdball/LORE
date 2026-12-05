@@ -365,7 +365,9 @@ _THREAD_ITEMS = """- "threads": the threads bound up with the story of {who}: th
     found by a miller, raised as Tom Reed, and to be the clerk who now serves
     her husband"), worded as an inference ("appears to", "the story strongly
     suggests") wherever the story only implies a link; "" when the thread
-    leads nowhere yet.
+    leads nowhere yet. The chain is checked against its beats only, so they
+    must hold a beat for every link, the last one included (the moment that
+    shows what it became).
   Follow each thread forward to what it became: who found it, what it was
   called, where it appears now. A thread that leads to another person or
   identity in the story must be followed to that person.
