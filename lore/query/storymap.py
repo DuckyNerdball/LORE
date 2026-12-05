@@ -435,9 +435,12 @@ First decide the answer, then plan only what shows it. Return JSON with:
   blame, what kind of person they are) is open unless the story itself gives
   that verdict as plain fact: the beats then are grounds, not the answer.
 - "scope": one sentence: how many sections this answer needs and why. A direct
-  question (who someone really is, one fact, one event, one relationship)
-  needs the scene that shows the answer and what leads to it: one or two short
-  sections. A question who someone is (not who they really are) asks to meet
+  question (one fact, one event, one relationship) needs the scene that shows
+  the answer and what leads to it: one or two short sections. Who someone
+  really is needs the reveal, the chain from where their names begin to who
+  they are now (a thread's chain says it), and one short section of the
+  evidence: a cover story the chain already implies is not told again, and a
+  thread replaces a narrative section, never adds one. A question who someone is (not who they really are) asks to meet
   them: what they are and do in the story, and how the others see them. A
   question about everything someone has done needs more.
 - "sections": the sections that show and explain the answer, in story order,
@@ -1635,7 +1638,10 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
                                      and visible_module.sees(scope.books, r[1], r[2])])
     order = {b.id: i for i, b in enumerate(story.beats)}
     if selection.threads:
-        arcs = with_threads(arcs, selection.threads, order, max(MAX_SECTIONS, len(arcs)),
+        # A thread's beats join the planned sections, never add one: the plan is
+        # sized to the answer, and a thread it gives a section already has one.
+        # (With no section planned, the threads are the sections.)
+        arcs = with_threads(arcs, selection.threads, order, len(arcs) or MAX_SECTIONS,
                             story_order=not weighing)
     if selection.answer_beats:
         # Every beat that establishes the answer is told: one no section holds

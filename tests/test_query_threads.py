@@ -159,7 +159,7 @@ async def test_the_selection_is_shown_the_beats_tied_to_the_subject(config, thre
     await _ask(config, scripted)
     prompt = scripted.prompts("selection")[0]
     flat = " ".join(prompt.split())
-    assert '"threads"' in prompt and "Follow each thread forward to what it became" in flat
+    assert '"threads"' in prompt and "Follow each thread both ways" in flat
     assert "must be followed to that person" in flat
     hint = prompt.split("tied to Mira Cole", 1)[1].split("\n", 1)[0]
     # The gardener's scene never names Mira, but it states the tie: it is pointed out.
@@ -173,7 +173,7 @@ async def test_the_selection_is_shown_the_beats_tied_to_the_subject(config, thre
     assert "LATEKIN" not in prompt and "h_dorn" not in prompt
 
 
-async def test_a_thread_that_never_names_the_subject_gets_a_section_and_its_chain(
+async def test_a_thread_that_never_names_the_subject_is_told_and_its_chain_read(
         config, threads_on, monkeypatch) -> None:
     # No keyword passages: in this small library they would fill the first section
     # with every passage naming Mira, the thread's among them.
@@ -182,15 +182,15 @@ async def test_a_thread_that_never_names_the_subject_gets_a_section_and_its_chai
     answer, _ = await _ask(config, scripted)
     assert answer.template == "storymap"
     headings = [s.heading for s in answer.sections]
-    assert "Her buried child" in headings
-    thread = answer.sections[headings.index("Her buried child")]
-    chunks = {answer.claims[k - 1].passage for k in range(thread.claims_start,
-                                                          thread.claims_end + 1)}
+    # The thread's beats join the planned section (a thread never adds one): its
+    # passages are told there.
+    assert headings == ["Mira on the road", storymap.PIECE_HEADING]
+    told = answer.sections[0]
+    chunks = {answer.claims[k - 1].passage for k in range(told.claims_start,
+                                                          told.claims_end + 1)}
     cited = {p.chunk_id for p in answer.passages if p.n in chunks}
     assert {"hb1:2:0", "hb2:1:0"} <= cited
-    # Story order: the thread starts in the first book's second chapter.
-    assert headings.index("Her buried child") < headings.index(storymap.PIECE_HEADING)
-    piece = answer.sections[headings.index(storymap.PIECE_HEADING)]
+    piece = answer.sections[1]
     assert any("Kit Rowe" in p.text and p.kind == "reading" and len(p.passages) >= 2
                for p in piece.prose)
 
