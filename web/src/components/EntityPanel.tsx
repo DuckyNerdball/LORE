@@ -141,7 +141,7 @@ function RawFacts({ id, world, bookTitles }: { id: string; world?: string; bookT
       {card.status === "ok" && (edges.length === 0 ? <p className="hint">{EXPLORE.noFacts}</p> : (
         <ul className="plain">
           {edges.map((e, i) => (
-            <li key={i}>{EXPLORE.edgeStatement(e.subject, e.predicate, e.object)}{" "}
+            <li key={i}>{EXPLORE.edgeStatement(e.subject, e.predicate, e.object, e.predicate_raw)}{" "}
               <QuoteChip chunkId={e.chunk_id} quote={e.evidence} bookId={e.book_id} chapter={e.chapter_seq} world={world} bookTitles={bookTitles} /></li>
           ))}
         </ul>

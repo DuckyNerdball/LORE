@@ -2431,3 +2431,29 @@ async def test_a_book_with_no_world_cannot_be_loaded(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="no world"):
         await load_book(config, conn, kuzu, lance, BOOK, _embed, _never)
     conn.close(); kuzu.close()
+
+
+async def test_kind_rules_apply_when_a_book_is_loaded(tmp_path: Path) -> None:
+    # lore/resolve/predicates.py: a person BECOMES an event went through it; a
+    # person BECOMES a person is a new identity; an object BECOMES an event
+    # fits no reading and is not written. A raw kinship verb is kinship.
+    config, conn, kuzu, lance = _env(tmp_path)
+    chunks = [_chunk(BOOK, 1, 0)]
+    _add_book(config, conn, BOOK, chunks, [
+        _row(chunks[0].id, BOOK, "Ann Vole", "BECOMES", "Lantern Fair",
+             ["Ann Vole", "Lantern Fair"], ["Character", "Event"]),
+        _row(chunks[0].id, BOOK, "Ann Vole", "BECOMES", "Grey Abbess",
+             ["Ann Vole", "Grey Abbess"], ["Character", "Character"]),
+        _row(chunks[0].id, BOOK, "Brass Key", "BECOMES", "Lantern Fair",
+             ["Brass Key", "Lantern Fair"], ["Object", "Event"]),
+        _row(chunks[0].id, BOOK, "Ann Vole", "IS_DAUGHTER_OF", "Tam Vole",
+             ["Ann Vole", "Tam Vole"], ["Character", "Character"]),
+    ])
+    report = await load_book(config, conn, kuzu, lance, BOOK, _embed, _never)
+    assert (report.rel_edges, report.kind_mismatch_edges) == (3, 1)
+    assert sorted(_rows(kuzu, "MATCH (a:Entity)-[r:REL]->(b:Entity)"
+                              " RETURN a.name, r.predicate, r.predicate_raw, b.name")) == [
+        ("Ann Vole", "BECOMES", "BECOMES", "Grey Abbess"),
+        ("Ann Vole", "CHILD_OF", "IS_DAUGHTER_OF", "Tam Vole"),
+        ("Ann Vole", "EXPERIENCES", "BECOMES", "Lantern Fair"),
+    ]

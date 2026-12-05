@@ -21,3 +21,21 @@ def test_prompt_demands_evidence_quoted_from_the_passage() -> None:
 
 def test_prompt_is_deterministic() -> None:
     assert build_prompt("same text") == build_prompt("same text")
+
+
+def test_every_preferred_predicate_has_a_meaning_in_the_prompt() -> None:
+    from lore.extract.prompts import PREDICATE_MEANINGS
+
+    prompt = build_prompt("text")
+    assert set(PREDICATE_MEANINGS) == set(PREFERRED_PREDICATES)
+    for predicate, meaning in PREDICATE_MEANINGS.items():
+        assert f"{predicate}: {meaning}" in prompt
+
+
+def test_prompt_says_what_becomes_is_not() -> None:
+    prompt = build_prompt("text")
+    assert "identity, name, title, role or state" in prompt
+    assert "event is EXPERIENCES" in prompt
+    assert "joining a group is MEMBER_OF" in prompt
+    assert "LOCATED_IN" in prompt
+    assert "Skip a relationship the passage doesn't state." in prompt

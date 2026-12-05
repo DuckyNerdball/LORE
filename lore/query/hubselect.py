@@ -54,6 +54,11 @@ PREDICATE_CUES: dict[str, tuple[str, ...]] = {
     "ALLEGIANCE_TO": ("serve", "servant", "loyal", "allegian", "sworn", "obey"),
     "POSSESSES": ("own", "possess", "carr", "wield"),
     "BECOMES": ("become", "became", "transform"),
+    # Kinship: "son" is left out, as a prefix it would cue "song" and "sonnet".
+    "PARENT_OF": ("father", "mother", "parent", "daughter", "children", "child"),
+    "CHILD_OF": ("father", "mother", "parent", "daughter", "children", "child"),
+    "SIBLING_OF": ("brother", "sister", "sibling"),
+    "SPOUSE_OF": ("marr", "wife", "husband", "spouse", "widow"),
 }
 _WORD = re.compile(r"[a-z']+")
 
