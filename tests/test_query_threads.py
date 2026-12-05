@@ -195,6 +195,22 @@ async def test_a_thread_that_never_names_the_subject_gets_a_section_and_its_chai
                for p in piece.prose)
 
 
+async def test_a_chain_that_says_more_than_its_facts_is_restated_once_and_stands(
+        config, threads_on, monkeypatch) -> None:
+    monkeypatch.setattr(storymap, "keyword_candidates", lambda *a, **k: ([], []))
+
+    def overreaching(prompt, ids):
+        selection = only_named(prompt, ids)
+        selection.threads[0].chain = CHAIN.replace("raised by", "raised in disgrace by")
+        return selection
+    scripted = ThreadModels(overreaching, reject=("in disgrace",))
+    answer, _ = await _ask(config, scripted)
+    assert len(scripted.prompts("restate")) == 1
+    together = [s for s in answer.sections if s.heading == storymap.PIECE_HEADING]
+    assert together and "raised by the gardener as Kit Rowe" in together[0].text
+    assert "disgrace" not in answer.text
+
+
 async def test_a_thread_never_reaches_past_the_reading_position(config, threads_on) -> None:
     def reaching(prompt, ids):
         got = only_named(prompt, ids)

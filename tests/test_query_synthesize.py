@@ -1077,6 +1077,7 @@ def _new_prompt_texts() -> str:
                       __import__('lore.query.storymap', fromlist=['x']).ANSWER_GUIDE,
                       __import__('lore.query.storymap', fromlist=['x']).RETRY_GUIDE,
                       __import__('lore.query.storymap', fromlist=['x']).UNCHECKED_GUIDE,
+                      __import__('lore.query.storymap', fromlist=['x']).RESTATE_PROMPT,
                       __import__('lore.query.storymap', fromlist=['x']).DIRECT_PROMPT,
                       __import__('lore.query.storymap', fromlist=['x']).WEIGH_TITLE,
                       __import__('lore.query.storymap', fromlist=['x']).FACTS_FOR_JUDGEMENT,

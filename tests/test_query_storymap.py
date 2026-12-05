@@ -308,6 +308,13 @@ class MapModels:
             text = prompt.split("Short answer:", 1)[1]
             return storymap.Direct(answers=not any(r in text for r in self.not_direct),
                                    why="It does not say what was asked.")
+        if schema is storymap.Restated:
+            # Restated without what the check rejected.
+            self.calls.append(("restate", prompt))
+            lines = re.findall(r"^\d+\. reading: (.*)$", prompt, re.M)
+            for r in self.reject:
+                lines = [line.replace(r, "").replace("  ", " ") for line in lines]
+            return storymap.Restated(readings=lines)
         if schema is MapSelection:
             self.calls.append(("selection", prompt))
             if self.fail_selection:
@@ -580,10 +587,21 @@ async def test_a_conclusion_on_one_passage_is_dropped(config) -> None:
     assert section is None
 
 
-async def test_a_conclusion_whose_reading_fails_the_check_is_dropped(config) -> None:
-    section, _, _ = await _piece(config, _inference_inputs(config, (1, 2)),
-                                 MapModels(reject=("trust the stranger",)))
+class StubbornRestate(MapModels):
+    """Restates a reading in the same words."""
+
+    async def generate(self, prompt, schema):
+        if schema is storymap.Restated:
+            self.calls.append(("restate", prompt))
+            return storymap.Restated(readings=re.findall(r"^\d+\. reading: (.*)$", prompt, re.M))
+        return await super().generate(prompt, schema)
+
+
+async def test_a_conclusion_whose_reading_fails_the_check_twice_is_dropped(config) -> None:
+    scripted = StubbornRestate(reject=("trust the stranger",))
+    section, _, _ = await _piece(config, _inference_inputs(config, (1, 2)), scripted)
     assert section is None
+    assert len(scripted.prompts("restate")) == 1  # restated once, then dropped
 
 
 async def test_a_conclusion_left_with_one_checked_passage_is_dropped(config) -> None:

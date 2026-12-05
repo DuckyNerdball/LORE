@@ -155,10 +155,10 @@ MAX_INFERENCES = 4
 MAX_THREADS = identity_module.MAX_THREADS
 INFERENCE_CLAIMS = 24
 # Requests: as a deep answer (deep.DEEP_MAX_REQUESTS), with the conclusions
-# (claims + check) and the short answer (write + check, the directness check, and
-# one rewrite: write + check) kept back.
+# (claims + check, and one restatement: write + check) and the short answer
+# (write + check, the directness check, and one rewrite: write + check) kept back.
 MAX_REQUESTS = deep_module.DEEP_MAX_REQUESTS
-TAIL_REQUESTS = 7
+TAIL_REQUESTS = 9
 
 PIECE_HEADING = "Putting it together"
 PIECE_TITLE = "What the story implies but does not say outright"
@@ -1093,6 +1093,25 @@ class Readings:
     start: int = 0  # the first claim number added; 0 when none
 
 
+class Restated(BaseModel):
+    """The readings restated (RESTATE_PROMPT), one per reading, in order."""
+    readings: list[str]
+
+
+RESTATE_PROMPT = """These readings of a story did not stand a check against the facts below:
+each says something the facts do not support (a detail, a name or a link they do
+not give). Restate each one so that it draws the same connection but says only
+what the facts support, still worded as a reading ("appears to", "the story
+strongly suggests"). Keep a link the facts support; leave out what they do not.
+Return JSON with "readings": the restated readings, one per reading, in order.
+
+Facts:
+{facts}
+
+Readings:
+{readings}"""
+
+
 async def checked_readings(question: str, items: Sequence[Inference], *, conn, scope: Scope,
                            books: Mapping[str, BookInfo], titles: Mapping[str, str], models,
                            registry: deep_module.Registry,
@@ -1100,8 +1119,10 @@ async def checked_readings(question: str, items: Sequence[Inference], *, conn, s
     """Each item (a conclusion the story implies, a position, a counter-case) as a
     hedged reading that cites checked claims from at least MIN_INFERENCE_PASSAGES
     passages of its own beats. One claims call over those passages, and one check
-    (the claims, and each reading by the check's reading test); an item whose
-    reading or claims fail is dropped. Nothing stands without a check."""
+    (the claims, and each reading by the check's reading test); a reading that
+    fails while its claims stand is restated once from those claims and checked
+    again (two more calls, when the budget allows), and one that fails again, or
+    whose claims fail, is dropped. Nothing stands without a check."""
     out = Readings()
     if not items or models.check is None:
         return out
@@ -1130,10 +1151,16 @@ async def checked_readings(question: str, items: Sequence[Inference], *, conn, s
     if not outcome.ran or outcome.sentence_ok is None:
         return out
     standing = []
+    retry = []
     for (index, reading), ok in zip(asked, outcome.sentence_ok):
         good = [k for k in reading.claims if outcome.claim_ok[k - 1]]
-        if ok and len({kept[k - 1].passage for k in good}) >= MIN_INFERENCE_PASSAGES:
-            standing.append((index, reading, good))
+        if len({kept[k - 1].passage for k in good}) < MIN_INFERENCE_PASSAGES:
+            continue
+        (standing if ok else retry).append((index, reading, good))
+    spend_ok = getattr(models, "spend_ok", None)
+    if retry and models.write is not None and (spend_ok is None or spend_ok()):
+        standing += await _restated(retry, kept, evidence.passages, models, titles, books)
+        standing.sort(key=lambda s: s[0])
     if not standing:
         return out
     used = sorted({k for _, _, good in standing for k in good})
@@ -1146,6 +1173,34 @@ async def checked_readings(question: str, items: Sequence[Inference], *, conn, s
         out.standing[index] = ProseSentence(
             text=reading.text, claims=mine, kind="reading",
             passages=tuple(sorted({registry.claims[n - 1].passage for n in mine})))
+    return out
+
+
+async def _restated(failed, kept: Sequence[Claim], passages, models, titles, books):
+    """The failed readings (index, Sentence, good claim numbers), restated once from
+    their checked claims and checked again: those that stand, as `standing` items."""
+    facts = "\n".join(f"{k}. {kept[k - 1].text}"
+                       for k in sorted({k for _, _, good in failed for k in good}))
+    readings = "\n".join(f"{i}. reading: {r.text}" for i, (_, r, _) in enumerate(failed, 1))
+    try:
+        reply = await models.write(RESTATE_PROMPT.format(facts=facts, readings=readings),
+                                   Restated)
+    except Exception:  # noqa: BLE001 -- the readings that stood stand without these
+        log.exception("restating the readings failed")
+        return []
+    again = [(index, Sentence(text=hedged(text), claims=good, kind="reading"), good)
+             for (index, _, good), text in zip(failed, reply.readings) if text and text.strip()]
+    if not again:
+        return []
+    outcome = await check_answer(kept, passages, models.check, book_titles=dict(titles),
+                                 sentences=[s for _, s, _ in again], books=dict(books))
+    if not outcome.ran or outcome.sentence_ok is None:
+        return []
+    out = []
+    for (index, reading, good), ok in zip(again, outcome.sentence_ok):
+        still = [k for k in good if outcome.claim_ok[k - 1]]
+        if ok and len({kept[k - 1].passage for k in still}) >= MIN_INFERENCE_PASSAGES:
+            out.append((index, reading.model_copy(update={"claims": still}), still))
     return out
 
 
