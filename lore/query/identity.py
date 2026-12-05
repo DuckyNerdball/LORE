@@ -16,6 +16,11 @@ None, whole books, or a reading position's VisibleBooks), it gives:
   reached; with the passages those ties are stated in.
 - `tied_beats`: the story beats about those ties, also beats that never name
   the subject (a scene where they are only "the stranger", or absent).
+- `same_event`: where each of the subject's names begins (`name_origins`), the
+  scenes elsewhere in the story that tell the same event: they share its rare
+  words (the place, the thing, what is done), never naming the subject. One
+  scene may give the birth, another who the child's parents were, and the
+  chain then has a passage for every link.
 - Threads and chains: a thread is one thing bound up with the subject's story
   (a child, a secret, a wrong done, a lost thing, a former name, a victim) with
   every beat about it; its chain follows it to what it became ("whose child,
@@ -31,8 +36,11 @@ what the reader may see.
 from __future__ import annotations
 
 import logging
+import math
 import re
 import sqlite3
+import statistics
+from collections import Counter
 from dataclasses import dataclass
 from typing import Callable, Mapping, Sequence
 
@@ -311,6 +319,8 @@ class Identity:
     # Each tied entity's names the reader knows (reader_names, seeded by the
     # passages that state its tie), in `tied` order.
     tie_names: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # The passages where the reader meets the subject by a name they know.
+    met: frozenset[str] = frozenset()
 
 
 def identity_of(conn: sqlite3.Connection, kuzu, subject_id: str, books,
@@ -324,7 +334,119 @@ def identity_of(conn: sqlite3.Connection, kuzu, subject_id: str, books,
         (t, tuple(n.name for n in reader_names(conn, kuzu, t, books,
                                                seed_passages=sorted(stated[t]))[0]))
         for t in tied)
-    return Identity(subject_id, tuple(names), tuple(tied), frozenset(chunks), tie_names)
+    return Identity(subject_id, tuple(names), tuple(tied), frozenset(chunks), tie_names,
+                    frozenset(about))
+
+
+# --- the same event told elsewhere ------------------------------------------------------------
+
+# A passage's scene: it and EVENT_WINDOW passages either side in its chapter. A
+# word is rare when at most EVENT_RARE of the visible passages use it. A scene
+# tells the same event as an origin's when the rare words they share put it
+# EVENT_Z standard deviations above the other scenes, more than EVENT_GAP
+# chapters away (nearer, it is the same telling going on), in a passage that does
+# not name the subject. At most EVENT_SCENES scenes, the closest first.
+EVENT_WINDOW = 3
+EVENT_RARE = 0.05
+EVENT_Z = 5.0
+EVENT_GAP = 3
+EVENT_SCENES = 4
+_WORD = re.compile(r"[^\W\d_]{3,}")
+
+
+def _place(chunk_id: str) -> tuple[str, int]:
+    head, _, seq = str(chunk_id).rpartition(":")
+    return head, int(seq) if seq.isdigit() else 0
+
+
+def _scene(chunk_id: str, present: Mapping[str, object], width: int = EVENT_WINDOW) -> list[str]:
+    head, n = _place(chunk_id)
+    return [c for c in (f"{head}:{i}" for i in range(max(0, n - width), n + width + 1))
+            if c in present]
+
+
+def _where(conn: sqlite3.Connection, ids: Sequence[str]) -> dict[str, tuple[str, int, int]]:
+    """Each passage's (book, chapter, place in the chapter)."""
+    out: dict[str, tuple[str, int, int]] = {}
+    ids = list(dict.fromkeys(ids))
+    for start in range(0, len(ids), 500):
+        batch = ids[start:start + 500]
+        for c, book, ch in conn.execute(
+                f"SELECT id, book_id, chapter_seq FROM chunks WHERE id IN"
+                f" ({','.join('?' * len(batch))})", batch):
+            out[c] = (book, int(ch), _place(c)[1])
+    return out
+
+
+def name_origins(conn: sqlite3.Connection, names: Sequence[NameLink]) -> list[str]:
+    """Where each of the subject's names begins: the earliest of its passages,
+    one per passage, in story order."""
+    where = _where(conn, [c for n in names for c in n.passages])
+    firsts = {min((c for c in n.passages if c in where), key=where.__getitem__)
+              for n in names if any(c in where for c in n.passages)}
+    return sorted(firsts, key=where.__getitem__)
+
+
+def same_event(conn: sqlite3.Connection, origins: Sequence[str], books,
+               met: frozenset[str] | set[str] = frozenset(),
+               ) -> list[tuple[tuple[str, ...], tuple[str, ...]]]:
+    """For the passages where the subject's names begin (`origins`), the scenes
+    elsewhere in the story the reader has read that tell the same event: each as
+    (the origin's scene, the other scene), passage ids in story order, the
+    closest pair first. A scene is matched by the rare words it shares with the
+    origin's (tf-idf over the visible passages of the origin's book), never one
+    with a passage that names the subject (`met`): the reader already links it."""
+    out: list[tuple[float, tuple[str, ...], tuple[str, ...]]] = []
+    by_book: dict[str, list[str]] = {}
+    for o, (book, _, _) in sorted(_where(conn, origins).items(), key=lambda kv: kv[1]):
+        by_book.setdefault(book, []).append(o)
+    for book, mine in by_book.items():
+        rows = [(c, int(ch), text) for c, ch, text in conn.execute(
+            "SELECT id, chapter_seq, text FROM chunks WHERE book_id = ?", (book,))
+            if visible_module.sees(books, book, int(ch))]
+        if not rows:
+            continue
+        counts = {c: Counter(_WORD.findall(text.casefold())) for c, _, text in rows}
+        chapter = {c: ch for c, ch, _ in rows}
+        df = Counter(w for t in counts.values() for w in t)
+        total, rare = len(counts), EVENT_RARE * len(counts)
+
+        def weights(tf: Counter) -> dict[str, float]:
+            v = {w: (1 + math.log(n)) * math.log(total / df[w])
+                 for w, n in tf.items() if df[w] <= rare}
+            norm = math.sqrt(sum(x * x for x in v.values())) or 1.0
+            return {w: x / norm for w, x in v.items()}
+
+        vectors = {c: weights(t) for c, t in counts.items()}
+        for origin in mine:
+            if origin not in counts:
+                continue
+            own = _scene(origin, counts)
+            joined: Counter = Counter()
+            for c in own:
+                joined.update(counts[c])
+            target = weights(joined)
+            near = {c: sum(x * target.get(w, 0.0) for w, x in v.items())
+                    for c, v in vectors.items()}
+            score = {c: statistics.fmean(near[x] for x in scene) for c in counts
+                     if abs(chapter[c] - chapter[origin]) > EVENT_GAP
+                     and not met.intersection(scene := _scene(c, counts))}
+            if len(score) < 2:
+                continue
+            mean, spread = statistics.fmean(score.values()), statistics.pstdev(score.values())
+            best = max(score, key=lambda c: (score[c], c))
+            z = (score[best] - mean) / spread if spread else 0.0
+            if z >= EVENT_Z:
+                out.append((z, tuple(own), tuple(_scene(best, counts))))
+    out.sort(key=lambda t: -t[0])
+    seen: set[tuple[str, ...]] = set()
+    pairs = []
+    for _, own, other in out:
+        if other in seen:
+            continue
+        seen.add(other)
+        pairs.append((own, other))
+    return pairs[:EVENT_SCENES]
 
 
 # --- threads and chains -----------------------------------------------------------------------

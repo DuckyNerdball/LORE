@@ -1178,3 +1178,72 @@ async def test_a_counter_case_restating_a_ground_is_left_out(config, story_map_o
     answer, _ = await ask(config, JudgingModels(restating), question="Is Ren Ashby a good man?")
     assert answer.template == "storymap"
     assert answer.sections[-1].heading != "The case against"
+
+
+# --- what the answer never says, and how long it is ------------------------------------------
+
+@pytest.mark.parametrize("text,dropped", [
+    ("The facts do not name where Mira was born.", True),
+    ("The passage names no sister of hers.", True),
+    ("The story never says outright who the stranger is.", True),
+    ("This text does not give his age.", True),
+    ("The story so far is silent on the ring.", True),
+    ("Mira tells the story of the flood.", False),
+    ("The book of hours lies open on the table.", False),
+    ("The passage under the keep leads to the river.", False)])
+def test_a_sentence_saying_what_the_source_does_not_say_is_found(text, dropped) -> None:
+    assert bool(storymap.ABOUT_THE_SOURCE.search(text)) is dropped
+
+
+class AbsentSection(MapModels):
+    """Every section's writer opens with what the facts do not give."""
+
+    async def generate(self, prompt, schema):
+        got = await super().generate(prompt, schema)
+        if ("sentences" in getattr(schema, "model_fields", {})
+                and "this is the short answer that opens" not in prompt and got.sentences):
+            got.sentences.insert(0, Sentence(text="The facts do not describe how they met.",
+                                             claims=[1]))
+        return got
+
+
+async def test_a_section_never_says_what_the_facts_do_not_give(config, story_map_on) -> None:
+    answer, _ = await ask(config, AbsentSection(two_arcs))
+    assert answer.template == "storymap"
+    assert "do not describe" not in answer.text
+    assert all("do not describe" not in p.text for s in answer.sections for p in s.prose)
+
+
+def _identity(prompt, ids):
+    selection = two_arcs(prompt, ids)
+    selection.identity = True
+    return selection
+
+
+async def test_who_someone_really_is_is_guarded_by_its_length_not_its_sections(
+        config, story_map_on, monkeypatch) -> None:
+    arcs = ("A meeting at the hollow gate", "The long road together")
+    answer, _ = await ask(config, MapModels(two_arcs))
+    assert [s.heading for s in answer.sections if s.heading in arcs] == list(arcs)
+    # Who someone really is: once the answer holds IDENTITY_CLAIMS claims, no
+    # further section is written.
+    monkeypatch.setattr(storymap, "IDENTITY_CLAIMS", 1)
+    answer, events = await ask(config, MapModels(_identity))
+    told = [s for s in answer.sections if s.heading in arcs]
+    assert [s.heading for s in told] == [arcs[0]]
+    assert told[0].claims_end - told[0].claims_start + 1 <= 1
+    assert not any(e.get("type") == "section" and e.get("state") == "skipped" for e in events)
+
+
+async def test_a_question_asking_where_has_its_short_answer_name_the_place(
+        config, story_map_on) -> None:
+    scripted = MapModels(two_arcs)
+    await ask(config, scripted, question="Where did Mira Cole meet Old Tam?")
+    short = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
+    assert short and "The question asks where" in short[0]
+    scripted = MapModels(two_arcs)
+    await ask(config, scripted)
+    short = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
+    assert short and "The question asks where" not in short[0]
+    assert "names no place does not answer a question asking where" in " ".join(
+        storymap.DIRECT_PROMPT.split())

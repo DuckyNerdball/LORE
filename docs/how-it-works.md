@@ -223,12 +223,20 @@ they are to each other first, anything broader a short gist first.
    (`lore/query/identity.py`, which the codex can use too). The graph merges
    a character's names from the whole book, so the subject's names, ties and
    beats count only as the text read links them: from the name the question
-   uses, each name a read passage gives together with a known one.
+   uses, each name a read passage gives together with a known one. Where each
+   of those names begins, it is also pointed to a scene elsewhere that may tell
+   the same event: one that shares the most rare words with it (a place, a
+   thing, what is done) and never names the subject, so a birth told in one
+   chapter can meet the parents talking of it in another.
 3. **Write.** Each section is written from its beats' passages in story
    order (for a question for one fact, the first section also reads the
    passages nearest the question by vector, as the pipeline above retrieves
    them), as checked claims and then connected prose that never retells an
-   earlier section. "Putting it together" adds hedged inferences that each
+   earlier section, and never says what the facts or the story do not say
+   (only the unsettled note does, when the story leaves the question open).
+   Who someone really is is the reveal, the chain from where their names begin
+   and one section of evidence, its length guarded at 30 claims; any other
+   answer gives each thread a section of its own. "Putting it together" adds hedged inferences that each
    rest on at least two checked passages, among them each thread's chain
    (whose child, found by whom, raised as whom, who it appears to be now).
    One that says more than its checked facts is restated once from them and
@@ -238,8 +246,9 @@ they are to each other first, anything broader a short gist first.
    unless the story itself gives the verdict as plain fact.
 4. **Short answer.** Written from the claims of the answer's own passages,
    told the planned answer, and opened by what was asked: the fact, the
-   relationship, or a short gist. One small call asks whether it answers the
-   question directly; if not, it is written once more. Whatever the story has
+   relationship, or a short gist (for "where", the place as fully as the facts
+   give it). One small call asks whether it answers the question directly; if
+   not, it is written once more. Whatever the story has
    not settled yet is said as a limit.
 
 An empty map or an unusable plan falls back to the pipeline above. The switch
