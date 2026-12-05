@@ -207,7 +207,7 @@ def test_validate_selection_keeps_known_ids_in_story_order_once_each(config) -> 
     ], connections=[MapConnection(conclusion="Two names appear to mean one man.",
                                   beats=[sids[3], sids[0]]),
                     MapConnection(conclusion="One beat is not enough.", beats=[sids[0]])],
-        unsettled=["  where the road ends ", ""])
+        unsettled=["  where the road ends ", ""], settled=False)
     got = validate_selection(raw, story)
     assert [a.heading for a in got.arcs] == ["The meeting at the gate", "Later"]
     assert [b.id for b in got.arcs[0].beats] == [story.ids[s].id for s in sids[:3]]
@@ -215,6 +215,14 @@ def test_validate_selection_keeps_known_ids_in_story_order_once_each(config) -> 
     assert len(got.inferences) == 1 and [b.id for b in got.inferences[0].beats] == [
         story.ids[sids[0]].id, story.ids[sids[3]].id]
     assert got.unsettled == ("where the road ends",)
+
+
+def test_a_settled_answer_says_nothing_is_left_open(config) -> None:
+    story, _ = _map(config)
+    raw = MapSelection(answerable=True, settled=True, unsettled=["where the road ends"],
+                       sections=[MapSection(heading="At the gate", focus="f",
+                                            beats=[list(story.ids)[0]])])
+    assert validate_selection(raw, story).unsettled == ()
 
 
 def test_validate_selection_caps_the_sections_and_rejects_a_malformed_reply(config) -> None:
@@ -377,7 +385,8 @@ def two_arcs(prompt, ids):
                              beats=second)],
         connections=[MapConnection(conclusion="Mira Cole appears to trust the man she met.",
                                    beats=[first[0], second[1]])],
-        unsettled=["where Mira was born", "what happened before her birth", "the mill's ale"])
+        unsettled=["where Mira was born", "what happened before her birth", "the mill's ale"],
+        settled=False)
 
 
 async def ask(config, scripted, question=QUESTION, **kw):

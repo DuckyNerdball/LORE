@@ -655,6 +655,8 @@ def validate_selection(raw, story: StoryMap, max_sections: int = MAX_SECTIONS) -
     beats = tuple(sorted((story.ids[s] for s in _sids(answer.beats, story)),
                          key=lambda b: order[b.id])) if answer is not None else ()
     settled = bool(getattr(raw, "settled", True))
+    # What the answer leaves open is said only when the story leaves it open.
+    unsettled = () if settled else unsettled
     # A position and a counter-case only for what the story leaves open.
     position = None if settled else _inference(raw.position, story, order)
     counter = None if settled else _inference(raw.counter, story, order)
@@ -1369,7 +1371,8 @@ FACTS_FOR_JUDGEMENT = (" (Give plainly the facts that bear most on this; the jud
 # first), and, on a second try, why the first did not answer.
 ANSWER_GUIDE = (" (What the story shows, to be stated from the facts below and only as far "
                 "as they support it: {answer} Name no person, place or thing that the facts "
-                "do not name, even one the question names.)")
+                "do not name, even one the question names. Never say what the facts do not "
+                "say, name or give: say what they do.)")
 RETRY_GUIDE = (" (A first draft did not answer the question directly: {why} Open with the "
                "answer itself.)")
 UNCHECKED_GUIDE = (" (A first draft did not stand the check against the facts: say only what "
@@ -1389,7 +1392,9 @@ Short answer: {text}
 
 Does the short answer directly answer the question: does it say what the
 question asks for (who, what, where, when, why, or what two people are to each
-other), not only something about the people or things the question names?
+other), not only something about the people or things the question names? A
+short answer that says the story does not give what was asked does not answer
+it.
 
 Return JSON with "answers" (true or false) and "why" (one short sentence)."""
 
