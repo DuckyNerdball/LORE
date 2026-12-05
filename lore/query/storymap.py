@@ -1,5 +1,6 @@
 """Story-map answers: the reader's whole story so far, read once, then written up
-as the arcs that answer the question (switch STORY_MAP, off by default).
+as the arcs that answer the question (switch STORY_MAP, on by default). Every
+question takes this path; the ordinary one is its fallback.
 
 Measured on the reveals set (evals/answer_quality/reveals.json): answers about
 people, relationships, secrets and hidden identities missed the central facts.
@@ -19,9 +20,12 @@ So this path reads the story, not a neighbourhood:
    the reader has met (visible.shown_beats). Over MAP_TOKEN_BUDGET the map keeps
    every beat that names the question's people or words, plus an even spread of
    the rest across the chapters; the position limit is applied before either.
-2. The selection (`selection_prompt`, one model call): whether the map answers
-   the question; 1-6 sections, each a narrative arc in story order with the beat
-   ids it rests on; the connections a reader can piece together from beats in
+2. The selection (`selection_prompt`, one model call) decides the answer first:
+   what the reader should conclude, with the beats that establish it, and
+   whether the story settles the question. Then only the sections that show and
+   explain that answer (as many as it needs, at most MAX_SECTIONS, and it says
+   why), each a narrative arc in story order with the beat ids it rests on; the
+   connections a reader can piece together from beats in
    different places; and what no beat bears on. The model is told the map is all
    it knows: no knowledge of the book from outside it.
 3. Evidence: each section's passages are its beats' passages (and the
@@ -39,17 +43,34 @@ So this path reads the story, not a neighbourhood:
    together" then states the pieced-together conclusions the sections have not
    told, as hedged readings; each must rest on checked claims from at least two
    passages and pass the check's reading test, or it is dropped.
-5. The short answer opens by the question's form (`answer_form`): a question for
-   one fact gets that fact as its first sentence (and at most two sections); a
-   question about how people are connected gets the relationship named first;
-   anything broader gets one or two sentences of gist, never a scene's detail,
-   and no sentence sharing a fact with the body. "The story so far doesn't
-   settle ..." names only a main part of the question that no claim of the answer
-   speaks to (`open_questions`); when in doubt, nothing.
-6. A judgement or a comparison (`question_kind`) is planned as the grounds on
-   each side (or one section per side or contrast), with a position and the
-   strongest case against it, both checked as readings: the position opens the
-   short answer and the counter-case closes the answer.
+5. The short answer (`lead_answer`) is written from the claims of the answer's
+   own passages, told the selection's answer, and opened by the question's form
+   (`answer_form`): the fact asked for, the relationship, or a short gist. One
+   small call asks whether it answers the question directly; if not, it is
+   written once more, told why. A body sentence that restates it goes
+   (`drop_echoes`). "The story so far doesn't settle ..." names only a main
+   part of the question that no claim of the answer speaks to
+   (`open_questions`); when in doubt, nothing.
+6. Only a judgement or a comparison the story leaves open (the selection's
+   `settled` false) is weighed: planned as the grounds on each side (or one
+   section per side or contrast), with a position and the strongest case
+   against it, both checked as readings; the position opens the short answer and
+   the counter-case closes the answer. A question the story settles never gets
+   a case against, whatever the decomposer made of it.
+   A question for one fact also reads, in its first section, the passages
+   nearest the question by vector (`with_retrieved`).
+
+7. Threads: the selection also names the threads bound up with the
+   subject's story (a child, a secret, a wrong done, a lost thing, a former name, a
+   victim) with every beat about each, also beats that never name the subject,
+   and follows each to what it became. Each thread becomes a section, or folds
+   into one, and its chain ("whose child, found by whom, raised as whom, who it
+   appears to be now") is a reading in "Putting it together", checked like any
+   other. So the selection does not have to notice them unaided, it is shown the
+   beats about the people and things the graph ties to the subject (kin, lovers,
+   victims, possessions, and the kin of the closest ones), from relationships
+   the reader has reached, and the subject's other names the reader has met
+   (identity.py, shared with the codex).
 
 LORE's own words ("the map", a beat, a beat id) never reach the reader: the
 selection is told not to use them, and code drops what does (`internal`).
@@ -72,15 +93,17 @@ import sqlite3
 from dataclasses import dataclass, field, replace
 from typing import Mapping, Sequence
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from lore.beats.store import Beat, beats_for_books
 from lore.query import deep as deep_module
 from lore.query import interpret
+from lore.query import identity as identity_module
 from lore.query import recap as recap_module
 from lore.query import visible as visible_module
 from lore.query import write as write_module
 from lore.query.events import EDGES_PER_PART_CAP, edge_key, emit
+from lore.query.identity import THREADS_FIELD, MapThread, Thread, names_note, parse_threads  # noqa: F401
 from lore.query.keyword import KeywordIndex, query_terms
 from lore.query.models import (
     Answer, AnswerSection, BookInfo, Claim, Evidence, Passage, ProseSentence, SectionSpec,
@@ -101,9 +124,10 @@ log = logging.getLogger(__name__)
 # blind paired eval on held-out questions). On since 2026-12-04: on all 58 eval
 # questions (reveals, mixed and a held-out book), graded blind, the story map was
 # preferred 38 to 15 (sign test p = 0.002) with more core facts (72% against 48%)
-# and fewer false claims. Narrow lookups of one datum (a place, a time, a count,
-# a name) were the exception, on two models, so they still go the ordinary way
-# (maps); who-questions and identities stay on the map. Off: every question does.
+# and fewer false claims. Every question takes this path; for a question for one
+# fact, the ordinary path's strength, the passages nearest the question by vector
+# and keyword, joins the first section's evidence (with_retrieved). Off: every
+# question goes the ordinary way.
 STORY_MAP = True
 
 # The map's size. Measured 2026-12-03: a whole long novel's beats (1,922 for one
@@ -127,11 +151,14 @@ RARE_FLOOR = 5
 # A pieced-together conclusion rests on checked claims from at least this many passages.
 MIN_INFERENCE_PASSAGES = 2
 MAX_INFERENCES = 4
+# Threads: at most this many, each with a chain reading on top of MAX_INFERENCES.
+MAX_THREADS = identity_module.MAX_THREADS
 INFERENCE_CLAIMS = 24
-# Requests: as a deep answer (deep.DEEP_MAX_REQUESTS), with the selection, the
-# conclusions (claims + check) and the short answer kept back.
+# Requests: as a deep answer (deep.DEEP_MAX_REQUESTS), with the conclusions
+# (claims + check, and one restatement: write + check) and the short answer
+# (write + check, the directness check, and one rewrite: write + check) kept back.
 MAX_REQUESTS = deep_module.DEEP_MAX_REQUESTS
-TAIL_REQUESTS = 4
+TAIL_REQUESTS = 9
 
 PIECE_HEADING = "Putting it together"
 PIECE_TITLE = "What the story implies but does not say outright"
@@ -327,18 +354,41 @@ class MapConnection(BaseModel):
     beats: list[str] = []
 
 
+class MapAnswer(BaseModel):
+    text: str = ""
+    beats: list[str] = []
+
+
 class MapSelection(BaseModel):
+    """The selection's reply. `answer`, `settled`, `scope` and `threads` are
+    required in the schema the model is given, so it always answers them; a reply
+    that leaves one out still validates (no answer, settled, no threads)."""
+
     answerable: bool = False
+    answer: MapAnswer
+    settled: bool
+    scope: str
     sections: list[MapSection] = []
     connections: list[MapConnection] = []
-    # An interpretive or comparison question only: the position the story's
+    threads: list[MapThread]
+    # A judgement or a comparison the story leaves open: the position the story's
     # evidence supports, and the strongest case against it.
     position: MapConnection = MapConnection()
     counter: MapConnection = MapConnection()
     unsettled: list[str] = []
 
+    @model_validator(mode="before")
+    @classmethod
+    def _defaults(cls, data):
+        if isinstance(data, dict):
+            fill = {"answer": {}, "settled": True, "scope": "", "threads": []}
+            data = {**data, **{k: v for k, v in fill.items() if data.get(k) is None}}
+        return data
 
-# What a question asks for, as the selection is told to plan it.
+
+# How the answer is told: a comparison (its words say so) has its own heading for
+# the case the other way; whether a question takes a position at all is the
+# selection's to say (`settled`), never the decomposer's.
 FACTUAL, INTERPRETIVE, COMPARISON = "factual", "interpretive", "comparison"
 _COMPARISON = re.compile(r"\b(?:compare[sd]?|comparing|comparison|contrast|versus|vs\.?"
                          r"|differ(?:s|ent|ence|ences)?|which of (?:them|the two|these)"
@@ -346,17 +396,13 @@ _COMPARISON = re.compile(r"\b(?:compare[sd]?|comparing|comparison|contrast|versu
 
 
 def question_kind(question: str, part_kinds: Sequence[str] = ()) -> str:
-    """"comparison" when the question compares (its words say so), "interpretive"
-    when the decomposer found an interpretive or beyond part, else "factual"."""
-    if _COMPARISON.search(question):
-        return COMPARISON
-    if any(k in ("interpretive", "beyond") for k in part_kinds):
-        return INTERPRETIVE
-    return FACTUAL
+    """"comparison" when the question compares (its words say so), else "factual".
+    `part_kinds` is not read: a judgement is the selection's to find (`settled`)."""
+    return COMPARISON if _COMPARISON.search(question) else FACTUAL
 
 
-SELECTION_PROMPT = """You are planning a detailed answer to a reader's question about a story,
-from a map of the part of the story the reader has read.
+SELECTION_PROMPT = """You are planning the answer to a reader's question about a story, from a
+map of the part of the story the reader has read.
 
 The map lists the recorded story beats the reader has read, in story order,
 under chapter markers. Each beat has a short id (such as b12) and one sentence
@@ -370,22 +416,41 @@ Map:
 
 Question: {question}
 {hints}
-Return JSON with:
+First decide the answer, then plan only what shows it. Return JSON with:
 - "answerable": true when beats in the map answer the question, even in part;
   false when no beat bears on it.
-- "sections": 1 to {max_sections} sections that answer the question as narrative
-  arcs, in story order. A focused question (who someone is, one fact, one event,
-  one relationship) gets 1 or 2 sections; a broad one (everything about someone,
-  how several people are connected) gets more. Each section has:
-  - "heading": at most 8 words that name what happens in the arc, such as "A
+- "answer": what the reader should conclude, decided first.
+  - "text": 1 to 3 sentences that answer the question directly, as asked, in
+    the story's own terms: for "who is X really", who X really is; for "where",
+    the place; for a relationship, what the two are to each other; for a broad
+    question, the heart of it. Where the story only implies it, say so ("the
+    story strongly suggests").
+  - "beats": the ids of the beats that establish it, also those of the threads
+    and connections it rests on.
+- "settled": true when the map settles the question (the story states the
+  answer, or the beats make it plain, even if a character in the story does not
+  know it); false when the question asks for a judgement or a comparison the
+  story leaves open, or the story has not answered it yet. A question that asks
+  the reader to judge someone (whether they are good at something, right, to
+  blame, what kind of person they are) is open unless the story itself gives
+  that verdict as plain fact: the beats then are grounds, not the answer.
+- "scope": one sentence: how many sections this answer needs and why. A direct
+  question (who someone really is, one fact, one event, one relationship)
+  needs the scene that shows the answer and what leads to it: one or two short
+  sections. A question who someone is (not who they really are) asks to meet
+  them: what they are and do in the story, and how the others see them. A
+  question about everything someone has done needs more.
+- "sections": the sections that show and explain the answer, in story order,
+  never more than {max_sections}, each needed for the answer; leave out a stretch
+  of the story the answer does not need. Each section has:
+  - "heading": at most 8 words that name what happens in it, such as "A
     quarrel at the harvest fair"; never a bare category such as
     "Identity", "Family" or "Relationships".
-  - "focus": one sentence saying what the arc tells and how it answers the
-    question.
-  - "beats": the ids of the beats the arc rests on, in story order. Take every
-    beat that carries a central fact of the arc, wherever it is in the map:
-    also scenes where the question's people are only talked about, or appear
-    under another name or a description ("the stranger", "the woman in grey").
+  - "focus": one sentence saying what it tells and how it supports the answer.
+  - "beats": the ids of the beats it rests on, in story order. Take every
+    beat that carries a central fact of it, wherever it is in the map: also
+    scenes where the question's people are only talked about, or appear under
+    another name or a description ("the stranger", "the woman in grey").
 - "connections": conclusions a careful reader can piece together from beats in
   different places, which the story implies but never states outright (for
   example, that two descriptions in different chapters name one person). Each
@@ -393,20 +458,35 @@ Return JSON with:
   story strongly suggests") and "beats" (at least two ids it rests on). Give
   none when there is none, never one the beats do not support, and never one
   that only repeats what a beat states outright.
-{kind_rule}- "unsettled": only the main parts of the question that no beat in the map bears
+{threads}- "position" and "counter": only when "settled" is false because the question
+  asks for a judgement or a comparison the story leaves open; otherwise leave
+  both empty. Then make the sections the grounds on each side (or one per
+  person or thing compared), and give:
+  - "position": one or two sentences taking the position the beats support
+    (which way the evidence leans, or that it is evenly split; for a
+    comparison, how they compare), worded as a reading ("the story suggests",
+    "on what the story shows"), with "beats": the ids it rests on, from both
+    sides. Never decide it from outside knowledge.
+  - "counter": the strongest case against that position, worded the same way,
+    with "beats": the ids it rests on. Empty when the beats give none.
+- "unsettled": only the main parts of the question that no beat in the map bears
   on at all, each a short phrase. Leave it empty when the map answers the
   question, and never list a detail the sections give or one you are unsure of.
 
 Rules:
-- Put the central facts first in importance: what the question most needs
-  (who people are, what they are to each other, their secrets, what they did and
-  hid) matters more than how often someone appears. Leave out beats that are
-  incidental to the question.
+- The answer comes first, and the first section must hold the beats that
+  establish it. Put the central facts first in importance: what the question
+  most needs (who people are, what they are to each other, their secrets, what
+  they did and hid) matters more than how often someone appears. Leave out
+  beats that are incidental to the question.
 - For a question about an event, the first section must carry the event's
   outcome (who died, was hurt, escaped, was taken or found) and how it was done
   (the trick, the weapon, the means), before any background.
-- For a question that asks for one fact (a name, a place, a person), the first
-  section must hold the beat that gives that fact.
+- For a question about when, where or how something happened, find the beat
+  where it happens (for a first or last time, the earliest or latest one): a
+  later scene where someone recalls or retells it is not the occurrence.
+- A cover story, a false name or a rumour the story later sees through is not
+  the answer: the answer is what the story shows to be true.
 - No beat in two sections.
 - When the question names a person by a surname, a title or a role (for
   example "the colonel", "Mr. Lane", "the stranger's father"), look for every
@@ -419,48 +499,30 @@ Rules:
 """
 THINNED_NOTE = ("\nThe story is long, so the map shows every beat that names the question's "
                 "people or words and an even sample of the others.\n")
-# The kinds of question that take a position: what the selection adds for them.
-_POSITION_FIELDS = """- "position": one or two sentences that answer the question as asked, taking a
-  position the beats support ({position}), worded as a reading ("the story
-  suggests", "on what the story shows"), with "beats": the ids it rests on, from
-  both sides. Never decide it from outside knowledge.
-- "counter": the strongest case against that position, worded the same way,
-  with "beats": the ids it rests on. Empty when the beats give none.
-"""
-KIND_RULES = {
-    FACTUAL: "",
-    INTERPRETIVE: ("- This question asks for a judgement. Make the sections the grounds on each "
-                   "side: what the people do, say, choose and hide that bears on it, one arc per "
-                   "ground, so a reader sees the case for and the case against.\n"
-                   + _POSITION_FIELDS.format(position="which way the evidence leans, or that it "
-                                             "is evenly split")),
-    COMPARISON: ("- This question compares. Make the sections one per person or thing compared, "
-                 "or one per contrast between them, each built on beats about both where it can "
-                 "be.\n"
-                 + _POSITION_FIELDS.format(position="how they compare: who is more, or does "
-                                           "more, of what the question asks, and how they "
-                                           "differ")),
-}
 
 
 def selection_prompt(question: str, story: StoryMap, max_sections: int = MAX_SECTIONS,
                      kind: str = FACTUAL, *, found: Sequence[str] = (),
-                     together: Sequence[str] = (), pair: Sequence[str] = ()) -> str:
+                     together: Sequence[str] = (), pair: Sequence[str] = (),
+                     tied: Sequence[str] = (), subject: str = "",
+                     tie_names: Sequence[str] = ()) -> str:
     """The selection's prompt. `found`: ids of the beats in the passages the
     keyword search found for the question's rarer words; `together`: ids of the
     beats that name both people of a relationship question (`pair`, their
-    names). Both are pointers for the selection, listed after the question."""
-    rule = KIND_RULES.get(kind, "")
-    if max_sections <= PINPOINT_SECTIONS:
-        rule += PINPOINT_RULE.format(most=max_sections)
+    names); `tied`: ids of the beats about the people and things tied to the
+    question's `subject` (`tie_names`, those the reader has met). All are
+    pointers for the selection, listed after the question."""
     hints = ""
     if found:
         hints += FOUND_HINT.format(ids=", ".join(found))
     if together and len(pair) >= 2:
         hints += TOGETHER_HINT.format(a=pair[0], b=pair[1], ids=", ".join(together))
+    if tied and subject:
+        names = f" ({', '.join(tie_names)})" if tie_names else ""
+        hints += TIES_HINT.format(subject=subject, names=names, ids=", ".join(tied))
     return SELECTION_PROMPT.format(thinned=THINNED_NOTE if story.thinned else "", map=story.text,
-                                   question=question, max_sections=max_sections,
-                                   kind_rule=rule, hints=hints)
+                                   question=question, max_sections=max_sections, hints=hints,
+                                   threads=THREADS_FIELD)
 
 
 # Pointers given with the question (see selection_prompt).
@@ -468,13 +530,9 @@ FOUND_HINT = ("\nThese beats are in passages that name the question's rarer word
               "them first: {ids}\n")
 TOGETHER_HINT = ("\nThese beats name both {a} and {b}; the first section must say what the two "
                  "are to each other, from them: {ids}\n")
+TIES_HINT = ("\nThese beats are about people and things tied to {subject}{names}, also where "
+             "{subject} is not named; follow them as threads: {ids}\n")
 MAX_HINT_IDS = 40
-
-
-# A question for one fact: the section that gives it, and only the context it needs.
-PINPOINT_RULE = ("- This question asks for one fact. Plan one section, at most {most}: the "
-                 "beats that give the fact, and only the context a reader needs to place it.\n")
-PINPOINT_SECTIONS = 2
 
 
 @dataclass(frozen=True)
@@ -496,9 +554,15 @@ class Selection:
     answerable: bool
     arcs: tuple[Arc, ...]
     inferences: tuple[Inference, ...] = ()
+    threads: tuple[Thread, ...] = ()
     unsettled: tuple[str, ...] = ()
     position: Inference | None = None
     counter: Inference | None = None
+    # The answer, decided first: its text (the selection's words, a guide for the
+    # short answer's writer, never shown as such) and the beats that establish it.
+    answer: str = ""
+    answer_beats: tuple[Beat, ...] = ()
+    settled: bool = True
 
 
 _SID = re.compile(r"[bB]?\s*(\d+)")
@@ -556,7 +620,9 @@ def validate_selection(raw, story: StoryMap, max_sections: int = MAX_SECTIONS) -
     `max_sections`. A section's beats are put in story order. A connection (and a
     position or counter-case) keeps only known ids and needs at least two beats.
     Nothing that speaks of the map itself is kept: such a heading gives way to
-    its focus, and such a conclusion or unsettled phrase is dropped."""
+    its focus, and such a conclusion or unsettled phrase is dropped. A position
+    and a counter-case are kept only when the story leaves the question open
+    (`settled` false)."""
     if not isinstance(raw, MapSelection):
         return None
     order = {b.id: i for i, b in enumerate(story.beats)}
@@ -577,9 +643,26 @@ def validate_selection(raw, story: StoryMap, max_sections: int = MAX_SECTIONS) -
     unsettled = tuple(dict.fromkeys(
         " ".join(str(u).split()) for u in raw.unsettled
         if str(u).strip() and not internal(str(u)) and not MACHINE_WORDS.search(str(u))))
+    def plain_phrase(text: str) -> str:
+        text = " ".join(str(text or "").split())
+        return "" if internal(text) or MACHINE_WORDS.search(text) else text
+    threads = parse_threads(getattr(raw, "threads", None) or [],
+                            lambda ids: [story.ids[s] for s in _sids(ids, story)],
+                            clean=plain_phrase, order=order, limit=MAX_THREADS)
+    threads = [replace(t, name=_plain(t.name)) for t in threads if _plain(t.name)]
+    answer = getattr(raw, "answer", None)
+    said = plain_phrase(answer.text) if answer is not None else ""
+    beats = tuple(sorted((story.ids[s] for s in _sids(answer.beats, story)),
+                         key=lambda b: order[b.id])) if answer is not None else ()
+    settled = bool(getattr(raw, "settled", True))
+    # What the answer leaves open is said only when the story leaves it open.
+    unsettled = () if settled else unsettled
+    # A position and a counter-case only for what the story leaves open.
+    position = None if settled else _inference(raw.position, story, order)
+    counter = None if settled else _inference(raw.counter, story, order)
     return Selection(bool(raw.answerable), tuple(arcs[:max(max_sections, 0)]),
-                     tuple(inferences[:MAX_INFERENCES]), unsettled,
-                     _inference(raw.position, story, order), _inference(raw.counter, story, order))
+                     tuple(inferences[:MAX_INFERENCES]), tuple(threads[:MAX_THREADS]), unsettled,
+                     position, counter, said, beats, settled)
 
 
 # --- what the answer may say it leaves open, and what it already said ------------------------
@@ -857,25 +940,60 @@ def with_pair(arcs: Sequence[Arc], beats: Sequence[Beat], passages: Sequence[tup
     return arcs
 
 
-def keyword_first(arcs: Sequence[Arc], hits: Sequence[tuple[str, str, int]], words: Sequence[str],
-                  question: str, most: int) -> list[Arc]:
-    """For a question for one fact: when the first section's moments name none of
-    the question's rarer words but the keyword search found passages that do, a
-    section of those passages goes first (the others keep their order, cut to
-    `most`)."""
+# --- threads tied to the subject (identity.py) ---------------------------------------------
+
+def with_threads(arcs: Sequence[Arc], threads: Sequence[Thread], order: Mapping[str, int],
+                 most: int = MAX_SECTIONS, story_order: bool = True) -> list[Arc]:
+    """The sections, with each thread's beats told: a thread whose beats are
+    mostly in one section already joins it; any other becomes its own section,
+    or, when the plan is full, joins the section nearest it in the story. No
+    beat is in two sections; with `story_order`, the sections are put in story
+    order (a judgement's grounds and a comparison's sides keep theirs)."""
     arcs = list(arcs)
-    if not arcs or not hits or not words:
+    for thread in threads:
+        held = {b.id: i for i, a in enumerate(arcs) for b in a.beats}
+        new = [b for b in thread.beats if b.id not in held]
+        if not new:
+            continue
+        homes = [held[b.id] for b in thread.beats if b.id in held]
+        home = max(set(homes), key=homes.count) if homes else None
+        if home is None or homes.count(home) * 2 < len(thread.beats):
+            if len(arcs) < most:
+                arcs.append(Arc(deep_module.capitalise(thread.name),
+                                f"{thread.name}: what became of it, followed through the story",
+                                tuple(new)))
+                continue
+            start = order.get(new[0].id, 0)
+            home = min(range(len(arcs)), key=lambda i: abs(
+                min((order.get(b.id, 0) for b in arcs[i].beats), default=0) - start)) \
+                if arcs else None
+        if home is None:
+            continue
+        mine = sorted([*arcs[home].beats, *new], key=lambda b: order.get(b.id, 0))
+        arcs[home] = replace(arcs[home], beats=tuple(mine))
+    if story_order:
+        arcs.sort(key=lambda a: min((order.get(b.id, 0) for b in a.beats), default=len(order)))
+    return arcs
+
+
+# A question for one fact: the passages nearest the question by vector (as the
+# ordinary path retrieves them) that join the first section's evidence. The
+# ordinary path beat the map on narrow lookups by reading exactly these.
+RETRIEVED_PASSAGES = 4
+
+
+def with_retrieved(arcs: Sequence[Arc], retrieved: Sequence[tuple[str, str, int]],
+                   limit: int = RETRIEVED_PASSAGES) -> list[Arc]:
+    """The first section, given the nearest passages (up to `limit`) no section
+    reads yet, ahead of its own extra passages."""
+    arcs = list(arcs)
+    if not arcs or not retrieved:
         return arcs
-    said = set(re.findall(r"\w+", " ".join(f"{b.text} {' '.join(b.entities)}"
-                                            for b in arcs[0].beats).casefold()))
-    if said & set(words):
-        return arcs
-    names = " ".join(dict.fromkeys(t.capitalize() for t in re.findall(r"[^\W\d_][\w'’]*", question)
-                                   if t.casefold() in words))
-    found = Arc(KEYWORD_HEADING.format(names=names), f"what the story tells about {names}", (),
-                tuple(hits))
-    rest = [replace(a, extra=tuple(h for h in a.extra if h not in hits)) for a in arcs]
-    return [found, *rest][:max(most, 1)]
+    held = {b.chunk_id for a in arcs for b in a.beats} | {h[0] for a in arcs for h in a.extra}
+    new = [r for r in dict.fromkeys(retrieved) if r[0] not in held][:limit]
+    if new:
+        arcs[0] = replace(arcs[0], extra=(*new, *arcs[0].extra))
+    return arcs
 
 
 # --- a section's evidence ------------------------------------------------------------------
@@ -977,6 +1095,25 @@ class Readings:
     start: int = 0  # the first claim number added; 0 when none
 
 
+class Restated(BaseModel):
+    """The readings restated (RESTATE_PROMPT), one per reading, in order."""
+    readings: list[str]
+
+
+RESTATE_PROMPT = """These readings of a story did not stand a check against the facts below:
+each says something the facts do not support (a detail, a name or a link they do
+not give). Restate each one so that it draws the same connection but says only
+what the facts support, still worded as a reading ("appears to", "the story
+strongly suggests"). Keep a link the facts support; leave out what they do not.
+Return JSON with "readings": the restated readings, one per reading, in order.
+
+Facts:
+{facts}
+
+Readings:
+{readings}"""
+
+
 async def checked_readings(question: str, items: Sequence[Inference], *, conn, scope: Scope,
                            books: Mapping[str, BookInfo], titles: Mapping[str, str], models,
                            registry: deep_module.Registry,
@@ -984,8 +1121,10 @@ async def checked_readings(question: str, items: Sequence[Inference], *, conn, s
     """Each item (a conclusion the story implies, a position, a counter-case) as a
     hedged reading that cites checked claims from at least MIN_INFERENCE_PASSAGES
     passages of its own beats. One claims call over those passages, and one check
-    (the claims, and each reading by the check's reading test); an item whose
-    reading or claims fail is dropped. Nothing stands without a check."""
+    (the claims, and each reading by the check's reading test); a reading that
+    fails while its claims stand is restated once from those claims and checked
+    again (two more calls, when the budget allows), and one that fails again, or
+    whose claims fail, is dropped. Nothing stands without a check."""
     out = Readings()
     if not items or models.check is None:
         return out
@@ -1014,10 +1153,16 @@ async def checked_readings(question: str, items: Sequence[Inference], *, conn, s
     if not outcome.ran or outcome.sentence_ok is None:
         return out
     standing = []
+    retry = []
     for (index, reading), ok in zip(asked, outcome.sentence_ok):
         good = [k for k in reading.claims if outcome.claim_ok[k - 1]]
-        if ok and len({kept[k - 1].passage for k in good}) >= MIN_INFERENCE_PASSAGES:
-            standing.append((index, reading, good))
+        if len({kept[k - 1].passage for k in good}) < MIN_INFERENCE_PASSAGES:
+            continue
+        (standing if ok else retry).append((index, reading, good))
+    spend_ok = getattr(models, "spend_ok", None)
+    if retry and models.write is not None and (spend_ok is None or spend_ok()):
+        standing += await _restated(retry, kept, evidence.passages, models, titles, books)
+        standing.sort(key=lambda s: s[0])
     if not standing:
         return out
     used = sorted({k for _, _, good in standing for k in good})
@@ -1030,6 +1175,34 @@ async def checked_readings(question: str, items: Sequence[Inference], *, conn, s
         out.standing[index] = ProseSentence(
             text=reading.text, claims=mine, kind="reading",
             passages=tuple(sorted({registry.claims[n - 1].passage for n in mine})))
+    return out
+
+
+async def _restated(failed, kept: Sequence[Claim], passages, models, titles, books):
+    """The failed readings (index, Sentence, good claim numbers), restated once from
+    their checked claims and checked again: those that stand, as `standing` items."""
+    facts = "\n".join(f"{k}. {kept[k - 1].text}"
+                       for k in sorted({k for _, _, good in failed for k in good}))
+    readings = "\n".join(f"{i}. reading: {r.text}" for i, (_, r, _) in enumerate(failed, 1))
+    try:
+        reply = await models.write(RESTATE_PROMPT.format(facts=facts, readings=readings),
+                                   Restated)
+    except Exception:  # noqa: BLE001 -- the readings that stood stand without these
+        log.exception("restating the readings failed")
+        return []
+    again = [(index, Sentence(text=hedged(text), claims=good, kind="reading"), good)
+             for (index, _, good), text in zip(failed, reply.readings) if text and text.strip()]
+    if not again:
+        return []
+    outcome = await check_answer(kept, passages, models.check, book_titles=dict(titles),
+                                 sentences=[s for _, s, _ in again], books=dict(books))
+    if not outcome.ran or outcome.sentence_ok is None:
+        return []
+    out = []
+    for (index, reading, good), ok in zip(again, outcome.sentence_ok):
+        still = [k for k in good if outcome.claim_ok[k - 1]]
+        if ok and len({kept[k - 1].passage for k in still}) >= MIN_INFERENCE_PASSAGES:
+            out.append((index, reading.model_copy(update={"claims": still}), still))
     return out
 
 
@@ -1125,7 +1298,8 @@ async def write_arc(arc: Arc, *, question: str, conn, scope: Scope, models,
     sentence (`drop_retold`). The section is cut to ARC_MAX_SENTENCES, keeping
     the sentences that serve the question (`asked`) and the section's focus most
     (`capped_prose`). What the passages do not answer is not said here: only the
-    selection may say the story does not settle something."""
+    selection may say the story does not settle something, so a sentence about
+    what the facts or the story do not say (ABOUT_THE_SOURCE) is dropped."""
     evidence = arc_evidence(conn, arc.beats, scope=scope, books=books,
                             max_chars=min(models.evidence_chars, SECTION_CHARS), extra=arc.extra)
     if not evidence.passages:
@@ -1148,6 +1322,7 @@ async def write_arc(arc: Arc, *, question: str, conn, scope: Scope, models,
     if prose:
         prose = deep_module.keep_own(prose, offset + 1, offset + len(claims), registry.claims)
         prose = unpreambled(drop_retold(prose, _prose(done)))
+        prose = tuple(p for p in prose if not ABOUT_THE_SOURCE.search(p.text))
         prose = capped_prose(prose, content_words(f"{asked} {arc.heading} {arc.focus}", 3))
     text, style = (compose_text(prose), "prose") if prose else (_compose(claims), "claims")
     section = AnswerSection(heading=arc.heading, prose=prose, text=text, claims_start=offset + 1,
@@ -1185,80 +1360,72 @@ def answer_form(question: str, kind: str = FACTUAL) -> str:
     return PINPOINT if _PINPOINT_FORM.search(question) else BROAD
 
 
-# Which questions the ordinary pipeline answers: a question for one concrete
-# datum, a place, a time, a count, an age, a length, a choice among named things
-# or a name. In the blind eval it beat the story map only on such lookups; on
-# who-questions and identities ("who was really ...") the map did far better.
-_DATUM_FORM = re.compile(
-    r"^\W*(?:where|when|which|how (?:many|much|old|long))\b"
-    r"|^\W*what (?:is|was|were|are) the names? of\b"
-    r"|^\W*what\b.*\bcalled\W*$", re.I)
-# Words that make a question about who someone is, or what is hidden.
-_IDENTITY = re.compile(
-    r"\b(?:really|real|true identity|secret\w*|disguis\w*|who (?:is|was|were|are))\b",
-    re.I)
-
-
-def maps(question: str, kind: str = FACTUAL) -> bool:
-    """Whether the story map answers this question: all but a question for one
-    concrete datum (_DATUM_FORM) with no broad, relation or identity words and
-    no interpretive part. Decided from the question's words and the decomposer's
-    part kinds alone, before the map is built or the selection call is made."""
-    if kind in (INTERPRETIVE, COMPARISON) or not _DATUM_FORM.search(question):
-        return True
-    return bool(_RELATION_FORM.search(question) or _BROAD_FORM.search(question)
-                or _IDENTITY.search(question))
-
-
 # The short answer: at most this many sentences, from at most this many claims.
 LEAD_SENTENCES = {BROAD: 2, PINPOINT: 3, RELATION: 3}
 LEAD_CLAIMS = 30
-# A short-answer sentence sharing this share of its content words with one body
-# sentence tells the same fact: the gist and the body never carry the same one.
-GIST_SHARE = 0.4
-# Words of a question that say what kind of answer it wants, not what it is about.
-_ASKING = frozenset("""name named called kind sort type place time year person people
-thing happen happened really""".split())
 
 
 # Added to a judgement's or comparison's question for the short answer's writer, which
 # states facts only: the position, checked as a reading, is given apart from it.
 FACTS_FOR_JUDGEMENT = (" (Give plainly the facts that bear most on this; the judgement itself "
                        "is given separately, so make none.)")
+# What the short answer's writer is told the answer is (the selection's, decided
+# first), and, on a second try, why the first did not answer.
+ANSWER_GUIDE = (" (What the story shows, to be stated from the facts below and only as far "
+                "as they support it: {answer} Name no person, place or thing that the facts "
+                "do not name, even one the question names. Never say what the facts do not "
+                "say, name or give: say what they do.)")
+RETRY_GUIDE = (" (A first draft did not answer the question directly: {why} Open with the "
+               "answer itself.)")
+# A sentence about the writer's facts themselves ("the facts do not name the
+# place"), or one saying what the story does not say ("the story never says
+# outright", "the passage names no sister"): what the facts leave out is never
+# said to the reader as the story's. Only the unsettled note says what the story
+# leaves open. Dropped from the short answer and from a section's prose.
+ABOUT_THE_SOURCE = re.compile(
+    r"\b(?:the|these|those) (?:facts|passages|claims) (?:do|does|did|don't|doesn't|never|only"
+    r"|give|say|show|name|mention|state|leave)\b"
+    r"|\b(?:the|these|those|this|that) (?:facts?|passages?|claims?|story|narrative|text)"
+    r"(?: so far| itself)? (?:does not|do not|did not|doesn't|don't|didn't|never|names? no"
+    r"|gives? no|says? nothing|mentions? no|states? no|is silent)\b", re.I)
+# A question asking where: the short answer names the place, as fully as the facts
+# give it (a scene's setting is in its claims: synthesize.ARC_CONTEXT).
+WHERE_FORM = re.compile(r"^\W*where\b|\bwhere (?:did|does|do|is|was|were|are|had|has)\b", re.I)
+WHERE_GUIDE = (" (The question asks where: say the place the facts give for it, as fully as "
+               "they give it: the city, the house, the room or the occasion.)")
+UNCHECKED_GUIDE = (" (A first draft did not stand the check against the facts: say only what "
+                   "the facts below state, in their words for people and places.)")
 
 
-def gist_overlap(text: str, body: Sequence[str], question: str) -> float:
-    """The largest share of `text`'s content words beyond the question's own
-    (`key_terms`: a gist names the people asked about, as every body sentence
-    does) that one body sentence also has; 0 for a sentence with under three."""
-    mine = content_words(text) - key_terms(question)
-    if len(mine) < 3:
-        return 0.0
-    return max((len(mine & content_words(t)) / len(mine) for t in body), default=0.0)
+class Direct(BaseModel):
+    answers: bool = True
+    why: str = ""
 
 
-def key_terms(question: str) -> set[str]:
-    """The words of the question that name what it is about."""
-    return content_words(question, 3) - _ASKING
+DIRECT_PROMPT = """A reader asked a question about a story and is given this short answer.
+
+Question: {question}
+
+Short answer: {text}
+
+Does the short answer directly answer the question: does it say what the
+question asks for (who, what, where, when, why, or what two people are to each
+other), not only something about the people or things the question names? A
+short answer that says the story does not give what was asked does not answer
+it, and one that names no place does not answer a question asking where.
+
+Return JSON with "answers" (true or false) and "why" (one short sentence)."""
 
 
-def _take(sections: Sequence[AnswerSection], sentence: ProseSentence) -> list[AnswerSection] | None:
-    """`sections` with `sentence` taken out of the one that tells it (it moves to the
-    short answer, so it is told once); None when the sentence after it leans on it,
-    or it is a section's only sentence."""
-    out = list(sections)
-    for i, section in enumerate(out):
-        if sentence not in section.prose:
-            continue
-        at = section.prose.index(sentence)
-        rest = list(section.prose[:at] + section.prose[at + 1:])
-        if not rest or (at < len(rest) and write_module.leans_back(rest[at].text)):
-            return None
-        if at < len(rest) and (sentence.new_paragraph or at == 0):
-            rest[at] = replace(rest[at], new_paragraph=True)
-        out[i] = replace(section, prose=tuple(rest), text=compose_text(rest))
-        return out
-    return None
+async def answers_directly(question: str, text: str, check) -> Direct:
+    """One small call: whether `text` answers `question` directly. A failed or
+    unreadable reply counts as yes (the text stands as written)."""
+    try:
+        got = await check(DIRECT_PROMPT.format(question=question, text=text), Direct)
+    except Exception:  # noqa: BLE001 -- the check is an extra; the text stands
+        log.exception("the short answer's directness check failed")
+        return Direct()
+    return got if isinstance(got, Direct) else Direct()
 
 
 def _arcs_only(sections: Sequence[AnswerSection]) -> list[AnswerSection]:
@@ -1266,22 +1433,17 @@ def _arcs_only(sections: Sequence[AnswerSection]) -> list[AnswerSection]:
     return [s for s in sections if s.kind == "section" and s.title not in (PIECE_TITLE, WEIGH_TITLE)]
 
 
-def promote_best(sections: Sequence[AnswerSection], terms: set[str]
-                 ) -> tuple[list[ProseSentence], list[AnswerSection]]:
-    """The body's fact sentence that answers best (the most of `terms`, the
-    question's words and the first section's focus; the earlier of two that tie)
-    as the short answer, taken out of the body so it is told once. One whose
-    removal would leave the next sentence leaning on nothing is passed over for
-    the next best; if none can move, the best stays in the body too. ([], sections)
-    only when the body has no fact sentence at all."""
-    body = [p for p in _prose(_arcs_only(sections)) if p.kind == "fact" and p.claims]
-    ranked = sorted(range(len(body)),
-                    key=lambda i: (-len(content_words(body[i].text, 3) & terms), i))
-    for i in ranked:
-        moved = _take(sections, body[i])
-        if moved is not None:
-            return [body[i]], moved
-    return ([body[ranked[0]]], list(sections)) if ranked else ([], list(sections))
+def answer_claims(claims: Sequence[Claim], passages: Sequence[Passage], chunks: set[str],
+                  sections: Sequence[AnswerSection], limit: int = LEAD_CLAIMS) -> list[int]:
+    """The numbers of the claims that come from the answer's own passages
+    (`chunks`, the beats that establish it), then the first section's (the
+    context they need: who is there, where), to `limit`."""
+    chunk_of = {p.n: p.chunk_id for p in passages}
+    mine = [k for k, c in enumerate(claims, start=1) if chunk_of.get(c.passage) in chunks]
+    first = next(iter(_arcs_only(sections)), None)
+    if first is not None and first.claims_start:
+        mine += [k for k in range(first.claims_start, first.claims_end + 1) if k not in mine]
+    return mine[:limit]
 
 
 def drop_echoes(sections: Sequence[AnswerSection], short: Sequence[ProseSentence]
@@ -1308,77 +1470,59 @@ def drop_echoes(sections: Sequence[AnswerSection], short: Sequence[ProseSentence
 
 
 async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: Sequence[Claim],
-                      passages: Sequence[Passage], models, *, position: ProseSentence | None = None,
-                      kind: str = FACTUAL, form: str = BROAD,
-                      book_titles: Mapping[str, str] | None = None,
+                      passages: Sequence[Passage], models, *, answer: str = "",
+                      answer_chunks: set[str] = frozenset(),
+                      position: ProseSentence | None = None, weighing: bool = False,
+                      form: str = BROAD, book_titles: Mapping[str, str] | None = None,
                       books: Mapping[str, BookInfo] | None = None
-                      ) -> tuple[tuple[ProseSentence, ...], list[AnswerSection]]:
-    """(short answer, sections). The short answer is checked prose whose opening
-    depends on the question's `form` (write.LEAD_LENGTH_RULE and its kin):
-    - BROAD: one or two sentences of gist, written with the sections' headings and
-      foci in view. A sentence sharing GIST_SHARE of its words with a body sentence
-      is dropped (the body is the detail; the gist never carries the same fact),
-      judged on its words beyond the question's own. When its first sentence is
-      dropped, so is the rest (detail, not gist), and the body's best answer
-      moves up instead (`promote_best`).
-    - PINPOINT: the first sentence is the fact asked for; RELATION: the
-      relationship itself. That first sentence must name what the question is
-      about (`key_terms`); if it does not, the body sentence that does most is
-      promoted to the short answer (and leaves the body when it can). Later
-      sentences that repeat the body are dropped.
-    For a question that takes a position, the checked position opens it, and the
-    writer is asked for facts only."""
-    body = _arcs_only(sections)
-    picked = deep_module._spread(body, LEAD_CLAIMS)
-    numbers = [k for _, k in picked]
-    outline = "; ".join(f"{s.heading} ({s.title})" if s.title else s.heading for s in body)
-    ask = question + (FACTS_FOR_JUDGEMENT if kind in (INTERPRETIVE, COMPARISON) else "")
-    written_for = (f"{ask} (The sections that follow, in order: {outline}.)"
-                   if form == BROAD and outline else ask)
-    got = None
-    if numbers:
+                      ) -> tuple[ProseSentence, ...]:
+    """The short answer: checked prose written from the claims of the answer's own
+    passages (`answer_chunks`, the beats the selection said establish it), told
+    what the answer is (`answer`, the selection's), opened by the question's form
+    (write.LEAD_LENGTH_RULE and its kin). One small call then asks whether it
+    answers the question directly; when it does not, it is written once more,
+    told why. For a question weighed both ways, the checked position opens it and
+    the writer is asked for facts only. A first draft none of whose sentences
+    stands the check is written once more instead. A sentence about the facts
+    themselves (what they do not give: ABOUT_THE_SOURCE) is never the reader's,
+    and a question asking where is answered with the place (WHERE_GUIDE). Never
+    empty: with no fact sentence, code's line says so."""
+    numbers = answer_claims(claims, passages, set(answer_chunks), sections)
+    ask = question + (FACTS_FOR_JUDGEMENT if weighing else "")
+    written_for = (ask + (ANSWER_GUIDE.format(answer=answer) if answer else "")
+                   + (WHERE_GUIDE if WHERE_FORM.search(question) else ""))
+
+    async def write(prompt_question: str) -> list[ProseSentence]:
+        if not numbers:
+            return []
         try:
             got, _opened = await deep_module.cited_prose_opened(
-                written_for, [written_for], [claims[k - 1] for k in numbers], passages, models,
-                length=_LEADS[form], book_titles=dict(book_titles or {}), books=dict(books or {}))
+                prompt_question, [prompt_question], [claims[k - 1] for k in numbers], passages,
+                models, length=_LEADS[form], book_titles=dict(book_titles or {}),
+                books=dict(books or {}))
         except Exception:  # noqa: BLE001 -- the sections are written; the short answer is an extra
             log.exception("the story-map short answer failed")
-    facts = [replace(s, claims=tuple(numbers[k - 1] for k in s.claims))
-             for s in got or () if s.kind == "fact"]
-    facts = list(unpreambled(facts))
-    told = _sentences(sections)
-    sections = list(sections)
+            return []
+        facts = [replace(s, claims=tuple(numbers[k - 1] for k in s.claims))
+                 for s in got or () if s.kind == "fact" and not ABOUT_THE_SOURCE.search(s.text)]
+        return list(unpreambled(facts))[:LEAD_SENTENCES[form]]
 
-    def worst(s: ProseSentence) -> float:
-        return gist_overlap(s.text, told, question)
-
-    first_focus = body[0].title if body else ""
-    best_terms = key_terms(question) | content_words(first_focus, 3)
-
-    if form == BROAD:
-        # The gist stands or falls with its first sentence: what follows it is
-        # detail, and alone it would be a scene's detail, not the gist.
-        fresh = [s for s in facts if worst(s) < GIST_SHARE] if facts and \
-            worst(facts[0]) < GIST_SHARE else []
-        if not fresh and position is None:
-            # No gist stood: the body's best answer moves up instead.
-            fresh, sections = promote_best(sections, best_terms)
-        chosen = ([position] if position is not None else []) + fresh
-        chosen = chosen[:LEAD_SENTENCES[form] + (1 if position is not None else 0)]
-    else:
-        terms = key_terms(question)
-        if facts and not content_words(facts[0].text, 3) & terms:
-            facts = []  # it does not name what was asked about: the body's answer comes first
-        if not facts:
-            facts, sections = promote_best(sections, best_terms)
-        head, rest = facts[:1], [s for s in facts[1:] if worst(s) < GIST_SHARE]
-        chosen = ([position] if position is not None else []) + head + rest
-        chosen = chosen[:LEAD_SENTENCES[form]]
+    facts = await write(written_for)
+    if not facts:
+        # Nothing stood the check: written once more, told so.
+        facts = await write(written_for + UNCHECKED_GUIDE)
+    elif models.check is not None and not weighing:
+        verdict = await answers_directly(question, compose_text(facts), models.check)
+        if not verdict.answers:
+            again = await write(written_for + RETRY_GUIDE.format(
+                why=" ".join(verdict.why.split()) or "it did not say what was asked."))
+            facts = again or facts
+    chosen = ([position] if position is not None else []) + facts
     if not chosen:  # no fact sentence anywhere: code's line, never an empty short answer
         return (ProseSentence(text=deep_module.NO_SUMMARY_LINE, claims=(), passages=(),
-                              new_paragraph=True, kind="limit", short=True),), sections
+                              new_paragraph=True, kind="limit", short=True),)
     return tuple(replace(s, new_paragraph=i == 0, short=True, label="")
-                 for i, s in enumerate(chosen)), sections
+                 for i, s in enumerate(chosen))
 
 
 def _arc_graph(kuzu, arc: Arc, scope: Scope, books: Mapping[str, BookInfo]):
@@ -1400,7 +1544,8 @@ WEIGH_TITLE = "The strongest case the other way"
 async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Scope,
                           titles: Mapping[str, str], books: Mapping[str, BookInfo],
                           named_ids: Sequence[str] = (), book_ids: Sequence[str] | None = None,
-                          kind: str = FACTUAL, on_event=None) -> Answer | None:
+                          kind: str = FACTUAL, on_event=None,
+                          retrieved: Sequence[tuple[str, str, int]] = ()) -> Answer | None:
     """The story-map answer, or None when it does not apply (no visible beat in
     scope, or a selection that failed or found nothing): the caller then answers
     the ordinary way. `kind` (question_kind): a factual question is planned as
@@ -1408,7 +1553,9 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     its counter-case; a comparison as one section per side or contrast, then how
     they compare. Events: the `storymap` step, the `plan` step, `plan`, `parts`,
     then `section` (start and done, or skipped) per section, the readings'
-    sections, `evidence` and `short_answer`."""
+    sections, `evidence` and `short_answer`. `retrieved`: the passages nearest
+    the question by vector, (chunk id, book id, chapter), nearest first; a
+    question for one fact reads them in its first section (with_retrieved)."""
     spend = deep_module.Spend()
     models = replace(models, synthesize=spend.counted(models.synthesize),
                      write=spend.counted(models.write) if models.write else None,
@@ -1426,8 +1573,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
          detail=f"{story.chapters} chapter{'s' if story.chapters != 1 else ''} · "
                 f"{len(story.beats)} beats" + (f" of {story.total}" if story.thinned else ""))
     emit(on_event, "step", name="plan", state="start", part=None, detail=None)
-    form = answer_form(question, kind)
-    most_sections = PINPOINT_SECTIONS if form == PINPOINT else MAX_SECTIONS
+    form = answer_form(question)
     visible = visible_module.restrict(scope.books, sorted({b.book_id for b in story.beats}))
     hits, words = keyword_candidates(conn, question, visible)
     sid_of = story.sid_of()
@@ -1436,14 +1582,38 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     # A relationship question: the moments and passages that name both people.
     pair = pair_names(story, named_ids) if form == RELATION else []
     together = co_mentions(story, pair)
+    # The subject's names the reader has met, and the beats about the people and
+    # things the graph ties to the subject (identity.py).
+    subject, tied, tie_names = "", [], []
+    if named_ids:
+        named = pair[:1] or pair_names(story, named_ids)[:1]
+        if named:
+            subject_id, subject_names = named[0]
+            # The reader's names for the subject start from those the question uses.
+            asked = [n for n in subject_names
+                     if re.search(rf"(?<!\w){re.escape(n)}(?!\w)", question, re.I)]
+            who = identity_module.identity_of(conn, kuzu, subject_id, scope.books,
+                                              seed=asked or subject_names[:1])
+            beats_tied, tie_names = identity_module.tied_beats(
+                story.beats, subject_id, who.tied, set(who.tie_passages),
+                known_as=[n.name for n in who.names] or subject_names[:1],
+                tied_as=dict(who.tie_names))
+            tied = [sid_of[b.id] for b in beats_tied][:MAX_HINT_IDS]
+            # The name the question uses (else the map's first), then the others
+            # the reader knows.
+            first = (asked or subject_names)[0]
+            subject = first + names_note(
+                [identity_module.NameLink(first, ())]
+                + [n for n in who.names if n.name.casefold() != first.casefold()])
     selection = None
     try:
         raw = await models.synthesize(
-            selection_prompt(question, story, most_sections, kind=kind, found=found,
+            selection_prompt(question, story, MAX_SECTIONS, found=found,
                              together=[sid_of[b.id] for b in together][:MAX_HINT_IDS],
-                             pair=[names[0] for _, names in pair]),
+                             pair=[names[0] for _, names in pair], tied=tied, subject=subject,
+                             tie_names=tie_names),
             MapSelection)
-        selection = validate_selection(raw, story, most_sections)
+        selection = validate_selection(raw, story, MAX_SECTIONS)
         if selection is None:
             log.warning("the story-map selection was unusable: %r", raw)
     except Exception:  # noqa: BLE001 -- a failed selection costs this path, not the answer
@@ -1452,7 +1622,14 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
         emit(on_event, "step", name="plan", state="done", part=None, detail="failed")
         return None
     arcs = list(selection.arcs)
-    if kind == FACTUAL:
+    # A judgement or a comparison the story leaves open (the selection kept a
+    # position or a counter-case only then): it is weighed, and opens with a gist.
+    weighing = selection.position is not None or selection.counter is not None
+    if weighing:
+        kind = COMPARISON if kind == COMPARISON else INTERPRETIVE
+        form = BROAD
+    else:
+        kind = FACTUAL
         # Narrative arcs are told in story order, whatever order they were planned
         # in: by each one's earliest moment. (A judgement's grounds and a
         # comparison's sides keep the planned order.)
@@ -1468,15 +1645,24 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
                     (), tuple(hits))]
         unsettled = ()
     else:
-        # A pinpoint whose first section misses the question's rarer words, when the
-        # keyword search found them: those passages first; else the hits join the
-        # nearest sections.
-        led = keyword_first(arcs, hits, words, question, most_sections) \
-            if form == PINPOINT else arcs
-        arcs = led if led and arcs and led[0] is not arcs[0] else place_hits(arcs, hits)
+        # The keyword passages join the sections nearest them in the story.
+        arcs = place_hits(arcs, hits)
         if len(pair) == 2:
             arcs = with_pair(arcs, together, co_mention_passages(conn, pair, visible),
                              {b.id: i for i, b in enumerate(story.beats)})
+    if form == PINPOINT:
+        # Whatever the sections are, the passages nearest the question join the first.
+        arcs = with_retrieved(arcs, [r for r in retrieved if scope.allows(r[1])
+                                     and visible_module.sees(scope.books, r[1], r[2])])
+    order = {b.id: i for i, b in enumerate(story.beats)}
+    if selection.threads:
+        arcs = with_threads(arcs, selection.threads, order, max(MAX_SECTIONS, len(arcs)),
+                            story_order=not weighing)
+    if selection.answer_beats:
+        # Every beat that establishes the answer is told: one no section holds
+        # joins the section nearest it in the story.
+        arcs = with_threads(arcs, [Thread("the answer", selection.answer_beats)], order,
+                            len(arcs), story_order=not weighing)
     emit(on_event, "step", name="plan", state="done", part=None,
          detail=f"{len(arcs)} section" + ("s" if len(arcs) != 1 else ""))
     if not arcs:
@@ -1551,7 +1737,13 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     # together that the sections have not already told, and (a judgement or a
     # comparison) the position and the strongest case against it.
     told = _sentences(done)
-    conclusions = [i for i in selection.inferences if not retells(i.conclusion, told, READING_SHARE)]
+    chains = [Inference(t.chain, t.beats) for t in selection.threads if t.chain]
+    conclusions: list[Inference] = []
+    for item in [*chains, *selection.inferences]:
+        # A thread's chain first; a conclusion the sections or an earlier one told goes.
+        if not retells(item.conclusion, [*told, *(c.conclusion for c in conclusions)],
+                       READING_SHARE):
+            conclusions.append(item)
     items: list[Inference] = list(conclusions)
     pos_at = ctr_at = None
     if kind in (INTERPRETIVE, COMPARISON):
@@ -1598,10 +1790,13 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     claims, passages = registry.claims, registry.passages
     emit(on_event, "evidence", chunk_ids=[p.chunk_id for p in passages],
          edge_keys=[edge_key(e) for e in dict.fromkeys(edges)])
-    short, done = await lead_answer(
+    answer_chunks = {b.chunk_id for b in selection.answer_beats}
+    answer_chunks |= {c for b in selection.answer_beats for c in _neighbours(b.chunk_id)}
+    short = await lead_answer(
         question, done, claims, passages,
         replace(models, spend_ok=deep_module.repair_budget(spend, day_ok, 0)),
-        position=position, kind=kind, form=form, book_titles=titles, books=books)
+        answer=selection.answer, answer_chunks=answer_chunks, position=position,
+        weighing=weighing, form=form, book_titles=titles, books=books)
     done = drop_echoes(done, short)
     shown = open_questions(unsettled, claims, question, selection.answerable)
     if shown:

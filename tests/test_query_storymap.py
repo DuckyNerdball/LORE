@@ -207,7 +207,7 @@ def test_validate_selection_keeps_known_ids_in_story_order_once_each(config) -> 
     ], connections=[MapConnection(conclusion="Two names appear to mean one man.",
                                   beats=[sids[3], sids[0]]),
                     MapConnection(conclusion="One beat is not enough.", beats=[sids[0]])],
-        unsettled=["  where the road ends ", ""])
+        unsettled=["  where the road ends ", ""], settled=False)
     got = validate_selection(raw, story)
     assert [a.heading for a in got.arcs] == ["The meeting at the gate", "Later"]
     assert [b.id for b in got.arcs[0].beats] == [story.ids[s].id for s in sids[:3]]
@@ -215,6 +215,14 @@ def test_validate_selection_keeps_known_ids_in_story_order_once_each(config) -> 
     assert len(got.inferences) == 1 and [b.id for b in got.inferences[0].beats] == [
         story.ids[sids[0]].id, story.ids[sids[3]].id]
     assert got.unsettled == ("where the road ends",)
+
+
+def test_a_settled_answer_says_nothing_is_left_open(config) -> None:
+    story, _ = _map(config)
+    raw = MapSelection(answerable=True, settled=True, unsettled=["where the road ends"],
+                       sections=[MapSection(heading="At the gate", focus="f",
+                                            beats=[list(story.ids)[0]])])
+    assert validate_selection(raw, story).unsettled == ()
 
 
 def test_validate_selection_caps_the_sections_and_rejects_a_malformed_reply(config) -> None:
@@ -284,6 +292,7 @@ class MapModels:
         self.reject = tuple(reject)
         self.reject_claims = tuple(reject_claims)
         self.fail_selection = fail_selection
+        self.not_direct: tuple[str, ...] = ()
         self.calls: list[tuple[str, str]] = []
 
     def prompts(self, kind):
@@ -302,6 +311,18 @@ class MapModels:
         return TemplateChoice(template="neighbours", entities=[1])
 
     async def generate(self, prompt, schema):
+        if schema is storymap.Direct:
+            self.calls.append(("direct", prompt))
+            text = prompt.split("Short answer:", 1)[1]
+            return storymap.Direct(answers=not any(r in text for r in self.not_direct),
+                                   why="It does not say what was asked.")
+        if schema is storymap.Restated:
+            # Restated without what the check rejected.
+            self.calls.append(("restate", prompt))
+            lines = re.findall(r"^\d+\. reading: (.*)$", prompt, re.M)
+            for r in self.reject:
+                lines = [line.replace(r, "").replace("  ", " ") for line in lines]
+            return storymap.Restated(readings=lines)
         if schema is MapSelection:
             self.calls.append(("selection", prompt))
             if self.fail_selection:
@@ -364,7 +385,8 @@ def two_arcs(prompt, ids):
                              beats=second)],
         connections=[MapConnection(conclusion="Mira Cole appears to trust the man she met.",
                                    beats=[first[0], second[1]])],
-        unsettled=["where Mira was born", "what happened before her birth", "the mill's ale"])
+        unsettled=["where Mira was born", "what happened before her birth", "the mill's ale"],
+        settled=False)
 
 
 async def ask(config, scripted, question=QUESTION, **kw):
@@ -379,12 +401,6 @@ async def ask(config, scripted, question=QUESTION, **kw):
 def story_map_on(monkeypatch):
     monkeypatch.setattr(storymap, "STORY_MAP", True)
 
-
-@pytest.fixture
-def pinpoint_mapped(monkeypatch):
-    """A question for one fact goes the ordinary way (storymap.maps); these tests
-    check how the story map would still answer one, called on it directly."""
-    monkeypatch.setattr(storymap, "maps", lambda question, kind=storymap.FACTUAL: True)
 
 
 # --- end to end ---------------------------------------------------------------------------
@@ -500,34 +516,45 @@ def test_the_story_map_is_on_by_default() -> None:
     assert storymap.STORY_MAP is True
 
 
-def test_only_a_question_for_one_concrete_datum_goes_the_ordinary_way() -> None:
-    ordinary = ["Where did Edwin Tarr move?", "How old is Bram Quill?",
-                "What was Mira's father called?", "When did Ann Vole leave the mill?",
-                "How many ships did Edwin Tarr own?", "Which inn did Bram Quill keep?",
-                "What is the name of Ann Vole's dog?", "What was the ferry called?"]
-    for question in ordinary:
-        assert not storymap.maps(question, storymap.FACTUAL), question
-    mapped = ["Who is Ann Vole really?", "Who was Tessa Marlow?", "Whose letter was it?",
-              "What happened at the mill?", "What did Edwin Tarr find in the cellar?",
-              "How is Edwin Tarr connected to Mara Hale?",
-              "Where was Ann Vole really born?",  # an identity word
-              "Which of them wore a disguise?",
-              "What is the true identity of the ferryman?",
-              "When did Bram Quill's troubles begin, and why?"]  # a broad word
-    for question in mapped:
-        assert storymap.maps(question, storymap.FACTUAL), question
-    # A judgement or a comparison is never a datum, whatever its first word.
-    assert storymap.maps("Which captain is the better man?", storymap.COMPARISON)
-    assert storymap.maps("Where did Ann Vole go wrong?", storymap.INTERPRETIVE)
-
-
-async def test_a_pinpoint_question_never_touches_the_story_map(config, story_map_on) -> None:
+async def test_a_question_for_one_fact_is_answered_by_the_story_map_with_its_nearest_passages(
+        config, story_map_on) -> None:
     scripted = MapModels(two_arcs)
     answer, events = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
-    assert not scripted.prompts("selection")
-    assert answer.template != "storymap"
-    assert not any(e["type"] == "step" and e["name"] == "storymap" for e in events)
-    assert scripted.prompts("select")  # the existing path answered it
+    assert scripted.prompts("selection") and answer.template == "storymap"
+    assert not scripted.prompts("select")  # one path: the ordinary one never ran
+    # The passages nearest the question (as the ordinary path retrieves them) that no
+    # section reads join the first section's evidence: here the keep in winter.
+    assert "MARK-hb2-2" in scripted.prompts("claims")[0]
+    assert "MARK-hb2-2" not in " ".join(scripted.prompts("claims")[1:2])
+
+
+async def test_a_question_for_one_fact_the_map_has_no_beat_for_still_reads_its_nearest_passages(
+        config, story_map_on) -> None:
+    # The selection finds nothing on the map: the books' passages naming the
+    # question's words are the section, and the passages nearest it join them.
+    scripted = MapModels(lambda prompt, ids: MapSelection(answerable=True, sections=[]))
+    answer, _ = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
+    assert answer.template == "storymap"
+    assert "MARK-hb2-2" in scripted.prompts("claims")[0]
+
+
+async def test_a_question_for_one_fact_never_reads_a_nearest_passage_past_the_position(
+        config, story_map_on) -> None:
+    position(config, "hb1", 2)
+    scripted = MapModels(lambda prompt, ids: MapSelection(answerable=True, sections=[
+        MapSection(heading="At the gate", focus="f", beats=[_beat_line(prompt, "greets")])]))
+    await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
+    seen = "\n".join(p for k, p in scripted.calls if k != "decompose")
+    assert "MARK-hb1-3" not in seen and "MARK-hb2" not in seen
+
+
+def test_the_nearest_passages_join_the_first_section_once() -> None:
+    beat = Beat(id="x", book_id="hb1", chapter_seq=1, chunk_id="hb1:1:0", entities=(),
+                kind="action", text="x", quote="x")
+    arcs = [storymap.Arc("One", "f", (beat,)), storymap.Arc("Two", "f", (), (("hb2:1:0", "hb2", 1),))]
+    got = storymap.with_retrieved(arcs, [("hb1:1:0", "hb1", 1), ("hb2:1:0", "hb2", 1),
+                                         ("hb1:3:0", "hb1", 3)])
+    assert got[0].extra == (("hb1:3:0", "hb1", 3),) and got[1] == arcs[1]
 
 
 async def test_a_broad_question_goes_to_the_story_map(config, story_map_on) -> None:
@@ -569,10 +596,21 @@ async def test_a_conclusion_on_one_passage_is_dropped(config) -> None:
     assert section is None
 
 
-async def test_a_conclusion_whose_reading_fails_the_check_is_dropped(config) -> None:
-    section, _, _ = await _piece(config, _inference_inputs(config, (1, 2)),
-                                 MapModels(reject=("trust the stranger",)))
+class StubbornRestate(MapModels):
+    """Restates a reading in the same words."""
+
+    async def generate(self, prompt, schema):
+        if schema is storymap.Restated:
+            self.calls.append(("restate", prompt))
+            return storymap.Restated(readings=re.findall(r"^\d+\. reading: (.*)$", prompt, re.M))
+        return await super().generate(prompt, schema)
+
+
+async def test_a_conclusion_whose_reading_fails_the_check_twice_is_dropped(config) -> None:
+    scripted = StubbornRestate(reject=("trust the stranger",))
+    section, _, _ = await _piece(config, _inference_inputs(config, (1, 2)), scripted)
     assert section is None
+    assert len(scripted.prompts("restate")) == 1  # restated once, then dropped
 
 
 async def test_a_conclusion_left_with_one_checked_passage_is_dropped(config) -> None:
@@ -671,8 +709,11 @@ async def test_sections_and_the_short_answer_do_not_retell_each_other(config, st
     # The short answer (a broad question: the gist) shares no fact with the body.
     assert len([s for s in answer.short_answer if s.kind != "limit"]) <= storymap.LEAD_SENTENCES[
         storymap.BROAD]
-    assert not any(storymap.gist_overlap(s.text, body, QUESTION) >= storymap.GIST_SHARE
-                   for s in answer.short_answer if s.kind == "fact")
+    # No body sentence after a section's first restates a short-answer sentence.
+    lead = [s for s in answer.short_answer if s.kind == "fact"]
+    for sec in answer.sections:
+        assert not any(storymap.retells_sentence(p, lead) for p in sec.prose[1:]
+                       if p.kind == "fact")
     # A later section's writer is shown what the earlier ones told.
     later = scripted.prompts("write")[1]
     assert "Already covered in earlier sections:" in later
@@ -688,8 +729,6 @@ async def test_the_short_answer_is_asked_for_the_answer_itself_not_a_summary(
     assert "it gives the gist" in flat and "Write one or two sentences" in flat
     assert "no single remark, no who-said-what" in flat
     assert "Do not summarise the sections" in flat
-    # Written with the sections' headings in view.
-    assert "The sections that follow, in order: A meeting at the hollow gate" in flat
     assert 'No preamble ("On balance"' in flat
 
 
@@ -757,21 +796,23 @@ def test_the_selection_prompt_puts_an_event_s_outcome_and_means_first(config) ->
 
 # --- round 2: judgements and comparisons --------------------------------------------------
 
-def test_question_kind() -> None:
+def test_question_kind_reads_only_a_comparison_s_words() -> None:
     assert question_kind("Compare Mira and Ren.") == "comparison"
     assert question_kind("Which of them is closer to the truth?") == "comparison"
-    assert question_kind("Is Ren a good man?", ["interpretive"]) == "interpretive"
-    assert question_kind("Who is Ren?", ["factual"]) == "factual"
+    # The decomposer's part kinds are not read: whether a question is weighed is
+    # the selection's to say.
+    assert question_kind("Is Ren a good man?", ["interpretive"]) == "factual"
+    assert question_kind("Who is Ren really?", ["factual", "interpretive"]) == "factual"
 
 
-def test_the_selection_is_told_how_to_plan_a_judgement_and_a_comparison(config) -> None:
+def test_the_selection_decides_the_answer_first_and_weighs_only_what_is_open(config) -> None:
     story, _ = _map(config)
-    judge = " ".join(storymap.selection_prompt("Is Ren good?", story, kind="interpretive").split())
-    assert "the grounds on each side" in judge and '"position"' in judge and '"counter"' in judge
-    compare = " ".join(storymap.selection_prompt("Compare them.", story, kind="comparison").split())
-    assert "one per person or thing compared" in compare and '"position"' in compare
-    plain = storymap.selection_prompt("Who is Ren?", story)
-    assert '"position"' not in plain
+    flat = " ".join(storymap.selection_prompt("Is Ren good?", story).split())
+    assert "First decide the answer, then plan only what shows it" in flat
+    assert '"answer"' in flat and '"settled"' in flat and '"scope"' in flat
+    assert 'only when "settled" is false' in flat and "the grounds on each side" in flat
+    assert "one per person or thing compared" in flat
+    assert "A cover story, a false name or a rumour the story later sees through" in flat
 
 
 class JudgingModels(MapModels):
@@ -790,6 +831,7 @@ def judged(prompt, ids):
     got = two_arcs(prompt, ids)
     first, second = got.sections[0].beats, got.sections[1].beats
     got.connections = []
+    got.settled = False
     got.position = MapConnection(conclusion="On the evidence so far, Ren appears to be kind to Mira.",
                                  beats=[first[0], second[1]])
     got.counter = MapConnection(conclusion="Ren seems to hide who he is from Mira.",
@@ -802,7 +844,6 @@ async def test_a_judgement_is_answered_from_the_story_map_with_a_position_and_it
     scripted = JudgingModels(judged)
     answer, _ = await ask(config, scripted, question="Is Ren Ashby a good man?")
     assert answer.template == "storymap"
-    assert "This question asks for a judgement" in scripted.prompts("selection")[0]
     # The checked position opens the short answer; the counter-case closes the answer.
     assert answer.short_answer[0].kind == "reading"
     assert "kind to Mira" in answer.short_answer[0].text
@@ -817,7 +858,6 @@ async def test_a_comparison_is_answered_from_the_story_map(config, story_map_on)
     scripted = JudgingModels(judged)
     answer, _ = await ask(config, scripted, question="Compare Ren Ashby and Mira Cole.")
     assert answer.template == "storymap"
-    assert "This question compares" in scripted.prompts("selection")[0]
     assert answer.sections[-1].heading == storymap.WEIGH_HEADING["comparison"]
 
 
@@ -827,42 +867,6 @@ async def test_a_judgement_whose_position_fails_the_check_has_no_position(
     answer, _ = await ask(config, scripted, question="Is Ren Ashby a good man?")
     assert answer.template == "storymap"
     assert not any("kind to Mira" in s.text for s in answer.short_answer)
-
-
-class FailingLeadModels(MapModels):
-    """The short answer's writer gives a judgement the check rejects."""
-
-    async def generate(self, prompt, schema):
-        if "sentences" in getattr(schema, "model_fields", {}) and \
-                "this is the short answer that opens" in prompt:
-            self.calls.append(("lead", prompt))
-            return Prose(sentences=[Sentence(text="Ren is plainly the better man.", claims=[1])])
-        return await super().generate(prompt, schema)
-
-
-def _promoted(answer) -> None:
-    """The short answer is one body sentence, moved up: a fact that cites, and no
-    longer in the body; never a list of headings."""
-    (first,) = [s for s in answer.short_answer if s.kind != "limit"]
-    assert first.kind == "fact" and first.claims
-    assert not first.text.startswith("In story order")
-    assert first.text not in [p.text for s in answer.sections for p in s.prose]
-
-
-async def test_with_no_gist_the_body_s_best_answer_moves_up(config, story_map_on) -> None:
-    scripted = FailingLeadModels(two_arcs, reject=("better man",))
-    answer, _ = await ask(config, scripted)
-    _promoted(answer)
-
-
-async def test_a_pinpoint_answer_with_no_short_answer_promotes_the_body_s_answer(
-        config, story_map_on, pinpoint_mapped) -> None:
-    scripted = FailingLeadModels(two_arcs, reject=("better man",))
-    answer, _ = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
-    first = answer.short_answer[0]
-    assert first.kind == "fact" and "gate" in first.text and "Mira Cole" in first.text
-    body = [p.text for s in answer.sections for p in s.prose]
-    assert first.text not in body  # promoted: told once
 
 
 async def test_a_judgement_s_short_answer_writer_is_asked_for_facts_only(
@@ -955,39 +959,139 @@ async def test_a_comparison_keeps_its_sides_in_the_planned_order(config, story_m
         "The long road together", "A meeting at the hollow gate"]
 
 
-async def test_a_question_for_one_fact_plans_at_most_two_sections_and_leads_with_the_fact(
-        config, story_map_on, pinpoint_mapped) -> None:
-    def three(prompt, ids):
-        got = two_arcs(prompt, ids)
-        got.sections.append(MapSection(heading="An extra arc", focus="More.",
-                                       beats=[_beat_line(prompt, "EARLYBEAT")]))
-        return got
-    scripted = MapModels(three)
-    answer, _ = await ask(config, scripted, question="Where did Old Tam meet Mira Cole?")
-    assert "This question asks for one fact" in scripted.prompts("selection")[0]
-    assert len([s for s in answer.sections if s.title != storymap.PIECE_TITLE]) <= 2
-    lead = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
-    assert "The first sentence IS that fact" in " ".join(lead[0].split())
-
-
 class OffPointLeadModels(MapModels):
-    """The short answer's writer opens with a sentence the check passes but that
-    names nothing the question asks about."""
+    """The short answer's writer first gives a sentence that names the question's
+    people but does not answer it; told why, it answers."""
 
     async def generate(self, prompt, schema):
         if "sentences" in getattr(schema, "model_fields", {}) and \
                 "this is the short answer that opens" in prompt:
             self.calls.append(("lead", prompt))
-            return Prose(sentences=[Sentence(text="It was a long time ago.", claims=[1])])
+            if "A first draft did not answer the question directly" in prompt:
+                return Prose(sentences=[Sentence(
+                    text="Old Tam was truly Ren Ashby, who betrayed Mira Cole.", claims=[1])])
+            return Prose(sentences=[Sentence(text="Ren Ashby held the keep through the winter.",
+                                             claims=[1])])
         return await super().generate(prompt, schema)
 
 
-async def test_a_pinpoint_short_answer_that_misses_the_question_gives_way_to_the_body_s_answer(
-        config, story_map_on, pinpoint_mapped) -> None:
-    answer, _ = await ask(config, OffPointLeadModels(two_arcs),
-                          question="Where did Old Tam meet Mira Cole?")
-    first = answer.short_answer[0].text
-    assert first != "It was a long time ago." and "Mira Cole" in first
+class GuidedLeadModels(MapModels):
+    """The short answer's writer opens with the fact that best matches the answer
+    it is told (as a writer given the planned answer does)."""
+
+    async def generate(self, prompt, schema):
+        if "sentences" in getattr(schema, "model_fields", {}) and \
+                "this is the short answer that opens" in prompt:
+            self.calls.append(("lead", prompt))
+            told = set(re.findall(r"\w+", prompt.split("What the story shows", 1)[1]
+                                  .split(")", 1)[0].casefold()))
+            quotes = re.findall(r"^\s+quote: (.*)$", prompt.split("Facts:")[-1], re.M)
+            best = max(range(len(quotes)),
+                       key=lambda i: len(told & set(re.findall(r"\w+", quotes[i].casefold()))))
+            return Prose(sentences=[Sentence(text=self.sentence(quotes[best]), claims=[best + 1])])
+        return await super().generate(prompt, schema)
+
+
+def revealed(prompt, ids):
+    """Sections that tell the long cover story first; the answer rests on the reveal."""
+    got = two_arcs(prompt, ids)
+    got.answer = storymap.MapAnswer(text="Old Tam is truly Ren Ashby.",
+                                    beats=[_beat_line(prompt, "LATEBEAT")])
+    return got
+
+
+async def test_an_identity_question_s_short_answer_states_the_real_identity(
+        config, story_map_on) -> None:
+    scripted = GuidedLeadModels(revealed)
+    answer, _ = await ask(config, scripted, question="Who is Old Tam really?")
+    lead = scripted.prompts("lead")[0]
+    # Told the selection's answer, and given the reveal's own passage.
+    assert "What the story shows" in lead and "Old Tam is truly Ren Ashby." in lead
+    assert "MARK-hb1-3" in lead.split("Facts:")[-1]
+    assert "truly Ren Ashby" in answer.short_answer[0].text
+
+
+async def test_a_sentence_that_only_shares_a_name_never_stays_the_short_answer(
+        config, story_map_on) -> None:
+    scripted = OffPointLeadModels(revealed)
+    scripted.not_direct = ("held the keep",)
+    answer, _ = await ask(config, scripted, question="Who is Old Tam really?")
+    assert scripted.prompts("direct")
+    texts = [s.text for s in answer.short_answer]
+    assert "Ren Ashby held the keep through the winter." not in texts
+    assert texts[0] == "Old Tam was truly Ren Ashby, who betrayed Mira Cole."
+
+
+class UncheckedLeadModels(MapModels):
+    """The short answer's first draft fails the check; told so, the next stands."""
+
+    async def generate(self, prompt, schema):
+        if "sentences" in getattr(schema, "model_fields", {}) and \
+                "this is the short answer that opens" in prompt:
+            self.calls.append(("lead", prompt))
+            if "did not stand the check" in prompt:
+                return Prose(sentences=[Sentence(text="Old Tam was truly Ren Ashby.", claims=[1])])
+            return Prose(sentences=[Sentence(text="Old Tam was a king in the far north.",
+                                             claims=[1])])
+        return await super().generate(prompt, schema)
+
+
+async def test_a_short_answer_that_fails_the_check_is_written_once_more(
+        config, story_map_on) -> None:
+    scripted = UncheckedLeadModels(revealed, reject=("far north",))
+    answer, _ = await ask(config, scripted, question="Who is Old Tam really?")
+    assert len(scripted.prompts("lead")) == 2
+    assert answer.short_answer[0].text == "Old Tam was truly Ren Ashby."
+
+
+async def test_a_settled_question_has_no_case_against(config, story_map_on) -> None:
+    def settled(prompt, ids):
+        got = judged(prompt, ids)
+        got.settled = True  # the story settles it: a position and counter are not kept
+        return got
+    answer, _ = await ask(config, JudgingModels(settled), question="Who is Old Tam really?")
+    assert answer.template == "storymap"
+    assert not any(s.heading in storymap.WEIGH_HEADING.values() for s in answer.sections)
+    assert not any("hide who he is" in p.text for s in answer.sections for p in s.prose)
+    assert answer.short_answer[0].kind == "fact"
+
+
+async def test_a_narrow_question_gets_the_sections_its_plan_needs_and_no_cap_cuts_one(
+        config, story_map_on) -> None:
+    def one(prompt, ids):
+        return MapSelection(answerable=True, scope="One scene shows where they met.",
+                            answer=storymap.MapAnswer(text="At the hollow gate.",
+                                                      beats=[_beat_line(prompt, "greets")]),
+                            sections=[MapSection(heading="At the hollow gate", focus="f",
+                                                 beats=[_beat_line(prompt, "greets")])])
+
+    def three(prompt, ids):
+        got = two_arcs(prompt, ids)
+        got.sections.append(MapSection(heading="An extra arc", focus="More.",
+                                       beats=[_beat_line(prompt, "EARLYBEAT")]))
+        return got
+    question = "Where did Old Tam meet Mira Cole?"
+    narrow, _ = await ask(config, MapModels(one), question=question)
+    assert len([s for s in narrow.sections if s.title != storymap.PIECE_TITLE]) == 1
+    # No cap by the question's form: a plan of three keeps its three.
+    wide, _ = await ask(config, MapModels(three), question=question)
+    assert len([s for s in wide.sections if s.title != storymap.PIECE_TITLE]) == 3
+
+
+async def test_an_answer_beat_no_section_holds_joins_the_nearest_section(
+        config, story_map_on, monkeypatch) -> None:
+    monkeypatch.setattr(storymap, "keyword_candidates", lambda *a, **k: ([], []))
+
+    def apart(prompt, ids):
+        return MapSelection(answerable=True,
+                            answer=storymap.MapAnswer(text="Old Tam is truly Ren Ashby.",
+                                                      beats=[_beat_line(prompt, "LATEBEAT")]),
+                            sections=[MapSection(heading="At the hollow gate", focus="f",
+                                                 beats=[_beat_line(prompt, "greets")])])
+    scripted = GuidedLeadModels(apart)
+    answer, _ = await ask(config, scripted, question="Who is Old Tam really?")
+    assert len(scripted.prompts("claims")) >= 1 and "MARK-hb1-3" in scripted.prompts("claims")[0]
+    assert "truly Ren Ashby" in answer.short_answer[0].text
 
 
 async def test_a_relationship_question_names_the_relationship_first(config, story_map_on) -> None:
@@ -999,58 +1103,11 @@ async def test_a_relationship_question_names_the_relationship_first(config, stor
     assert "State it plainly when the facts state it" in flat
 
 
-class ParaphrasingLeadModels(MapModels):
-    """The short answer's writer paraphrases a body sentence."""
-
-    async def generate(self, prompt, schema):
-        if "sentences" in getattr(schema, "model_fields", {}) and \
-                "this is the short answer that opens" in prompt:
-            self.calls.append(("lead", prompt))
-            return Prose(sentences=[Sentence(text="Mira Cole and Old Tam walked the long road.",
-                                             claims=[2])])
-        return await super().generate(prompt, schema)
-
-
-async def test_a_gist_that_paraphrases_the_body_is_replaced(config, story_map_on) -> None:
-    answer, _ = await ask(config, ParaphrasingLeadModels(two_arcs))
-    _promoted(answer)
-
-
-class DetailAfterGistModels(MapModels):
-    """The gist writer's first sentence repeats the body; its second is a detail."""
-
-    async def generate(self, prompt, schema):
-        if "sentences" in getattr(schema, "model_fields", {}) and \
-                "this is the short answer that opens" in prompt:
-            self.calls.append(("lead", prompt))
-            return Prose(sentences=[
-                Sentence(text="Old Tam walked the long road with Mira Cole.", claims=[2]),
-                Sentence(text="Ren Ashby returned to the keep and was trusted.", claims=[3])])
-        return await super().generate(prompt, schema)
-
-
-async def test_a_gist_whose_first_sentence_repeats_the_body_is_not_left_as_a_detail(
-        config, story_map_on) -> None:
-    answer, _ = await ask(config, DetailAfterGistModels(two_arcs))
-    _promoted(answer)
-    assert "Ren Ashby returned to the keep and was trusted." not in [
-        s.text for s in answer.short_answer]
-
-
-def test_the_gist_overlap_ignores_the_question_s_own_names() -> None:
-    q = "Why does Edwin Tarr hate Ann Vole?"
-    gist = "Edwin Tarr hates Ann Vole because she won the harbour post he had long wanted."
-    assert storymap.gist_overlap(gist, ["Edwin Tarr glared at Ann Vole across the yard."], q) \
-        < storymap.GIST_SHARE
-    assert storymap.gist_overlap(gist, ["Ann Vole won the harbour post that Edwin Tarr had long wanted."], q) \
-        >= storymap.GIST_SHARE
-
-
 # --- round 4: the best answer moves up, echoes go, two people together, rarer words first ------
 
 from lore.query.models import AnswerSection  # noqa: E402
 from lore.query.storymap import (  # noqa: E402
-    Arc, co_mentions, drop_echoes, keyword_first, pair_names, promote_best,
+    co_mentions, drop_echoes, pair_names,
 )
 
 
@@ -1058,26 +1115,6 @@ def _section(*sentences, heading="H", title="") -> AnswerSection:
     prose = tuple(sentences)
     return AnswerSection(heading=heading, prose=prose, text=" ".join(s.text for s in prose),
                          claims_start=1, claims_end=9, title=title)
-
-
-def test_the_best_answer_moves_up_and_leaves_the_body() -> None:
-    a = _ps("Ann Vole reached the harvest fair at noon.", claims=(1,), new_paragraph=True)
-    b = _ps("Ann Vole found the stolen ring in Edwin Tarr's coat.", claims=(2,))
-    c = _ps("Then she ran to the bailiff.", claims=(3,))
-    d = _ps("Ann Vole told the bailiff that the stolen ring was hers.", claims=(4,))
-    sections = [_section(a, b, c, d)]
-    terms = storymap.key_terms("Where did Ann Vole find the stolen ring?")
-    short, after = promote_best(sections, terms)
-    # The best match (b) is leaned on by c, so the next best that can move does.
-    assert [s.text for s in short] == [d.text]
-    assert [p.text for p in after[0].prose] == [a.text, b.text, c.text]
-
-
-def test_with_nothing_movable_the_best_answer_is_told_in_both_places() -> None:
-    a = _ps("Ann Vole found the stolen ring.", claims=(1,), new_paragraph=True)
-    sections = [_section(a)]
-    short, after = promote_best(sections, storymap.key_terms("Where was the stolen ring?"))
-    assert [s.text for s in short] == [a.text] and after[0].prose == (a,)
 
 
 def test_a_body_sentence_echoing_the_short_answer_goes_unless_it_opens_its_section() -> None:
@@ -1108,16 +1145,6 @@ def test_passages_naming_both_are_found_by_keyword(config) -> None:
         index.close()
     assert {c for c, _, _ in got} >= {"hb1:1:0", "hb1:2:0"}
     assert "hb2:2:0" not in {c for c, _, _ in got}
-
-
-def test_a_pinpoint_s_rarer_words_put_the_keyword_passages_first() -> None:
-    beat = Beat(id="x", book_id="b", chapter_seq=1, chunk_id="b:1:0", entities=("Ann Vole",),
-                kind="action", text="Ann Vole walks home", quote="q")
-    arcs = [Arc("Ann's walk", "f", (beat,)), Arc("Later", "g", (beat,))]
-    hits = [("b:7:0", "b", 7)]
-    got = keyword_first(arcs, hits, ["quill"], "Who was Bram Quill?", 2)
-    assert [a.heading for a in got] == ["What the story says about Quill", "Ann's walk"]
-    assert keyword_first(arcs, hits, ["walks"], "Where does Ann walk?", 2)[0] is arcs[0]
 
 
 def test_the_selection_is_told_to_follow_a_surname_title_or_role(config) -> None:
@@ -1151,3 +1178,51 @@ async def test_a_counter_case_restating_a_ground_is_left_out(config, story_map_o
     answer, _ = await ask(config, JudgingModels(restating), question="Is Ren Ashby a good man?")
     assert answer.template == "storymap"
     assert answer.sections[-1].heading != "The case against"
+
+
+# --- what the answer never says, and the place it names ---------------------------------------
+
+@pytest.mark.parametrize("text,dropped", [
+    ("The facts do not name where Mira was born.", True),
+    ("The passage names no sister of hers.", True),
+    ("The story never says outright who the stranger is.", True),
+    ("This text does not give his age.", True),
+    ("The story so far is silent on the ring.", True),
+    ("Mira tells the story of the flood.", False),
+    ("The book of hours lies open on the table.", False),
+    ("The passage under the keep leads to the river.", False)])
+def test_a_sentence_saying_what_the_source_does_not_say_is_found(text, dropped) -> None:
+    assert bool(storymap.ABOUT_THE_SOURCE.search(text)) is dropped
+
+
+class AbsentSection(MapModels):
+    """Every section's writer opens with what the facts do not give."""
+
+    async def generate(self, prompt, schema):
+        got = await super().generate(prompt, schema)
+        if ("sentences" in getattr(schema, "model_fields", {})
+                and "this is the short answer that opens" not in prompt and got.sentences):
+            got.sentences.insert(0, Sentence(text="The facts do not describe how they met.",
+                                             claims=[1]))
+        return got
+
+
+async def test_a_section_never_says_what_the_facts_do_not_give(config, story_map_on) -> None:
+    answer, _ = await ask(config, AbsentSection(two_arcs))
+    assert answer.template == "storymap"
+    assert "do not describe" not in answer.text
+    assert all("do not describe" not in p.text for s in answer.sections for p in s.prose)
+
+
+async def test_a_question_asking_where_has_its_short_answer_name_the_place(
+        config, story_map_on) -> None:
+    scripted = MapModels(two_arcs)
+    await ask(config, scripted, question="Where did Mira Cole meet Old Tam?")
+    short = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
+    assert short and "The question asks where" in short[0]
+    scripted = MapModels(two_arcs)
+    await ask(config, scripted)
+    short = [p for p in scripted.prompts("write") if "this is the short answer that opens" in p]
+    assert short and "The question asks where" not in short[0]
+    assert "names no place does not answer a question asking where" in " ".join(
+        storymap.DIRECT_PROMPT.split())

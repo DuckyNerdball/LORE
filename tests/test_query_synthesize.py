@@ -1074,17 +1074,20 @@ def _new_prompt_texts() -> str:
                       synthesize_module.ARC_CONTEXT, synthesize_module._ARC_TIMELINE_BLOCK,
                       __import__('lore.query.storymap', fromlist=['x']).SELECTION_PROMPT,
                       __import__('lore.query.storymap', fromlist=['x']).THINNED_NOTE,
-                      __import__('lore.query.storymap', fromlist=['x']).KIND_RULES[
-                          __import__('lore.query.storymap', fromlist=['x']).INTERPRETIVE],
-                      __import__('lore.query.storymap', fromlist=['x']).KIND_RULES[
-                          __import__('lore.query.storymap', fromlist=['x']).COMPARISON],
+                      __import__('lore.query.storymap', fromlist=['x']).ANSWER_GUIDE,
+                      __import__('lore.query.storymap', fromlist=['x']).RETRY_GUIDE,
+                      __import__('lore.query.storymap', fromlist=['x']).UNCHECKED_GUIDE,
+                      __import__('lore.query.storymap', fromlist=['x']).RESTATE_PROMPT,
+                      __import__('lore.query.storymap', fromlist=['x']).DIRECT_PROMPT,
                       __import__('lore.query.storymap', fromlist=['x']).WEIGH_TITLE,
                       __import__('lore.query.storymap', fromlist=['x']).FACTS_FOR_JUDGEMENT,
                       write_module.LEAD_LENGTH_RULE,
                       write_module.LEAD_FACT_RULE, write_module.LEAD_RELATION_RULE,
-                      __import__('lore.query.storymap', fromlist=['x']).PINPOINT_RULE,
                       __import__('lore.query.storymap', fromlist=['x']).FOUND_HINT,
                       __import__('lore.query.storymap', fromlist=['x']).TOGETHER_HINT,
+                      __import__('lore.query.storymap', fromlist=['x']).THREADS_FIELD,
+                      __import__('lore.query.storymap', fromlist=['x']).TIES_HINT,
+                      __import__('lore.query.identity', fromlist=['x']).THREADS_PROMPT,
                       __import__('lore.query.storymap', fromlist=['x']).PIECE_HEADING,
                       __import__('lore.query.storymap', fromlist=['x']).PIECE_TITLE))
 
@@ -1588,3 +1591,16 @@ def test_the_claim_check_treats_a_quote_as_a_pointer_into_its_passage(monkeypatc
     assert "only shows where in the passage to look" in prompt
     monkeypatch.setattr(s, "QUOTE_POINTER", False)
     assert "only shows where in the passage to look" not in s.faithfulness_prompt(claims, [S1])
+
+
+def test_a_story_map_section_s_claims_keep_their_scene_s_setting_and_other_claims_are_as_before() -> None:
+    from lore.query.synthesize import SectionSpec, _build_prompt as build
+    passages = (Passage(n=1, chunk_id="b:1:0", book_id="b", chapter_seq=1, text="t " * 10),)
+    evidence = Evidence(edges=(), passages=passages, truncated=False)
+    arc = SectionSpec(part_of="Where did Ana meet Bo?", max_claims=12, length="arc",
+                      focus="Ana meets Bo")
+    plain = SectionSpec(part_of="Where did Ana meet Bo?", max_claims=12, length="section")
+    rule = "says where its moment happens"
+    assert rule in " ".join(build("Where?", evidence, {"b": "B"}, section=arc).split())
+    assert rule not in " ".join(build("Where?", evidence, {"b": "B"}, section=plain).split())
+    assert rule not in " ".join(build("Where?", evidence, {"b": "B"}).split())
