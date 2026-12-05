@@ -141,11 +141,6 @@ THIN_STEP = 0.85
 MAX_SECTIONS = 6
 SECTION_CLAIMS = 8
 SECTION_CHARS = 18_000
-# Who someone really is: few sections (the reveal, the chain, the evidence), each
-# keeping up to IDENTITY_SECTION_CLAIMS, and the whole answer guarded at
-# IDENTITY_CLAIMS: its length is the guard, not its number of sections.
-IDENTITY_SECTION_CLAIMS = 16
-IDENTITY_CLAIMS = 30
 # Keyword hits for the question's rare or capitalised words: how many, and the share
 # of the books' passages a word may be in and still count as rare (a name, not a
 # common word), with a floor for a short book. A share, not a count, so it holds
@@ -365,16 +360,14 @@ class MapAnswer(BaseModel):
 
 
 class MapSelection(BaseModel):
-    """The selection's reply. `answer`, `settled`, `scope`, `identity` and
-    `threads` are required in the schema the model is given, so it always answers
-    them; a reply that leaves one out still validates (no answer, settled, not an
-    identity question, no threads)."""
+    """The selection's reply. `answer`, `settled`, `scope` and `threads` are
+    required in the schema the model is given, so it always answers them; a reply
+    that leaves one out still validates (no answer, settled, no threads)."""
 
     answerable: bool = False
     answer: MapAnswer
     settled: bool
     scope: str
-    identity: bool
     sections: list[MapSection] = []
     connections: list[MapConnection] = []
     threads: list[MapThread]
@@ -388,8 +381,7 @@ class MapSelection(BaseModel):
     @classmethod
     def _defaults(cls, data):
         if isinstance(data, dict):
-            fill = {"answer": {}, "settled": True, "scope": "", "identity": False,
-                    "threads": []}
+            fill = {"answer": {}, "settled": True, "scope": "", "threads": []}
             data = {**data, **{k: v for k, v in fill.items() if data.get(k) is None}}
         return data
 
@@ -442,21 +434,12 @@ First decide the answer, then plan only what shows it. Return JSON with:
   the reader to judge someone (whether they are good at something, right, to
   blame, what kind of person they are) is open unless the story itself gives
   that verdict as plain fact: the beats then are grounds, not the answer.
-- "identity": true when the question asks who someone really is (a hidden
-  identity, a false or former name, where they truly come from); false for
-  anything else, also for everything someone has done or who someone is in the
-  story.
 - "scope": one sentence: how many sections this answer needs and why. A direct
-  question (one fact, one event, one relationship) needs the scene that shows
-  the answer and what leads to it: one or two short sections. Who someone
-  really is ("identity") needs the reveal, the chain from where their names
-  begin to who they are now (a thread's chain says it), and one section of the
-  evidence for the reveal: a cover story the chain already implies is not told
-  again, and a thread replaces a narrative section, never adds one. A question
-  who someone is (not who they really are) asks to meet them: what they are and
-  do in the story, and how the others see them. A question about everything
-  someone has done needs more: every stretch of their story, to its latest
-  events.
+  question (who someone really is, one fact, one event, one relationship)
+  needs the scene that shows the answer and what leads to it: one or two short
+  sections. A question who someone is (not who they really are) asks to meet
+  them: what they are and do in the story, and how the others see them. A
+  question about everything someone has done needs more.
 - "sections": the sections that show and explain the answer, in story order,
   never more than {max_sections}, each needed for the answer; leave out a stretch
   of the story the answer does not need. Each section has:
@@ -522,15 +505,12 @@ def selection_prompt(question: str, story: StoryMap, max_sections: int = MAX_SEC
                      kind: str = FACTUAL, *, found: Sequence[str] = (),
                      together: Sequence[str] = (), pair: Sequence[str] = (),
                      tied: Sequence[str] = (), subject: str = "",
-                     tie_names: Sequence[str] = (),
-                     events: Sequence[tuple[Sequence[str], Sequence[str]]] = ()) -> str:
+                     tie_names: Sequence[str] = ()) -> str:
     """The selection's prompt. `found`: ids of the beats in the passages the
     keyword search found for the question's rarer words; `together`: ids of the
     beats that name both people of a relationship question (`pair`, their
     names); `tied`: ids of the beats about the people and things tied to the
-    question's `subject` (`tie_names`, those the reader has met); `events`: pairs
-    of ids, the beats where a name of the subject begins and those of a scene
-    elsewhere that may tell the same event (identity.same_event). All are
+    question's `subject` (`tie_names`, those the reader has met). All are
     pointers for the selection, listed after the question."""
     hints = ""
     if found:
@@ -540,11 +520,6 @@ def selection_prompt(question: str, story: StoryMap, max_sections: int = MAX_SEC
     if tied and subject:
         names = f" ({', '.join(tie_names)})" if tie_names else ""
         hints += TIES_HINT.format(subject=subject, names=names, ids=", ".join(tied))
-    if subject:
-        for own, other in events:
-            if own and other:
-                hints += SAME_EVENT_HINT.format(subject=subject, a=", ".join(own),
-                                                b=", ".join(other))
     return SELECTION_PROMPT.format(thinned=THINNED_NOTE if story.thinned else "", map=story.text,
                                    question=question, max_sections=max_sections, hints=hints,
                                    threads=THREADS_FIELD)
@@ -557,12 +532,6 @@ TOGETHER_HINT = ("\nThese beats name both {a} and {b}; the first section must sa
                  "are to each other, from them: {ids}\n")
 TIES_HINT = ("\nThese beats are about people and things tied to {subject}{names}, also where "
              "{subject} is not named; follow them as threads: {ids}\n")
-SAME_EVENT_HINT = ("\nThese beats may tell one event from two places in the story: where a name "
-                   "of {subject} begins ({a}), and a scene elsewhere that shares its rare words "
-                   "({b}). Where both tell the same event (the same place, the same thing done), "
-                   "follow the thread through both: the other scene may say whose it was and "
-                   "who it began with; give that link as an inference. Where they do not, leave "
-                   "them.\n")
 MAX_HINT_IDS = 40
 
 
@@ -594,9 +563,6 @@ class Selection:
     answer: str = ""
     answer_beats: tuple[Beat, ...] = ()
     settled: bool = True
-    # Who someone really is (the selection's `identity`): the answer is the reveal,
-    # the chain and one section of evidence, sized by IDENTITY_CLAIMS.
-    identity: bool = False
 
 
 _SID = re.compile(r"[bB]?\s*(\d+)")
@@ -696,8 +662,7 @@ def validate_selection(raw, story: StoryMap, max_sections: int = MAX_SECTIONS) -
     counter = None if settled else _inference(raw.counter, story, order)
     return Selection(bool(raw.answerable), tuple(arcs[:max(max_sections, 0)]),
                      tuple(inferences[:MAX_INFERENCES]), tuple(threads[:MAX_THREADS]), unsettled,
-                     position, counter, said, beats, settled,
-                     bool(getattr(raw, "identity", False)))
+                     position, counter, said, beats, settled)
 
 
 # --- what the answer may say it leaves open, and what it already said ------------------------
@@ -1324,15 +1289,13 @@ def _prose(sections: Sequence[AnswerSection]) -> list[ProseSentence]:
 async def write_arc(arc: Arc, *, question: str, conn, scope: Scope, models,
                     titles: Mapping[str, str], books: Mapping[str, BookInfo],
                     registry: deep_module.Registry, done: Sequence[AnswerSection] = (),
-                    asked: str = "", verbatim: bool = False,
-                    max_claims: int = SECTION_CLAIMS) -> _Written:
+                    asked: str = "", verbatim: bool = False) -> _Written:
     """One section, written from its own passages with the verified machinery, in
     the answer's numbering. Its writer is told the thread in story order as one
     connected account (write.ARC_LENGTH_RULE) and shown what the earlier sections
     (`done`) told; a claim restating an earlier one, from any passage, is dropped
     (`_unseen_anywhere`), and so is a written sentence that retells an earlier
-    sentence (`drop_retold`). The section keeps up to `max_claims` claims and is
-    cut to ARC_MAX_SENTENCES (more in step with a larger `max_claims`), keeping
+    sentence (`drop_retold`). The section is cut to ARC_MAX_SENTENCES, keeping
     the sentences that serve the question (`asked`) and the section's focus most
     (`capped_prose`). What the passages do not answer is not said here: only the
     selection may say the story does not settle something, so a sentence about
@@ -1342,7 +1305,7 @@ async def write_arc(arc: Arc, *, question: str, conn, scope: Scope, models,
     if not evidence.passages:
         return _Written(None)
     unseen = _unseen_anywhere(registry)
-    spec = SectionSpec(part_of=question, max_claims=max_claims, length="arc",
+    spec = SectionSpec(part_of=question, max_claims=SECTION_CLAIMS, length="arc",
                        focus=arc.focus, covered=tuple(told_so_far(done)), skip=unseen)
     # The section that must hold a pinpoint's fact (or what two people are to each
     # other) is asked the reader's question word for word, so its claims state it.
@@ -1360,9 +1323,7 @@ async def write_arc(arc: Arc, *, question: str, conn, scope: Scope, models,
         prose = deep_module.keep_own(prose, offset + 1, offset + len(claims), registry.claims)
         prose = unpreambled(drop_retold(prose, _prose(done)))
         prose = tuple(p for p in prose if not ABOUT_THE_SOURCE.search(p.text))
-        prose = capped_prose(prose, content_words(f"{asked} {arc.heading} {arc.focus}", 3),
-                             most=max(ARC_MAX_SENTENCES,
-                                      ARC_MAX_SENTENCES * max_claims // SECTION_CLAIMS))
+        prose = capped_prose(prose, content_words(f"{asked} {arc.heading} {arc.focus}", 3))
     text, style = (compose_text(prose), "prose") if prose else (_compose(claims), "claims")
     section = AnswerSection(heading=arc.heading, prose=prose, text=text, claims_start=offset + 1,
                             claims_end=offset + len(claims), style=style, note=answer.note,
@@ -1511,8 +1472,7 @@ def drop_echoes(sections: Sequence[AnswerSection], short: Sequence[ProseSentence
 async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: Sequence[Claim],
                       passages: Sequence[Passage], models, *, answer: str = "",
                       answer_chunks: set[str] = frozenset(),
-                      position: ProseSentence | None = None,
-                      reading: ProseSentence | None = None, weighing: bool = False,
+                      position: ProseSentence | None = None, weighing: bool = False,
                       form: str = BROAD, book_titles: Mapping[str, str] | None = None,
                       books: Mapping[str, BookInfo] | None = None
                       ) -> tuple[ProseSentence, ...]:
@@ -1522,11 +1482,11 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
     (write.LEAD_LENGTH_RULE and its kin). One small call then asks whether it
     answers the question directly; when it does not, it is written once more,
     told why. For a question weighed both ways, the checked position opens it and
-    the writer is asked for facts only. A checked reading that is the answer (a
-    thread's chain through the answer's beats: `reading`) opens it likewise. A
-    first draft none of whose sentences stands the check is written once more
-    instead. A sentence about the facts themselves (what they do not give) is
-    never the reader's. Never empty: with no fact sentence, code's line says so."""
+    the writer is asked for facts only. A first draft none of whose sentences
+    stands the check is written once more instead. A sentence about the facts
+    themselves (what they do not give: ABOUT_THE_SOURCE) is never the reader's,
+    and a question asking where is answered with the place (WHERE_GUIDE). Never
+    empty: with no fact sentence, code's line says so."""
     numbers = answer_claims(claims, passages, set(answer_chunks), sections)
     ask = question + (FACTS_FOR_JUDGEMENT if weighing else "")
     written_for = (ask + (ANSWER_GUIDE.format(answer=answer) if answer else "")
@@ -1552,13 +1512,12 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
         # Nothing stood the check: written once more, told so.
         facts = await write(written_for + UNCHECKED_GUIDE)
     elif models.check is not None and not weighing:
-        opening = [reading] if reading is not None else []
-        verdict = await answers_directly(question, compose_text(opening + facts), models.check)
+        verdict = await answers_directly(question, compose_text(facts), models.check)
         if not verdict.answers:
             again = await write(written_for + RETRY_GUIDE.format(
                 why=" ".join(verdict.why.split()) or "it did not say what was asked."))
             facts = again or facts
-    chosen = [p for p in (position, reading) if p is not None] + facts
+    chosen = ([position] if position is not None else []) + facts
     if not chosen:  # no fact sentence anywhere: code's line, never an empty short answer
         return (ProseSentence(text=deep_module.NO_SUMMARY_LINE, claims=(), passages=(),
                               new_paragraph=True, kind="limit", short=True),)
@@ -1580,30 +1539,6 @@ def _arc_graph(kuzu, arc: Arc, scope: Scope, books: Mapping[str, BookInfo]):
 # position itself opens the short answer).
 WEIGH_HEADING = {INTERPRETIVE: "The case against", COMPARISON: "Where the comparison is closer"}
 WEIGH_TITLE = "The strongest case the other way"
-
-
-def _event_hints(conn: sqlite3.Connection, story: StoryMap, who, books
-                 ) -> list[tuple[list[str], list[str]]]:
-    """identity.same_event as the map's ids: for each scene elsewhere that may tell
-    the event where a name of the subject begins, (the origin's ids, its ids)."""
-    try:
-        pairs = identity_module.same_event(
-            conn, identity_module.name_origins(conn, who.names), books, met=who.met)
-    except Exception:  # noqa: BLE001 -- a pointer only; the answer goes on without it
-        log.exception("the same-event scenes could not be found")
-        return []
-    sid_of = story.sid_of()
-    at: dict[str, list[str]] = {}
-    for b in story.beats:
-        if b.id in sid_of:
-            at.setdefault(b.chunk_id, []).append(sid_of[b.id])
-    out = []
-    for own, other in pairs:
-        a = [sid for c in own for sid in at.get(c, ())]
-        b = [sid for c in other for sid in at.get(c, ())]
-        if a and b:
-            out.append((a[:MAX_HINT_IDS // 4], b[:MAX_HINT_IDS // 4]))
-    return out
 
 
 async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Scope,
@@ -1649,7 +1584,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     together = co_mentions(story, pair)
     # The subject's names the reader has met, and the beats about the people and
     # things the graph ties to the subject (identity.py).
-    subject, tied, tie_names, events = "", [], [], []
+    subject, tied, tie_names = "", [], []
     if named_ids:
         named = pair[:1] or pair_names(story, named_ids)[:1]
         if named:
@@ -1664,9 +1599,6 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
                 known_as=[n.name for n in who.names] or subject_names[:1],
                 tied_as=dict(who.tie_names))
             tied = [sid_of[b.id] for b in beats_tied][:MAX_HINT_IDS]
-            # Where each of the subject's names begins, and a scene elsewhere that
-            # may tell the same event (whose child, who it began with).
-            events = _event_hints(conn, story, who, scope.books)
             # The name the question uses (else the map's first), then the others
             # the reader knows.
             first = (asked or subject_names)[0]
@@ -1679,7 +1611,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             selection_prompt(question, story, MAX_SECTIONS, found=found,
                              together=[sid_of[b.id] for b in together][:MAX_HINT_IDS],
                              pair=[names[0] for _, names in pair], tied=tied, subject=subject,
-                             tie_names=tie_names, events=events),
+                             tie_names=tie_names),
             MapSelection)
         selection = validate_selection(raw, story, MAX_SECTIONS)
         if selection is None:
@@ -1724,12 +1656,8 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
                                      and visible_module.sees(scope.books, r[1], r[2])])
     order = {b.id: i for i, b in enumerate(story.beats)}
     if selection.threads:
-        # Who someone really is: a thread's beats join the planned sections, never
-        # add one (the plan is the reveal, the chain and the evidence; with no
-        # section planned, the threads are the sections). Any other answer gives a
-        # thread its own section, up to MAX_SECTIONS.
-        room = (len(arcs) or MAX_SECTIONS) if selection.identity else max(MAX_SECTIONS, len(arcs))
-        arcs = with_threads(arcs, selection.threads, order, room, story_order=not weighing)
+        arcs = with_threads(arcs, selection.threads, order, max(MAX_SECTIONS, len(arcs)),
+                            story_order=not weighing)
     if selection.answer_beats:
         # Every beat that establishes the answer is told: one no section holds
         # joins the section nearest it in the story.
@@ -1753,19 +1681,10 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     empties = 0
     for index, arc in enumerate(arcs):
         reason = None
-        # Who someone really is: the answer's length guard (IDENTITY_CLAIMS).
-        room = (min(IDENTITY_SECTION_CLAIMS, IDENTITY_CLAIMS - len(registry.claims))
-                if selection.identity else SECTION_CLAIMS)
         if spend.n + deep_module.SECTION_REQUESTS + TAIL_REQUESTS > MAX_REQUESTS:
             reason = "budget"
         elif day_ok is not None and not day_ok():
             reason = "reserve"
-        if not reason and room <= 0:
-            # The answer is long enough: the rest is told by the chain and readings.
-            emit(on_event, "section", index=index, state="done", kind="section",
-                 heading=arc.heading, style="empty", text="", prose=[], claims=[],
-                 claims_range=None, passages=[], note=None)
-            continue
         if reason:
             skipped.append(arc.heading)
             emit(on_event, "section", index=index, state="skipped", kind="section",
@@ -1786,8 +1705,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             written = await write_arc(arc, question=question, conn=conn, scope=scope,
                                       models=models, titles=titles, books=books,
                                       registry=registry, done=done, asked=question,
-                                      verbatim=index == 0 and form in (PINPOINT, RELATION),
-                                      max_claims=room)
+                                      verbatim=index == 0 and form in (PINPOINT, RELATION))
         except Exception as err:  # noqa: BLE001 -- one section failing leaves the others
             log.exception("story-map section %r failed", arc.heading)
             failures.append(err)
@@ -1836,7 +1754,6 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             ctr_at = len(items)
             items.append(selection.counter)
     position = None
-    answered_by: ProseSentence | None = None
     index = len(arcs)
     if items and (day_ok is None or day_ok()):
         try:
@@ -1847,16 +1764,10 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             log.exception("the story-map readings failed")
             got = Readings()
         pieces: list[ProseSentence] = []
-        answer_ids = {b.id for b in selection.answer_beats}
         for i in range(len(conclusions)):
             p = got.standing.get(i)
             if p is not None and not retells(p.text, told + [q.text for q in pieces], READING_SHARE):
                 pieces.append(p)
-                if (answered_by is None and any(conclusions[i] is c for c in chains)
-                        and answer_ids & {b.id for b in conclusions[i].beats}):
-                    # A thread's chain through the answer's own beats: it is the
-                    # answer, as the story implies it, and opens the short answer.
-                    answered_by = p
         position = got.standing.get(pos_at) if pos_at is not None else None
         against = got.standing.get(ctr_at) if ctr_at is not None else None
         if against is not None and retells(against.text, told + [q.text for q in pieces],
@@ -1885,7 +1796,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
         question, done, claims, passages,
         replace(models, spend_ok=deep_module.repair_budget(spend, day_ok, 0)),
         answer=selection.answer, answer_chunks=answer_chunks, position=position,
-        reading=answered_by, weighing=weighing, form=form, book_titles=titles, books=books)
+        weighing=weighing, form=form, book_titles=titles, books=books)
     done = drop_echoes(done, short)
     shown = open_questions(unsettled, claims, question, selection.answerable)
     if shown:

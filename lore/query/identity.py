@@ -19,8 +19,9 @@ None, whole books, or a reading position's VisibleBooks), it gives:
 - `same_event`: where each of the subject's names begins (`name_origins`), the
   scenes elsewhere in the story that tell the same event: they share its rare
   words (the place, the thing, what is done), never naming the subject. One
-  scene may give the birth, another who the child's parents were, and the
-  chain then has a passage for every link.
+  scene may give a birth, another who the child's parents were. Not yet used by
+  the story map's answers: it is the ground for a step that states such a link
+  as an inference.
 - Threads and chains: a thread is one thing bound up with the subject's story
   (a child, a secret, a wrong done, a lost thing, a former name, a victim) with
   every beat about it; its chain follows it to what it became ("whose child,
@@ -319,7 +320,8 @@ class Identity:
     # Each tied entity's names the reader knows (reader_names, seeded by the
     # passages that state its tie), in `tied` order.
     tie_names: tuple[tuple[str, tuple[str, ...]], ...] = ()
-    # The passages where the reader meets the subject by a name they know.
+    # The passages where the reader meets the subject by a name they know (what
+    # same_event leaves out: the reader already links them).
     met: frozenset[str] = frozenset()
 
 
@@ -482,19 +484,17 @@ _THREAD_ITEMS = """- "threads": the threads bound up with the story of {who}: th
   - "beats": the ids of every beat about it, in story order, also beats that
     never name {short} (where they are only a description such as "the
     stranger" or "the woman in grey", or not there at all).
-  - "chain": one sentence that follows the thread from where it begins to
-    what it became, link by link (for example "Ann Vole's lost son appears to have been
+  - "chain": one sentence that follows the thread from {short} to what it
+    became, link by link (for example "Ann Vole's lost son appears to have been
     found by a miller, raised as Tom Reed, and to be the clerk who now serves
     her husband"), worded as an inference ("appears to", "the story strongly
     suggests") wherever the story only implies a link; "" when the thread
     leads nowhere yet. The chain is checked against its beats only, so they
     must hold a beat for every link, the last one included (the moment that
     shows what it became).
-  Follow each thread both ways. Back: for each name {short} has gone by, say
-  where it begins in the story and who it began with (a birth, a rescue, a
-  naming, the parents as the story names them). Forward: what it became, who
-  found it, what it was called, where it appears now. A thread that leads to
-  another person or identity in the story must be followed to that person.
+  Follow each thread forward to what it became: who found it, what it was
+  called, where it appears now. A thread that leads to another person or
+  identity in the story must be followed to that person.
 """
 THREADS_FIELD = _THREAD_ITEMS.format(
     who="the person or thing the question is about", short="the person asked about") + """\

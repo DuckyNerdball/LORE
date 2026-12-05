@@ -1180,7 +1180,7 @@ async def test_a_counter_case_restating_a_ground_is_left_out(config, story_map_o
     assert answer.sections[-1].heading != "The case against"
 
 
-# --- what the answer never says, and how long it is ------------------------------------------
+# --- what the answer never says, and the place it names ---------------------------------------
 
 @pytest.mark.parametrize("text,dropped", [
     ("The facts do not name where Mira was born.", True),
@@ -1212,27 +1212,6 @@ async def test_a_section_never_says_what_the_facts_do_not_give(config, story_map
     assert answer.template == "storymap"
     assert "do not describe" not in answer.text
     assert all("do not describe" not in p.text for s in answer.sections for p in s.prose)
-
-
-def _identity(prompt, ids):
-    selection = two_arcs(prompt, ids)
-    selection.identity = True
-    return selection
-
-
-async def test_who_someone_really_is_is_guarded_by_its_length_not_its_sections(
-        config, story_map_on, monkeypatch) -> None:
-    arcs = ("A meeting at the hollow gate", "The long road together")
-    answer, _ = await ask(config, MapModels(two_arcs))
-    assert [s.heading for s in answer.sections if s.heading in arcs] == list(arcs)
-    # Who someone really is: once the answer holds IDENTITY_CLAIMS claims, no
-    # further section is written.
-    monkeypatch.setattr(storymap, "IDENTITY_CLAIMS", 1)
-    answer, events = await ask(config, MapModels(_identity))
-    told = [s for s in answer.sections if s.heading in arcs]
-    assert [s.heading for s in told] == [arcs[0]]
-    assert told[0].claims_end - told[0].claims_start + 1 <= 1
-    assert not any(e.get("type") == "section" and e.get("state") == "skipped" for e in events)
 
 
 async def test_a_question_asking_where_has_its_short_answer_name_the_place(

@@ -147,12 +147,11 @@ def test_the_subject_s_ties_are_those_the_reader_has_reached(config) -> None:
 
 def test_the_answer_and_threads_are_required_in_the_schema_the_model_is_given() -> None:
     schema = strict_schema(MapSelection)
-    for name in ("answer", "settled", "scope", "identity", "threads"):
+    for name in ("answer", "settled", "scope", "threads"):
         assert name in schema["required"]
         assert "anyOf" not in schema["properties"][name], name  # not nullable
     got = MapSelection.model_validate({"answerable": True})
     assert got.threads == [] and got.settled is True and got.answer.text == ""
-    assert got.identity is False
 
 
 async def test_the_selection_is_shown_the_beats_tied_to_the_subject(config, threads_on) -> None:
@@ -160,7 +159,7 @@ async def test_the_selection_is_shown_the_beats_tied_to_the_subject(config, thre
     await _ask(config, scripted)
     prompt = scripted.prompts("selection")[0]
     flat = " ".join(prompt.split())
-    assert '"threads"' in prompt and "Follow each thread both ways" in flat
+    assert '"threads"' in prompt and "Follow each thread forward to what it became" in flat
     assert "must be followed to that person" in flat
     hint = prompt.split("tied to Mira Cole", 1)[1].split("\n", 1)[0]
     # The gardener's scene never names Mira, but it states the tie: it is pointed out.
@@ -174,7 +173,7 @@ async def test_the_selection_is_shown_the_beats_tied_to_the_subject(config, thre
     assert "LATEKIN" not in prompt and "h_dorn" not in prompt
 
 
-async def test_a_thread_that_never_names_the_subject_is_told_and_its_chain_read(
+async def test_a_thread_that_never_names_the_subject_gets_a_section_and_its_chain(
         config, threads_on, monkeypatch) -> None:
     # No keyword passages: in this small library they would fill the first section
     # with every passage naming Mira, the thread's among them.
@@ -183,49 +182,17 @@ async def test_a_thread_that_never_names_the_subject_is_told_and_its_chain_read(
     answer, _ = await _ask(config, scripted)
     assert answer.template == "storymap"
     headings = [s.heading for s in answer.sections]
-    # Everything about someone: the thread is told in a section of its own.
-    assert headings == ["Mira on the road", "Her buried child", storymap.PIECE_HEADING]
-    told = answer.sections[1]
-    chunks = {answer.claims[k - 1].passage for k in range(told.claims_start,
-                                                          told.claims_end + 1)}
+    assert "Her buried child" in headings
+    thread = answer.sections[headings.index("Her buried child")]
+    chunks = {answer.claims[k - 1].passage for k in range(thread.claims_start,
+                                                          thread.claims_end + 1)}
     cited = {p.chunk_id for p in answer.passages if p.n in chunks}
     assert {"hb1:2:0", "hb2:1:0"} <= cited
-    piece = answer.sections[-1]
+    # Story order: the thread starts in the first book's second chapter.
+    assert headings.index("Her buried child") < headings.index(storymap.PIECE_HEADING)
+    piece = answer.sections[headings.index(storymap.PIECE_HEADING)]
     assert any("Kit Rowe" in p.text and p.kind == "reading" and len(p.passages) >= 2
                for p in piece.prose)
-
-
-async def test_who_someone_really_is_folds_a_thread_into_the_planned_sections(
-        config, threads_on, monkeypatch) -> None:
-    monkeypatch.setattr(storymap, "keyword_candidates", lambda *a, **k: ([], []))
-
-    def identity(prompt, ids):
-        selection = only_named(prompt, ids)
-        selection.identity = True
-        return selection
-    answer, _ = await _ask(config, ThreadModels(identity))
-    # The reveal, the chain and the evidence: the thread's beats join the planned
-    # section, never adding one.
-    assert [s.heading for s in answer.sections] == ["Mira on the road", storymap.PIECE_HEADING]
-    told = answer.sections[0]
-    chunks = {answer.claims[k - 1].passage for k in range(told.claims_start,
-                                                          told.claims_end + 1)}
-    assert {"hb1:2:0", "hb2:1:0"} <= {p.chunk_id for p in answer.passages if p.n in chunks}
-
-
-async def test_a_chain_through_the_answer_s_beats_opens_the_short_answer(
-        config, threads_on, monkeypatch) -> None:
-    monkeypatch.setattr(storymap, "keyword_candidates", lambda *a, **k: ([], []))
-
-    def answered(prompt, ids):
-        selection = only_named(prompt, ids)
-        selection.answer = storymap.MapAnswer(
-            text="Her child appears to be Kit Rowe.",
-            beats=[_beat_line(prompt, "CHILDBEAT"), _beat_line(prompt, "KITBEAT")])
-        return selection
-    answer, _ = await _ask(config, ThreadModels(answered))
-    first = answer.short_answer[0]
-    assert first.kind == "reading" and "Kit Rowe" in first.text
 
 
 class AbsentLead(ThreadModels):
@@ -384,7 +351,6 @@ def test_threads_can_be_asked_for_alone_and_parsed_over_known_beats() -> None:
     assert [(t.name, [b.id for b in t.beats], t.chain) for t in got] == [
         ("her child", ["x1", "x2"], "Her child appears to be Kit Rowe.")]
 
-
 # --- the same event told elsewhere -----------------------------------------------------------
 
 def _event_library(extra=()):
@@ -439,15 +405,3 @@ def test_a_name_begins_at_its_earliest_passage() -> None:
     names = [NameLink("Wren", ("ev:5:0", "ev:2:1")), NameLink("Kit", ("ev:7:3",)),
              NameLink("Wren Hale", ("ev:5:0",))]
     assert name_origins(conn, names) == ["ev:2:1", "ev:5:0", "ev:7:3"]
-
-
-def test_the_selection_is_pointed_to_a_scene_that_may_tell_the_same_event(config) -> None:
-    from tests.test_query_storymap import _map
-    story, _ = _map(config, question=SUBJECT_Q)
-    prompt = storymap.selection_prompt(SUBJECT_Q, story, subject="Mira Cole",
-                                       events=[(["b1", "b2"], ["b5"])])
-    flat = " ".join(prompt.split())
-    assert "where a name of Mira Cole begins (b1, b2), and a scene elsewhere" in flat
-    assert "(b5)" in flat and "give that link as an inference" in flat
-    assert "a name of" not in storymap.selection_prompt(SUBJECT_Q, story,
-                                                        events=[(["b1"], ["b5"])])
