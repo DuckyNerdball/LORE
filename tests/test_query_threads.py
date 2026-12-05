@@ -111,11 +111,26 @@ async def _ask(config, scripted):
 @pytest.mark.parametrize("predicate,raw,weight", [
     ("UNCATEGORIZED", "IS_FATHER_OF", 3), ("MEMBER_OF", "CHILD_OF", 3),
     ("UNCATEGORIZED", "FOSTER_MOTHER_OF", 3), ("LOVES", "MARRIED", 3),
-    ("LOVES", "ADMIRES", 2), ("KILLS", "SHOT", 2), ("UNCATEGORIZED", "BURIED", 2),
+    # LOVES or KILLS put on a verb that does not spell it is no such tie (the kind
+    # rules read it as uncategorized).
+    ("LOVES", "ADMIRES", 0), ("KILLS", "SHOT", 0), ("KILLS", "KILLED", 2),
+    ("UNCATEGORIZED", "BURIED", 2),
     ("UNCATEGORIZED", "PRISONER_OF", 0), ("INTERACTS_WITH", "PERSONALLY_GREETS", 0),
     ("LOCATED_IN", "LIVES_IN", 0)])
 def test_a_tie_weighs_by_what_the_relationship_is(predicate, raw, weight) -> None:
     assert tie_weight(predicate, raw) == weight
+
+
+@pytest.mark.parametrize("predicate,raw,kinds,weight", [
+    ("PARENT_OF", "IS_MOTHER_OF", ("Character", "Character"), 3),
+    ("UNCATEGORIZED", "IS_SON_OF", ("Character", "Character"), 3),
+    # The kind rules the graph is read with: a person's "child of" a house is
+    # membership, and of a place no kinship at all.
+    ("UNCATEGORIZED", "IS_SON_OF", ("Character", "Faction"), 0),
+    ("UNCATEGORIZED", "IS_FATHER_OF", ("Character", "Place"), 0),
+    ("BECOMES", "BECOMES", ("Faction", "Character"), 0)])
+def test_a_tie_is_read_with_the_graph_s_kind_rules(predicate, raw, kinds, weight) -> None:
+    assert tie_weight(predicate, raw, *kinds) == weight
 
 
 def test_the_subject_s_ties_are_those_the_reader_has_reached(config) -> None:
@@ -147,9 +162,14 @@ async def test_the_selection_is_shown_the_beats_tied_to_the_subject(config, thre
     assert '"threads"' in prompt and "Follow each thread forward to what it became" in flat
     assert "must be followed to that person" in flat
     hint = prompt.split("tied to Mira Cole", 1)[1].split("\n", 1)[0]
-    assert "Kit Rowe" in hint
     # The gardener's scene never names Mira, but it states the tie: it is pointed out.
-    assert _beat_line(prompt, "CHILDBEAT") in hint and _beat_line(prompt, "KITBEAT") in hint
+    assert _beat_line(prompt, "CHILDBEAT") in hint
+    # The graph calls the child Kit Rowe, but no passage stating the tie does: who
+    # the child became is the reader's (and the selection's) to piece together,
+    # never handed over from the graph, which knows the whole book.
+    assert "Kit Rowe" not in hint and _beat_line(prompt, "KITBEAT") not in hint
+    # One the passage stating the tie names is given by that name.
+    assert "Old Tam" in hint
     assert "LATEKIN" not in prompt and "h_dorn" not in prompt
 
 

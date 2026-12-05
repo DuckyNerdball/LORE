@@ -40,6 +40,7 @@ from pydantic import BaseModel
 
 from lore.beats.store import Beat
 from lore.query import visible as visible_module
+from lore.resolve.predicates import KINSHIP, shown_predicate
 
 log = logging.getLogger(__name__)
 
@@ -66,12 +67,22 @@ _BOUND = re.compile(
 KIN_WEIGHT, BOUND_WEIGHT = 3, 2
 
 
-def tie_weight(predicate: str, raw: str) -> int:
-    """How strongly one relationship ties two entities (see _KIN, _BOUND)."""
-    words = re.sub(r"[^A-Z_]", "_", f"{predicate or ''} {raw or ''}".upper())
-    if _KIN.search(words):
+def tie_weight(predicate: str, raw: str, subject_kind: str | None = None,
+               object_kind: str | None = None) -> int:
+    """How strongly one relationship ties two entities, read with the graph's kind
+    rules (shown_predicate: kinship only between two people, and so on): kinship
+    first (PARENT_OF, CHILD_OF, SIBLING_OF, SPOUSE_OF, or a kin verb those do
+    not spell, _KIN), then the binding verbs (_BOUND)."""
+    shown = shown_predicate(predicate, raw, subject_kind, object_kind)
+    if shown is None:
+        return 0
+    if shown in KINSHIP:
         return KIN_WEIGHT
-    return BOUND_WEIGHT if _BOUND.search(words) else 0
+    words = re.sub(r"[^A-Z_]", "_", f"{shown} {raw or ''}".upper())
+    spelled_kin = shown_predicate(predicate, raw, None, None) in KINSHIP
+    if not spelled_kin and _KIN.search(words) and shown != "MEMBER_OF":
+        return KIN_WEIGHT
+    return BOUND_WEIGHT if _BOUND.search(words) and not spelled_kin else 0
 
 
 # --- the subject's names ---------------------------------------------------------------------
@@ -100,7 +111,8 @@ def _said(name: str) -> re.Pattern:
 
 
 def reader_names(conn: sqlite3.Connection, kuzu, subject_id: str, books,
-                 seed: Sequence[str] = ()) -> tuple[list[NameLink], set[str]]:
+                 seed: Sequence[str] = (), seed_passages: Sequence[str] = (),
+                 ) -> tuple[list[NameLink], set[str]]:
     """The subject's names as the reader knows them, and the passages (chunk ids)
     where the reader meets the subject by one of them.
 
@@ -110,7 +122,9 @@ def reader_names(conn: sqlite3.Connection, kuzu, subject_id: str, books,
     here only through the text read: `seed` (the names the reader uses: the
     question's; else the entity's own name), then each name that a visible
     passage gives together with a name already known, and so on. Each name comes
-    with up to NAME_PASSAGES passages, the one that linked it first."""
+    with up to NAME_PASSAGES passages, the one that linked it first. Given
+    `seed_passages` instead (the passages that state a tie to the subject), the
+    seed is the subject's names those passages use, and with none, no name."""
     ids = subject_ids(kuzu, subject_id)
     try:
         rows = sorted(kuzu.execute(
@@ -132,8 +146,12 @@ def reader_names(conn: sqlite3.Connection, kuzu, subject_id: str, books,
     pattern = {n: _said(n) for n in candidates}
     said = {c: {n for n in candidates if pattern[n].search(text.get(c, ""))}
             for c, _, _ in chunks}
-    seeds = {x.casefold() for x in seed if x and x.strip()}
-    known = [n for n in candidates if n.casefold() in seeds] or candidates[:1]
+    if seed_passages:
+        given = " ".join(_texts(conn, list(seed_passages)).values())
+        known = [n for n in candidates if pattern[n].search(given)]
+    else:
+        seeds = {x.casefold() for x in seed if x and x.strip()}
+        known = [n for n in candidates if n.casefold() in seeds] or candidates[:1]
     linked: dict[str, str] = {}
     grown = True
     while grown:
@@ -181,27 +199,36 @@ def _edges_of(kuzu, ids: Sequence[str], books) -> list[tuple[str, str, int, str]
         return []
     mine = set(ids)
     out = []
-    for a, b, predicate, raw, book, chapter, chunk in kuzu.execute(
+    for a, b, predicate, raw, book, chapter, chunk, a_kind, b_kind in kuzu.execute(
             "MATCH (a:Entity)-[r:REL]->(b:Entity) WHERE a.id IN $ids OR b.id IN $ids "
             "RETURN a.id, b.id, r.predicate, r.predicate_raw, r.book_id, r.chapter_seq, "
-            "r.chunk_id", {"ids": list(ids)}):
+            "r.chunk_id, a.kind, b.kind", {"ids": list(ids)}):
         if not visible_module.sees(books, book, int(chapter)):
             continue
         this, other = (a, b) if a in mine else (b, a)
         if other not in mine:
-            out.append((this, other, tie_weight(predicate, raw), chunk))
+            out.append((this, other, tie_weight(predicate, raw, a_kind, b_kind), chunk))
     return out
 
 
 def ties(kuzu, subject_id: str, books,
          about: set[str] | None = None) -> tuple[list[str], set[str]]:
+    """`_ties` without each tie's own passages."""
+    tied, chunks, _ = _ties(kuzu, subject_id, books, about)
+    return tied, chunks
+
+
+def _ties(kuzu, subject_id: str, books, about: set[str] | None = None,
+          ) -> tuple[list[str], set[str], dict[str, set[str]]]:
     """The entities the graph ties to the subject (or an alias of it), strongest
     first: up to TIE_ENTITIES by kinship, love, harm, possession or identity,
     then up to TIE_KIN kin of the subject's kin and lovers; and the passages
     (chunk ids) those ties are stated in. Only relationships the reader has
     reached count, so nothing here points past the reading position; and, given
     `about` (the passages where the reader meets the subject by a name they know
-    it by: reader_names), only the subject's own relationships stated in one."""
+    it by: reader_names), only the subject's own relationships stated in one.
+    And, for each tied entity, the passages its tie is stated in."""
+    stated: dict[str, set[str]] = {}
     try:
         subject = subject_ids(kuzu, subject_id)
         weight: dict[str, int] = {}
@@ -211,6 +238,7 @@ def ties(kuzu, subject_id: str, books,
             if w and (about is None or chunk in about):
                 weight[other] = weight.get(other, 0) + w
                 chunks.add(chunk)
+                stated.setdefault(other, set()).add(chunk)
                 if w == KIN_WEIGHT:
                     close.add(other)
         first = sorted(weight, key=lambda e: (-weight[e], e))[:TIE_ENTITIES]
@@ -219,11 +247,13 @@ def ties(kuzu, subject_id: str, books,
             if w == KIN_WEIGHT and other not in subject and other not in first:
                 kin[other] = kin.get(other, 0) + w
                 chunks.add(chunk)
+                stated.setdefault(other, set()).add(chunk)
         second = sorted(kin, key=lambda e: (-kin[e], e))[:TIE_KIN]
     except Exception:  # noqa: BLE001 -- a graph without these tables has no ties to show
         log.exception("the subject's ties could not be read")
-        return [], set()
-    return [*first, *second], chunks
+        return [], set(), {}
+    tied = [*first, *second]
+    return tied, chunks, {t: stated.get(t, set()) for t in tied}
 
 
 def _name_words(names: Sequence[str]) -> set[str]:
@@ -232,16 +262,26 @@ def _name_words(names: Sequence[str]) -> set[str]:
 
 
 def tied_beats(beats: Sequence[Beat], subject_id: str, tied: Sequence[str],
-               chunks: set[str], known_as: Sequence[str] = ()) -> tuple[list[Beat], list[str]]:
+               chunks: set[str], known_as: Sequence[str] = (),
+               tied_as: Mapping[str, Sequence[str]] | None = None,
+               ) -> tuple[list[Beat], list[str]]:
     """The beats (of `beats`, which the reader may see) about the tied entities:
     linked to one, naming one by a name the beats give it, or in a passage that
     states a tie; those not naming the subject first, each part in story order.
     And the tied entities' names as the beats give them (as the reader met them).
     Given `known_as` (the subject's names the reader knows), a beat the graph puts
-    the subject in is the subject's only when it uses one of them."""
+    the subject in is the subject's only when it uses one of them; given
+    `tied_as` (each tied entity's names the reader knows), likewise a beat is a
+    tied entity's only when it uses one of its, and those are the names given."""
     tied = [t for t in tied if t != subject_id]
-    names = list(dict.fromkeys(
-        name for b in beats for name, e in zip(b.entities, b.entity_ids) if e in tied and name))
+    if tied_as is None:
+        names = list(dict.fromkeys(
+            name for b in beats for name, e in zip(b.entities, b.entity_ids)
+            if e in tied and name))
+    else:
+        names = list(dict.fromkeys(n for t in tied for n in tied_as.get(t, ()) if n))
+    their = {t: [_said(n) for n in tied_as.get(t, ()) if n and n.strip()]
+             for t in tied} if tied_as is not None else None
     words = _name_words(names)
     ids_tied = set(tied)
     known = [_said(n) for n in known_as if n and n.strip()]
@@ -251,7 +291,9 @@ def tied_beats(beats: Sequence[Beat], subject_id: str, tied: Sequence[str],
         blob = f"{beat.text} {' '.join(beat.entities)}"
         said = set(re.findall(r"\w+", blob.casefold()))
         mine = subject_id in ids and (not known or any(p.search(blob) for p in known))
-        if ids & ids_tied or said & words or beat.chunk_id in chunks:
+        theirs = ids & ids_tied if their is None else {
+            t for t in ids & ids_tied if any(p.search(blob) for p in their[t])}
+        if theirs or said & words or beat.chunk_id in chunks:
             (others if mine else hits).append(beat)
     return hits + others, names
 
@@ -266,6 +308,9 @@ class Identity:
     names: tuple[NameLink, ...] = ()
     tied: tuple[str, ...] = ()
     tie_passages: frozenset[str] = frozenset()
+    # Each tied entity's names the reader knows (reader_names, seeded by the
+    # passages that state its tie), in `tied` order.
+    tie_names: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 def identity_of(conn: sqlite3.Connection, kuzu, subject_id: str, books,
@@ -274,8 +319,12 @@ def identity_of(conn: sqlite3.Connection, kuzu, subject_id: str, books,
     as the text read links them (reader_names: `seed` is the names the reader
     uses for the subject, such as the question's)."""
     names, about = reader_names(conn, kuzu, subject_id, books, seed)
-    tied, chunks = ties(kuzu, subject_id, books, about=about)
-    return Identity(subject_id, tuple(names), tuple(tied), frozenset(chunks))
+    tied, chunks, stated = _ties(kuzu, subject_id, books, about=about)
+    tie_names = tuple(
+        (t, tuple(n.name for n in reader_names(conn, kuzu, t, books,
+                                               seed_passages=sorted(stated[t]))[0]))
+        for t in tied)
+    return Identity(subject_id, tuple(names), tuple(tied), frozenset(chunks), tie_names)
 
 
 # --- threads and chains -----------------------------------------------------------------------

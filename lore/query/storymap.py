@@ -1515,7 +1515,8 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
                                               seed=asked or subject_names[:1])
             beats_tied, tie_names = identity_module.tied_beats(
                 story.beats, subject_id, who.tied, set(who.tie_passages),
-                known_as=[n.name for n in who.names] or subject_names[:1])
+                known_as=[n.name for n in who.names] or subject_names[:1],
+                tied_as=dict(who.tie_names))
             tied = [sid_of[b.id] for b in beats_tied][:MAX_HINT_IDS]
             # The name the question uses (else the map's first), then the others
             # the reader knows.
