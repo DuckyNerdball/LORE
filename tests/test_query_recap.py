@@ -550,3 +550,51 @@ async def test_the_gist_is_told_to_reach_the_end_of_the_stretch(config) -> None:
     last = answer.sections[-1].heading
     short_prompts = [p for p in scripted.prompts("write") if "where things stand at its end" in p]
     assert short_prompts and last in short_prompts[-1]
+
+
+# --- a question about someone is never a recap -------------------------------------------
+
+@pytest.mark.parametrize("question", [
+    "Tell me everything about Ren Ashby.",
+    "who is ren ashby",
+    "What has happened to Ren Ashby so far?",
+])
+async def test_a_question_about_someone_never_takes_the_recap_path(config, question) -> None:
+    """The decomposer may call it a recap; the question names a person as its
+    subject, so it is answered about that person, not as a retelling."""
+    scripted = RecapModels(Recap("story"))
+    answer, events = await ask(config, scripted, question=question)
+    assert answer.template != "recap"
+    assert ("recap", "start") not in [(e["name"], e["state"]) for e in events
+                                      if e["type"] == "step"]
+
+
+@pytest.mark.parametrize("question, recap", [
+    ("What happened so far?", Recap("story")),
+    ("Recap chapters 2 to 3 of Hollow Gate.", Recap("chapters", book="Hollow Gate",
+                                                    first=2, last=3)),
+    ("What has happened since Ren Ashby came back to the keep?",
+     Recap("since", since="Ren Ashby came back to the keep")),
+])
+async def test_a_question_about_the_story_or_a_stretch_still_recaps(config, question,
+                                                                     recap) -> None:
+    """A name that is the stretch's own (a book's title, the event it starts
+    from) does not make the question about someone."""
+    answer, _ = await ask(config, RecapModels(recap), question=question)
+    assert answer.template == "recap"
+
+
+def test_a_name_inside_a_book_title_is_not_the_questions_subject() -> None:
+    from lore.query.agent import about_a_subject
+    from lore.query.retrieval import without_titles
+    from lore.query.seed import NameIndex
+    names = NameIndex.from_rows([("e_lark", "Captain Lark", []), ("e_wren", "Wren", []),
+                                 ("e_book", "Book", [])])
+    assert not about_a_subject("summarise the book so far", Recap("story"), names, {})
+    titles = {"b1": "The Voyage of Captain Lark"}
+    assert "Lark" not in without_titles("Recap the voyage of Captain Lark so far", titles.values())
+    assert not about_a_subject("Recap The Voyage of Captain Lark so far", Recap("book"),
+                               names, titles)
+    assert about_a_subject("What has Captain Lark done so far?", Recap("story"), names, titles)
+    assert about_a_subject("what did wren do in the voyage of captain lark", Recap("book"),
+                           names, titles)
