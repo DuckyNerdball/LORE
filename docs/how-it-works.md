@@ -197,6 +197,19 @@ kept most relevant first, one book at a time in turn, until 12,000 characters.
 Cutting by chapter instead kept the earliest chapters and lost the passages
 that answered the question.
 
+#### Recaps, and a title that is also a name
+
+A question the decomposer calls a recap is answered chapter by chapter from
+the stretch's beats (`lore/query/recap.py`), unless it names someone as its
+subject (`about_a_subject` in `lore/query/agent.py`; names inside a book title
+do not count). A title that is also a character's, faction's or place's name
+("The Lord of Ashmere", whose hero is the Lord of Ashmere) is read by the
+question's wording (`title_reading`): "catch me up on", "recap", "the plot of"
+mean the book; "who is", "tell me everything about", "what happened to" mean
+the namesake, who is then a seed and never recapped; anything else is left to
+the decomposer. The answer carries the other reading as `alternate` (a label
+and a question worded to route there), shown under it as a one-click link.
+
 #### Every question: a story map of the book so far
 
 Every question is answered from a story map (`lore/query/storymap.py`); the

@@ -4,6 +4,7 @@ model does each of the two LLM jobs.
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 from dataclasses import dataclass, field, replace
 from itertools import zip_longest
@@ -31,7 +32,7 @@ from lore.query.decompose import (
 )
 from lore.query.events import EDGES_PER_PART_CAP, OnEvent, edge_key, emit
 from lore.query.keyword import KeywordIndex, fused
-from lore.query.models import Answer, EdgeRow, Evidence, SeedEntity
+from lore.query.models import Alternate, Answer, EdgeRow, Evidence, SeedEntity
 from lore.query.seed import (
     embed_question,
     load_name_index,
@@ -39,7 +40,8 @@ from lore.query.seed import (
     named_seeds,
     seed_entities,
 )
-from lore.query.retrieval import books_named, search_chunks, title_names
+from lore.resolve.normalize import normalize_name
+from lore.query.retrieval import books_named, search_chunks, title_names, without_titles
 from lore.query.scope import Scope, resolve_scopes, union
 from lore.query.select import select_template
 from lore.query.subgraph import (
@@ -634,7 +636,12 @@ def _scope_context(scope: Scope, kuzu, question: str,
                    titles: dict[str, str]) -> _ScopeContext:
     mine = {b: t for b, t in titles.items() if scope.allows(b)}
     names = load_name_index(kuzu, scope.books)
-    return _ScopeContext(scope, mine, names, title_names(mine.values()),
+    # A title asked about as its namesake (title_reading) names someone: its
+    # node is a seed like any other, not a node made from the title.
+    asked = namesake(kuzu, question, mine, names)
+    own = asked.book_id if asked is not None and asked.reading == NAMESAKE else None
+    return _ScopeContext(scope, mine, names,
+                         title_names(t for b, t in mine.items() if b != own),
                          named_entity_ids(question, names))
 
 
@@ -682,11 +689,122 @@ async def _storymap(conn, kuzu, lance, question, models, vector, scopes, nearest
                    for r in nearest[(live[0], tuple(vector))]])
 
 
+# The words a stretch of the story goes by: "summarise the book so far" asks
+# about the stretch, not about a node a graph may have called "Book".
+STRETCH_WORDS = "story plot book books series volume part chapter chapters"
+
+
+def about_a_subject(question: str, recap, names, titles: dict[str, str]) -> bool:
+    """Whether the question names a person or thing as its subject ("tell me
+    everything about X", "who is X", "what has happened to X"): then it is about
+    that subject, never a recap, whatever the decomposer said. A recap is about
+    the story or a stretch of it, so a name that is the stretch's own (a word
+    for a stretch, inside a book's title, or in the event the stretch starts
+    from) does not count."""
+    own = set(named_entity_ids(f"{STRETCH_WORDS} {recap.since} {recap.book}", names))
+    asked = named_entity_ids(without_titles(question, titles.values()), names)
+    return any(entity_id not in own for entity_id in asked)
+
+
+# A book title can also be a name in the story: a hero called the Lord of
+# Ashmere in "The Lord of Ashmere". Only then does the question's wording say
+# which it asks about: the book (story wording; a recap may answer it) or the
+# namesake (subject wording; never a recap). Story wording that asks for an
+# account of the book outright comes first; "so far" and "since" only say the
+# book when nothing names a subject ("what has happened to X so far").
+# Neither: the decomposer decides, as for any other question.
+BOOK, NAMESAKE = "book", "namesake"
+_STORY_FORM = re.compile(
+    r"\b(?:catch(?:ing)? (?:me |us )?up|recap\w*|summar(?:is|iz|y)\w*|remind me"
+    r"|(?:story|plot) of|what (?:has |had )?happen(?:s|ed) in)\b", re.I)
+_SUBJECT_FORM = re.compile(
+    r"\b(?:who(?:'s|\u2019s|\s+(?:is|was|are|were)\b)|tell me (?:everything |all |more )?about"
+    r"|everything about|what (?:has |had )?happen(?:s|ed) to|what do (?:we|you|i) know about"
+    r"|describe)", re.I)
+_SPAN_FORM = re.compile(r"\b(?:so far|since)\b", re.I)
+
+
+def title_reading(question: str) -> str | None:
+    """BOOK, NAMESAKE or None (the wording says neither), for a question naming
+    a book whose title is also a name in the story."""
+    if _STORY_FORM.search(question):
+        return BOOK
+    if _SUBJECT_FORM.search(question):
+        return NAMESAKE
+    return BOOK if _SPAN_FORM.search(question) else None
+
+
+# The kinds a title's namesake can be: someone or somewhere the story is about.
+# A node of another kind with the title's name is the title itself, mentioned
+# in the text (seed._entities), and no namesake.
+NAMESAKE_KINDS = ("Character", "Faction", "Place")
+
+
+@dataclass(frozen=True)
+class Namesake:
+    """A book the question names whose title is also the name (or an alias) of
+    `entity_id`. `name` is the entity's name when it is the title's own words,
+    else the title: an alias never reveals a name the reader may not know yet.
+    `reading` is title_reading's."""
+
+    book_id: str
+    title: str
+    entity_id: str
+    name: str
+    reading: str | None
+
+
+def namesake(kuzu, question: str, titles: dict[str, str], names) -> Namesake | None:
+    """The first book named in `question` (of `titles`) whose title, or the
+    title without its leading article, is a name or alias in `names`; None
+    when no named title doubles as one."""
+    for book_id in books_named(question, titles):
+        ids = names.ids_named(titles[book_id])
+        if not ids:
+            continue
+        rows = {row[0]: row for row in kuzu.execute(
+            "MATCH (e:Entity) WHERE e.id IN $ids RETURN e.id, e.name, e.kind",
+            {"ids": list(ids)})}
+        for entity_id in ids:
+            row = rows.get(entity_id)
+            if row is None or row[2] not in NAMESAKE_KINDS:
+                continue
+            title = titles[book_id]
+            name = str(row[1] or "")
+            same = normalize_name(name) == normalize_name(title)
+            return Namesake(book_id, title, entity_id, name if same else title,
+                            title_reading(question))
+    return None
+
+
+def _alternate(conn, kuzu, question: str, scopes: list[Scope], answer: Answer) -> Alternate | None:
+    """The other reading of a question naming a book whose title doubles as a
+    name: answered about the namesake, recap the book instead; answered about
+    the book (a recap, or an answer that does not seed the title's node),
+    ask about the namesake instead. Each question is worded to route there."""
+    titles = {book["id"]: book["title"] for book in list_books(conn)}
+    for scope in scopes:
+        mine = {b: t for b, t in titles.items() if scope.allows(b)}
+        if not books_named(question, mine):
+            continue
+        found = namesake(kuzu, question, mine, load_name_index(kuzu, scope.books))
+        if found is None:
+            continue
+        if found.reading == NAMESAKE and answer.template != "recap":
+            return Alternate(f"Answered about {found.name} \u00b7 Recap the book instead",
+                             f"Catch me up on {found.title}")
+        return Alternate(f"Answered about the book \u00b7 Ask about {found.name} instead",
+                         f"Tell me everything about {found.name}")
+    return None
+
+
 async def _recap(conn, kuzu, lance, question, models, vector, recap, scopes, nearest, titles,
                  books, on_event) -> Answer | None:
-    """The recap answer (recap.py), or None when it does not apply: no one world
-    to recap (several, none named and none near the question), or nothing in the
-    span. The caller then answers in the ordinary way. A world whose books the
+    """The recap answer (recap.py), or None when it does not apply: the question
+    is about someone or something (about_a_subject, or a title asked about as
+    its namesake: title_reading), no one world to recap
+    (several, none named and none near the question), or nothing in the span.
+    The caller then answers in the ordinary way. A world whose books the
     question names, else the one with a reading position, else the one nearest
     the question, is the one recapped."""
     named_in = [si for si in range(len(scopes))
@@ -702,6 +820,11 @@ async def _recap(conn, kuzu, lance, question, models, vector, recap, scopes, nea
         return None
     scope = scopes[pick[0]]
     ctx_titles = {b: t for b, t in titles.items() if scope.allows(b)}
+    names = load_name_index(kuzu, scope.books)
+    asked = namesake(kuzu, question, ctx_titles, names)
+    if (about_a_subject(question, recap, names, ctx_titles)
+            or (asked is not None and asked.reading == NAMESAKE)):
+        return None
     named = books_named(question, ctx_titles)
     return await recap_module.answer_recap(
         conn, kuzu, lance, question, models, recap, scope=scope, titles=titles, books=books,
@@ -761,6 +884,10 @@ async def answer_question(
                            history=history, rewrites=rewrites)
     if rewrites:
         answer = replace(answer, standalone=rewrites[-1])
+    if not baseline:
+        alternate = _alternate(conn, kuzu, answer.standalone or question, scopes, answer)
+        if alternate is not None:
+            answer = replace(answer, alternate=alternate)
     note = visible_module.position_note([s.position for s in scopes if s.position])
     if note:
         answer = replace(answer, position_note=note)

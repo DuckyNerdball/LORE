@@ -85,6 +85,24 @@ def title_names(titles: Iterable[str]) -> frozenset[str]:
 _WORD = re.compile(r"\w+")
 
 
+def without_titles(text: str, titles: Iterable[str]) -> str:
+    """`text` with every whole-phrase mention of a book title (as books_named
+    finds them) cut out, so a name inside a title ("the Count of Monte Cristo")
+    is not read as a name the text gives on its own."""
+    words = list(_WORD.finditer(text))
+    folded = [w.group().casefold() for w in words]
+    cut: list[tuple[int, int]] = []
+    for title in titles:
+        tokens = _WORD.findall(normalize_name(title))
+        for i in range(len(folded) - len(tokens) + 1) if tokens else ():
+            if folded[i:i + len(tokens)] == tokens:
+                cut.append((words[i].start(), words[i + len(tokens) - 1].end()))
+    keep = [True] * len(text)
+    for start, end in cut:
+        keep[start:end] = [False] * (end - start)
+    return "".join(ch if kept else " " for ch, kept in zip(text, keep))
+
+
 def books_named(text: str, titles: Mapping[str, str]) -> list[str]:
     """Ids of the books whose title appears in `text` as a whole phrase
     (case-insensitive, a leading article optional), in library order."""

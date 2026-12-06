@@ -14,6 +14,7 @@ import { Sections } from "./Sections";
 import { ShortAnswer } from "./ShortAnswer";
 import { StepList } from "./StepList";
 import { Snip } from "./Snip";
+import { Alternate } from "./Alternate";
 import { exampleQuestions } from "../examples";
 import type { AskEvent, LibraryBook, ProcessingBook, SearchResult, SubgraphData } from "../types";
 
@@ -60,14 +61,16 @@ export function ChatPane({ ask, limited = false, showInternals, resetsAt, onHove
             )}
           </div>
         )}
-        {thread.length > 0 && <Earlier key={thread[0].key} thread={thread} showInternals={showInternals} onHoverChunks={onHoverChunks} />}
+        {thread.length > 0 && <Earlier key={thread[0].key} thread={thread} showInternals={showInternals} onHoverChunks={onHoverChunks}
+          onAsk={(q) => ask.ask(q)} busy={ask.busy} />}
         {state.question && (
           <div className="turn latest" ref={latest}>
             <div className="q">{state.question}</div>
             {state.standalone && <Understood text={state.standalone} />}
             <div className="a">
               <StepList state={state} />
-              <AnswerBody state={state} run={ask.run} showInternals={showInternals} resetsAt={resetsAt} onHoverChunks={onHoverChunks} onRetry={ask.retry} onSection={onSection} />
+              <AnswerBody state={state} run={ask.run} showInternals={showInternals} resetsAt={resetsAt} onHoverChunks={onHoverChunks} onRetry={ask.retry} onSection={onSection}
+                onAsk={(q) => ask.ask(q)} busy={ask.busy} />
               <HowPanel state={state} showInternals={showInternals} />
             </div>
           </div>
@@ -98,7 +101,8 @@ function Understood({ text }: { text: string }) {
 }
 
 // The earlier questions and answers of the chat, oldest first: the last MAX_SHOWN - 1 of them, and more on request.
-function Earlier({ thread, showInternals, onHoverChunks }: { thread: ThreadEntry[]; showInternals: boolean; onHoverChunks: Hover }) {
+function Earlier({ thread, showInternals, onHoverChunks, onAsk, busy }:
+  { thread: ThreadEntry[]; showInternals: boolean; onHoverChunks: Hover; onAsk?: (q: string) => void; busy?: boolean }) {
   const [limit, setLimit] = useState(MAX_SHOWN - 1);
   const hidden = Math.max(0, thread.length - limit);
   return (
@@ -108,7 +112,8 @@ function Earlier({ thread, showInternals, onHoverChunks }: { thread: ThreadEntry
           {CHAT.showEarlier(Math.min(hidden, MAX_SHOWN))}
         </button>
       )}
-      {thread.slice(hidden).map((entry) => <EarlierTurn key={entry.key} entry={entry} showInternals={showInternals} onHoverChunks={onHoverChunks} />)}
+      {thread.slice(hidden).map((entry) => <EarlierTurn key={entry.key} entry={entry} showInternals={showInternals} onHoverChunks={onHoverChunks}
+        onAsk={onAsk} busy={busy} />)}
     </section>
   );
 }
@@ -128,8 +133,8 @@ function preview(events: AskEvent[], showInternals: boolean): string {
 
 // An earlier question and its answer. Collapsed it is the question and one line of the answer, and folds no events;
 // expanded it draws the answer as it was shown (citations included), without the live parts (steps, retry).
-const EarlierTurn = memo(function EarlierTurn({ entry, showInternals, onHoverChunks }:
-  { entry: ThreadEntry; showInternals: boolean; onHoverChunks: Hover }) {
+const EarlierTurn = memo(function EarlierTurn({ entry, showInternals, onHoverChunks, onAsk, busy }:
+  { entry: ThreadEntry; showInternals: boolean; onHoverChunks: Hover; onAsk?: (q: string) => void; busy?: boolean }) {
   const [open, setOpen] = useState(false);
   const state = useMemo(() => (open ? foldEvents(entry.question, entry.events) : null), [open, entry]);
   return (
@@ -141,15 +146,16 @@ const EarlierTurn = memo(function EarlierTurn({ entry, showInternals, onHoverChu
         <span className="caret" aria-hidden="true">{open ? "\u25be" : "\u25b8"}</span>
         {!open && <span className="turn-preview">{preview(entry.events, showInternals)}</span>}
       </button>
-      {state && <div className="a"><AnswerBody state={state} run={0} showInternals={showInternals} onHoverChunks={onHoverChunks} /></div>}
+      {state && <div className="a"><AnswerBody state={state} run={0} showInternals={showInternals} onHoverChunks={onHoverChunks}
+        onAsk={onAsk} busy={busy} /></div>}
     </article>
   );
 });
 
 // The answer itself: the error, the short answer, the sections, prose or claims, and the notes under them.
-function AnswerBody({ state, run, showInternals, resetsAt, onHoverChunks, onRetry, onSection }:
+function AnswerBody({ state, run, showInternals, resetsAt, onHoverChunks, onRetry, onSection, onAsk, busy }:
   { state: AskState; run: number; showInternals: boolean; resetsAt?: string; onHoverChunks: Hover; onRetry?: () => void;
-    onSection?: (index: number | null) => void }) {
+    onSection?: (index: number | null) => void; onAsk?: (q: string) => void; busy?: boolean }) {
   const r = state.result;
   const err = state.error ? errorMessage(state.error, { showInternals, resetsAt }) : null;
   const notFound = missingParts(r?.note);
@@ -198,6 +204,7 @@ function AnswerBody({ state, run, showInternals, resetsAt, onHoverChunks, onRetr
           {r.processing!.map((b) => <li key={b.book_id}><em>{b.title}</em> {PROCESSING.leftOut}</li>)}
         </ul>
       )}
+      {r?.alternate && onAsk && <Alternate alternate={r.alternate} onAsk={onAsk} busy={busy} />}
       {state.status === "done" && state.requestId && <ReportAnswer key={state.requestId} requestId={state.requestId} />}
     </>
   );
