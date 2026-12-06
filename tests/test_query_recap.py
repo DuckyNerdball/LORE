@@ -598,3 +598,114 @@ def test_a_name_inside_a_book_title_is_not_the_questions_subject() -> None:
     assert about_a_subject("What has Captain Lark done so far?", Recap("story"), names, titles)
     assert about_a_subject("what did wren do in the voyage of captain lark", Recap("book"),
                            names, titles)
+
+
+# --- a book title that is also a name ------------------------------------------------------
+
+ASHMERE = "The Lord of Ashmere"
+
+
+@pytest.fixture
+def ashmere(config):
+    """Wanderer Road retitled "The Lord of Ashmere", whose hero is the Lord of
+    Ashmere; and Hollow Keep's title as a node made from the title (an Object)."""
+    from lore.db.kuzu_store import KuzuStore
+    conn = open_db(config.sqlite_path)
+    conn.execute("UPDATE books SET title = ? WHERE id = 'hb3'", (ASHMERE,))
+    conn.commit()
+    conn.close()
+    graph = KuzuStore(config.kuzu_dir / "graph")
+    graph.execute("MATCH (b:Book {id: 'hb3'}) SET b.title = $t", {"t": ASHMERE})
+    for entity_id, name, kind, book in (("w_lord", "the Lord of Ashmere", "Character", "hb3"),
+                                        ("h_keep", "Hollow Keep", "Object", "hb2")):
+        graph.execute("CREATE (:Entity {id: $id, name: $n, kind: $k, books: [$b], aliases: []})",
+                      {"id": entity_id, "n": name, "k": kind, "b": book})
+        graph.execute("MATCH (c:Chunk {id: $c}), (e:Entity {id: $e}) CREATE (c)-[:MENTIONS]->(e)",
+                      {"c": f"{book}:1:0", "e": entity_id})
+    graph.execute(
+        "MATCH (s:Entity {id: 'w_lord'}), (o:Entity {id: 'w_pip'}) CREATE (s)-[:REL {predicate:"
+        " 'COMMANDS', predicate_raw: 'commands', evidence: 'MARK-hb3-1 the Lord commands Pip',"
+        " confidence: 0.9, chunk_id: 'hb3:1:0', book_id: 'hb3', chapter_seq: 1, run_id: 'r'}]->(o)")
+    graph.close()
+    return config
+
+
+@pytest.mark.parametrize("question, reading", [
+    ("Catch me up on The Lord of Ashmere", "book"),
+    ("Summarize the plot of The Lord of Ashmere", "book"),
+    ("Tell me about the story of The Lord of Ashmere", "book"),
+    ("What happened in The Lord of Ashmere so far?", "book"),
+    ("remind me of the lord of ashmere", "book"),
+    ("The Lord of Ashmere since the siege", "book"),
+    ("Who is the Lord of Ashmere?", "namesake"),
+    ("who's the lord of ashmere", "namesake"),
+    ("Tell me everything about the Lord of Ashmere", "namesake"),
+    ("What has happened to the Lord of Ashmere so far?", "namesake"),
+    ("What do we know about the Lord of Ashmere?", "namesake"),
+    ("Describe the Lord of Ashmere.", "namesake"),
+    ("Is the Lord of Ashmere any good?", None),
+])
+def test_the_wording_says_whether_a_doubled_title_means_the_book_or_its_namesake(
+        question, reading) -> None:
+    from lore.query.agent import title_reading
+    assert title_reading(question) == reading
+
+
+async def test_story_wording_recaps_the_book_and_offers_its_namesake(ashmere) -> None:
+    scripted = RecapModels(Recap("book", book=ASHMERE))
+    answer, _ = await ask(ashmere, scripted, question="Catch me up on The Lord of Ashmere")
+    assert answer.template == "recap"
+    assert answer.alternate.label == (
+        "Answered about the book · Ask about the Lord of Ashmere instead")
+    assert answer.alternate.question == "Tell me everything about the Lord of Ashmere"
+
+
+async def test_subject_wording_answers_about_the_namesake_and_offers_the_book(ashmere) -> None:
+    """The decomposer says recap; the wording asks about the man, so he is the
+    subject: never a recap, and his node is a seed though it bears the title."""
+    scripted = RecapModels(Recap("story"))
+    answer, events = await ask(ashmere, scripted,
+                               question="Tell me everything about the Lord of Ashmere")
+    assert answer.template != "recap"
+    seeded = {s["id"] for e in events if e["type"] == "seeds" for s in e["entities"]}
+    assert "w_lord" in seeded
+    assert answer.alternate.label == "Answered about the Lord of Ashmere · Recap the book instead"
+    assert answer.alternate.question == "Catch me up on The Lord of Ashmere"
+
+
+async def test_the_alternates_question_routes_to_the_other_reading(ashmere) -> None:
+    recapped, _ = await ask(ashmere, RecapModels(Recap("story")),
+                            question="Catch me up on The Lord of Ashmere")
+    back, _ = await ask(ashmere, RecapModels(Recap("story")), question=recapped.alternate.question)
+    assert recapped.template == "recap" and back.template != "recap"
+    assert back.alternate.question == "Catch me up on The Lord of Ashmere"
+
+
+@pytest.mark.parametrize("question", ["Recap Hollow Gate.", "Tell me everything about Hollow Keep",
+                                      QUESTION])
+async def test_a_title_that_is_no_ones_name_has_no_alternate(ashmere, question) -> None:
+    """Hollow Gate names no node; Hollow Keep's node is the title itself (an
+    Object), no namesake."""
+    answer, _ = await ask(ashmere, RecapModels(Recap("story")), question=question)
+    assert answer.alternate is None
+
+
+async def test_the_alternate_reaches_the_api_and_is_absent_without_one(ashmere) -> None:
+    from lore.mcp import tools
+    result = await tools.lore_search(ashmere, "Catch me up on The Lord of Ashmere",
+                                     models=RecapModels(Recap("story")).models(), world=HOLLOW)
+    assert result["alternate"] == {
+        "label": "Answered about the book · Ask about the Lord of Ashmere instead",
+        "question": "Tell me everything about the Lord of Ashmere"}
+    result = await tools.lore_search(ashmere, QUESTION, models=RecapModels(Recap("story")).models(),
+                                     world=HOLLOW)
+    assert "alternate" not in result
+
+
+def test_a_title_doubles_as_a_name_with_or_without_its_article() -> None:
+    from lore.query.seed import NameIndex
+    names = NameIndex.from_rows([("a", "Lord of Ashmere", []), ("b", "Wren", ["The Grey Wren"])])
+    assert names.ids_named("The Lord of Ashmere") == ("a",)
+    assert names.ids_named("the grey wren") == ("b",)
+    assert names.ids_named("Grey Wren") == ("b",)
+    assert names.ids_named("The Voyage of Wren") == ()

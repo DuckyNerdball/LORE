@@ -1210,6 +1210,8 @@ async def lore_search(config: LoreConfig, query: str,
                 del out["processing"]  # present only when a book in scope is still processing
             if out.get("coverage") is None:
                 del out["coverage"]  # present only on an answer with prose (write.answer_coverage)
+            if out.get("alternate") is None:
+                del out["alternate"]  # present only when a title doubles as a name
             if answer.standalone:  # present only when a follow-up was rewritten
                 out["standalone"] = answer.standalone
             return out

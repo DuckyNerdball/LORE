@@ -232,6 +232,16 @@ class ProcessingBook:
 
 
 @dataclass(frozen=True)
+class Alternate:
+    """The other reading of a question whose book title is also a name in the
+    story (agent.title_reading): `label` says how it was answered and offers
+    the other way; `question` asks it that way, worded so it routes there."""
+
+    label: str
+    question: str
+
+
+@dataclass(frozen=True)
 class Answer:
     """`mode` keeps the spec's four outcomes distinct and testable.
 
@@ -305,3 +315,7 @@ class Answer:
     # A follow-up's question rewritten to stand alone (decompose.FOLLOWUPS),
     # when it differs from the question as typed. None otherwise.
     standalone: str | None = None
+    # The question named a book whose title is also a character's or place's
+    # name: the other reading (the book or the namesake), one click away.
+    # None otherwise.
+    alternate: Alternate | None = None

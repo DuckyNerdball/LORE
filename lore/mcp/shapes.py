@@ -135,6 +135,14 @@ class ProcessingOut(BaseModel):
     resumable_at: str | None
 
 
+class AlternateOut(BaseModel):
+    """The other reading of a question whose book title is also a name
+    (lore.query.models.Alternate): `label` says how it was answered and offers
+    the other way; `question` asks it that way."""
+    label: str
+    question: str
+
+
 class SearchResult(BaseModel):
     answer: str
     mode: str
@@ -174,6 +182,10 @@ class SearchResult(BaseModel):
     # The share of the answer's kept claims its shown prose cites
     # (write.answer_coverage); None for an answer shown as its claim list.
     coverage: float | None = None
+    # The question named a book whose title is also a name in the story: the
+    # other reading (the book, or its namesake), to ask with one click.
+    # lore_search leaves it out otherwise.
+    alternate: AlternateOut | None = None
 
 
 class ChunkHit(BaseModel):
@@ -332,6 +344,8 @@ def to_search_result(answer: Answer, titles: dict[str, str]) -> SearchResult:
         ahead=answer.ahead,
         processing=[ProcessingOut(**dataclasses.asdict(b)) for b in answer.processing],
         coverage=answer_coverage(answer),
+        alternate=(AlternateOut(label=answer.alternate.label, question=answer.alternate.question)
+                   if answer.alternate is not None else None),
     )
 
 

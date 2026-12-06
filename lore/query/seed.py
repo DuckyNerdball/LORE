@@ -289,6 +289,19 @@ class NameIndex:
         return cls(phrases={k: tuple(sorted(v)) for k, v in phrases.items()},
                    longest=max((len(k) for k in phrases), default=0))
 
+    def ids_named(self, phrase: str) -> tuple[str, ...]:
+        """The entity ids whose name or alias is the whole of `phrase`, or of
+        `phrase` without its leading article: "The Lord of Ashmere" is the
+        name "the Lord of Ashmere" or "Lord of Ashmere"."""
+        tokens = tuple(_TOKEN.findall(phrase.lower()))
+        while tokens:
+            if tokens in self.phrases:
+                return self.phrases[tokens]
+            if tokens[0] not in _ARTICLES:
+                break
+            tokens = tokens[1:]
+        return ()
+
 
 def load_name_index(kuzu: _Kuzu, book_ids: Collection[str] | None = None) -> NameIndex:
     """Every entity's name and aliases, in ONE read. Call once per question.
