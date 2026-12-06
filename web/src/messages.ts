@@ -103,6 +103,12 @@ export const PROCESSING = {
   askCount: (done: number, total: number) => `${done.toLocaleString("en")}/${total.toLocaleString("en")}`,
 };
 
+// A question naming a book whose title is also a name in the story: the other reading, one click away.
+export const ALTERNATE = {
+  noteLabel: "Another reading of this question",
+  separator: " \u00b7 ",
+};
+
 export const POSITION = {
   label: "Reading progress",
   heading: (world: string) => `Your progress \u00b7 ${world}`,

@@ -46,7 +46,11 @@ export interface SearchResult { answer: string; mode: string; template: string |
   // True when the reading position held the answer back: the books further on answer it, what has been read does not.
   ahead?: boolean;
   // Present only when books in the question's scope are still being processed (not searchable yet).
-  processing?: ProcessingBook[] }
+  processing?: ProcessingBook[];
+  // Present only when the question named a book whose title is also a name in the story: the other reading.
+  alternate?: AlternateReading }
+// `label`: "<how it was answered> · <the other way>"; `question`: the other way, worded to route there.
+export interface AlternateReading { label: string; question: string }
 // A book in scope that can't be searched yet (lore/query/models.py ProcessingBook): its job's stage and state
 // ("not_started" with no job), the stage's counts, and when it continues on its own (ISO, UTC).
 export interface ProcessingBook { book_id: string; title: string; stage: string | null;

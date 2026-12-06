@@ -482,6 +482,8 @@ details.evidence{margin-top:8px;border-top:1px solid var(--line);padding-top:6px
 .spoiler-toggle.on{color:var(--warn);font-weight:600}
 .spoiler-hint{flex-basis:100%;color:var(--warn)}
 .position-note{font-size:12px;color:var(--muted);margin:0;border-left:3px solid var(--accent);padding:2px 10px}
+.alternate-note{font-size:12px;color:var(--muted);margin:0}
+.alternate-note .linkbtn:disabled{color:var(--muted);cursor:default}
 /* A book still being processed: the ask box warns (never blocks), and an answer lists what it could not search. */
 .ask-pending{flex-basis:100%;margin:4px 0 0;font-size:12px;color:var(--muted)}
 .processing-note{margin:0}
