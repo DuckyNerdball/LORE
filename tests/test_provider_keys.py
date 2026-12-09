@@ -149,6 +149,18 @@ def test_the_first_key_becomes_active_and_switching_needs_a_key(sessions):
         svc.choose("bob", "anthropic", "claude-sonnet-4-6")
 
 
+def test_a_working_key_replaces_an_active_key_the_provider_refused(sessions):
+    svc = service(sessions)
+    svc.save("alice", CLAUDE_KEY, "anthropic")
+    svc.mark_rejected("alice", "anthropic")  # e.g. the key expired
+    svc.save("alice", FAKE_KEY)  # a working Gemini key, pasted to carry on
+    assert svc.active_provider("alice") == "gemini"
+    # a healthy active key is never switched away from by saving another
+    svc.save("bob", CLAUDE_KEY, "anthropic")
+    svc.save("bob", FAKE_KEY)
+    assert svc.active_provider("bob") == "anthropic"
+
+
 def test_removing_the_active_key_moves_to_another_connected_one(sessions):
     svc = service(sessions)
     svc.save("alice", CLAUDE_KEY, "anthropic")

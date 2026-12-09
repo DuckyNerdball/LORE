@@ -527,8 +527,9 @@ class KeyService:
 
         A key that could not be checked (quota, overload, network) is stored
         with `last_error = unchecked`: the next real request tells. The first
-        key a user saves, or a key for a provider when the active one has no
-        key, becomes the active provider. Saving a working key wakes the
+        key a user saves, a key for a provider when the active one has no
+        key, or a working key when the active provider's key was refused
+        (ERR_REJECTED), becomes the active provider. Saving a working key wakes the
         user's paused jobs.
         """
         if provider not in PROVIDERS:
@@ -556,7 +557,12 @@ class KeyService:
             user = db.get(User, user_id)
             if user is not None:
                 current = db.get(ApiKey, (user_id, user.active_provider or GEMINI))
-                if current is None or current is row:
+                # The active provider's key was refused: a key that works now
+                # takes over, or the reader is sent back to paste a key forever.
+                broken = (current is not None and current is not row
+                          and current.last_error == ERR_REJECTED
+                          and result.status == CHECK_OK)
+                if current is None or current is row or broken:
                     user.active_provider = provider
             db.flush()
             queue.resume_user(db, user_id)  # commits
