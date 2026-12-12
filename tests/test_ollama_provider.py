@@ -177,13 +177,15 @@ async def test_embed_uses_an_openai_compatible_server_when_set(monkeypatch) -> N
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         return httpx.Response(200, json={"data": [
-            {"index": 1, "embedding": [2.0] * 768}, {"index": 0, "embedding": [1.0] * 768}]})
+            {"index": 1, "embedding": [0.0, 1.0] + [0.0] * 766},
+            {"index": 0, "embedding": [1.0] + [0.0] * 767}]})
 
     provider = OllamaProvider(OllamaConfig(embed_base_url="http://gw/v1"))
     provider._embed_client = httpx.AsyncClient(
         transport=httpx.MockTransport(handler), base_url="http://gw/v1",
         headers=provider._embed_client.headers)
-    assert await provider.embed(["a", "b"], model="m") == [[1.0] * 768, [2.0] * 768]
+    assert await provider.embed(["a", "b"], model="m") == [
+        [1.0] + [0.0] * 767, [0.0, 1.0] + [0.0] * 766]
     request = seen[0]
     assert request.url == "http://gw/v1/embeddings"
     assert request.headers["authorization"] == "Bearer sk-test"
@@ -220,14 +222,53 @@ async def test_embed_asks_in_batches_and_retries_a_timed_out_batch_once() -> Non
         if len(sizes) == 2 and timeouts["left"]:
             timeouts["left"] -= 1
             raise httpx.ReadTimeout("slow", request=request)
-        return httpx.Response(200, json={"embeddings": [[float(len(t))] * 768 for t in texts]})
+        return httpx.Response(200, json={"embeddings": [
+            [float(len(t)), 1.0] + [0.0] * 766 for t in texts]})
 
     provider = OllamaProvider(OllamaConfig())
     provider._client = httpx.AsyncClient(transport=httpx.MockTransport(handler),
                                          base_url="http://ollama")
     texts = [f"t{i}" * (i % 3 + 1) for i in range(ollama_mod.EMBED_BATCH * 2 + 5)]
     vectors = await provider.embed(texts, model="m")
-    assert [v[0] for v in vectors] == [float(len(t)) for t in texts]   # in order
+    assert [round(v[0] / v[1], 6) for v in vectors] == [float(len(t)) for t in texts]  # in order
     assert max(sizes) <= ollama_mod.EMBED_BATCH
     assert len(sizes) == 4          # 3 batches, the second asked twice
+    await provider.aclose()
+
+
+def _norm(vector: list[float]) -> float:
+    return sum(x * x for x in vector) ** 0.5
+
+
+@pytest.mark.asyncio
+async def test_embed_normalizes_an_openai_compatible_servers_raw_vectors() -> None:
+    """llama.cpp's /v1/embeddings may send vectors that are not unit length;
+    every score in LORE assumes they are, so `embed` scales them to 1 and
+    keeps their direction. `embed_raw` (lore doctor) keeps what was sent."""
+    raw = [[3.0, 4.0] + [0.0] * 766, [0.5] * 768]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"object": "list", "model": "nomic-embed-text-v1", "data": [
+            {"object": "embedding", "index": i, "embedding": v} for i, v in enumerate(raw)]})
+
+    provider = OllamaProvider(OllamaConfig(embed_base_url="http://llama/v1"))
+    provider._embed_client = httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), base_url="http://llama/v1")
+    vectors = await provider.embed(["who is vin", "a passage"], model="nomic-embed-text-v1")
+    assert [round(_norm(v), 6) for v in vectors] == [1.0, 1.0]
+    assert vectors[0][:2] == pytest.approx([0.6, 0.8])
+    assert vectors[1][0] == pytest.approx(1 / 768 ** 0.5)
+    assert await provider.embed_raw(["x", "y"], model="m") == raw
+    await provider.aclose()
+
+
+@pytest.mark.asyncio
+async def test_embed_normalizes_ollama_vectors_and_keeps_a_zero_vector() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"embeddings": [[0.0, 2.0] + [0.0] * 766, [0.0] * 768]})
+
+    provider = _provider_with(handler)
+    unit, zero = await provider.embed(["a", "b"], model="m")
+    assert unit == [0.0, 1.0] + [0.0] * 766
+    assert zero == [0.0] * 768      # cannot be scaled; matches nothing instead of raising
     await provider.aclose()

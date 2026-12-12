@@ -37,9 +37,9 @@ def relevance(question_vector: list[float],
               chunk_vectors: dict[str, list[float]]) -> dict[str, float]:
     """chunk_id -> cosine similarity to the question, as a plain dot product.
 
-    Both sides are unit-normalised nomic vectors (measured |v| = 1.0000 on
-    the live index, see seed.py), so the dot product IS the cosine; no
-    re-normalisation is done. A chunk with no stored vector is simply
+    Both sides are unit vectors (LORE normalizes every embedding it gets and
+    every one it stores, see lore/db/unit_vectors.py), so the dot product IS
+    the cosine; no re-normalisation is done here. A chunk with no stored vector is simply
     absent, and `assemble` ranks an absent chunk last.
     """
     return {

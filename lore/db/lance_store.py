@@ -1,10 +1,15 @@
 """Embedded LanceDB vector store. EMBED_DIM matches nomic-embed-text-v1.5."""
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import lancedb
 import pyarrow as pa
+
+from lore.db.unit_vectors import normalize_library, unit_rows
+
+log = logging.getLogger(__name__)
 
 EMBED_DIM = 768
 
@@ -62,12 +67,20 @@ class LanceStore:
             self._db.create_table("beats", schema=_BEATS_SCHEMA)
         if "codex" not in existing:
             self._db.create_table("codex", schema=_CODEX_SCHEMA)
+        # Vectors stored before LORE normalized every embedding (from a
+        # server that does not) are scaled to unit length here, once per
+        # process and library; see lore/db/unit_vectors.py. A failure is
+        # logged and retried on the next open, never a failed open.
+        try:
+            normalize_library(self._db, path)
+        except Exception:  # noqa: BLE001
+            log.exception("%s: normalizing stored vectors failed", path)
 
     def table_names(self) -> set[str]:
         return set(self._db.list_tables().tables)
 
     def add_chunks(self, rows: list[dict]) -> None:
-        self._db.open_table("chunks").add(rows)
+        self._db.open_table("chunks").add(unit_rows(rows))
 
     def search_chunks(self, vector: list[float], limit: int = 5) -> list[dict]:
         table = self._db.open_table("chunks")
@@ -204,7 +217,7 @@ class LanceStore:
         if not rows:
             return
         self.delete_beats([r["id"] for r in rows])
-        self._db.open_table("beats").add(rows)
+        self._db.open_table("beats").add(unit_rows(rows))
 
     def delete_beats(self, beat_ids: list[str]) -> None:
         if beat_ids:
@@ -233,7 +246,7 @@ class LanceStore:
         if not rows:
             return
         self.delete_codex([r["id"] for r in rows])
-        self._db.open_table("codex").add(rows)
+        self._db.open_table("codex").add(unit_rows(rows))
 
     def delete_codex(self, statement_ids: list[str]) -> None:
         if statement_ids:

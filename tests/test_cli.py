@@ -29,11 +29,13 @@ class _Tags:
         return {"models": [{"name": n} for n in self._names]}
 
 
-def _doctor(*pulled: str):
+def _doctor(*pulled: str, raw: list[float] | None = None):
     with patch("lore.cli.OllamaProvider") as ollama_cls, \
             patch("httpx.get", return_value=_Tags(*pulled)):
         ollama_cls.return_value.healthy = AsyncMock(return_value=True)
         ollama_cls.return_value.aclose = AsyncMock()
+        ollama_cls.return_value.embed_raw = AsyncMock(
+            return_value=[raw if raw is not None else [0.6, 0.8]])
         return runner.invoke(app, ["doctor"])
 
 
@@ -42,9 +44,21 @@ def test_doctor_all_healthy(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)  # defaults; no lore.toml
     result = _doctor("nomic-embed-text:latest", "qwen2.5:3b-instruct-q4_K_M")
     assert result.exit_code == 0, result.output
-    for check in ("config", "sqlite", "kuzu", "lancedb", "ollama", "embeddings", "model"):
+    for check in ("config", "sqlite", "kuzu", "lancedb", "ollama", "embeddings",
+                  "embedding norm", "model"):
         assert f"[ ok ] {check}" in result.output
     assert "kaggle" not in result.output.lower()
+
+
+def test_doctor_warns_when_the_server_does_not_normalize(tmp_path: Path, monkeypatch) -> None:
+    """A raw norm far from 1 is named with its server, as a warning: LORE
+    normalizes, so the check does not fail."""
+    monkeypatch.setenv("LORE_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.chdir(tmp_path)
+    result = _doctor("nomic-embed-text:latest", "qwen2.5:3b-instruct-q4_K_M", raw=[3.0, 4.0])
+    assert result.exit_code == 0, result.output
+    assert "[warn] embedding norm" in result.output
+    assert "length 5" in result.output and "http://" in result.output
 
 
 def test_doctor_fails_when_ollama_down(tmp_path: Path, monkeypatch) -> None:
