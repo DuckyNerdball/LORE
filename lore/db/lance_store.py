@@ -257,5 +257,16 @@ class LanceStore:
             .to_list()
         )
 
+    def count_chunks(self, book_id: str) -> int:
+        """How many chunk rows (vectors) the book has."""
+        escaped = book_id.replace("'", "''")
+        return self._db.open_table("chunks").count_rows(f"book_id = '{escaped}'")
+
+    def sample_chunk_vectors(self, limit: int = 3) -> list[tuple[str, list[float]]]:
+        """(chunk_id, vector) of a few stored chunks, for `lore diagnose`."""
+        rows = (self._db.open_table("chunks").search()
+                .select(["chunk_id", "vector"]).limit(limit).to_list())
+        return [(r["chunk_id"], list(r["vector"])) for r in rows]
+
     def count(self, table: str) -> int:
         return self._db.open_table(table).count_rows()

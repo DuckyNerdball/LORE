@@ -454,6 +454,34 @@ internet at first start). Pull it again:
 docker compose run --rm models
 ```
 
+**Answers say "the books don't contain enough" (the log shows 0 passages, no
+starting entities), though the books are processed.** The question found
+nothing near it. Ask LORE why, with no model call and without printing any key:
+
+```bash
+docker compose exec lore lore diagnose "who is vin"
+# a second user's library: lore diagnose --user them@example.com "who is vin"
+```
+
+It prints the settings in effect, each book's stored vectors, the reading
+position, and the nearest passages to your question with the relevance floor,
+then one verdict per world: no chunks, all below the floor, removed by the
+reading position, or OK. The usual causes:
+- **Your `.env` settings never reached the containers** (the embedding or model
+  address shows as unset, or `embeddings: Ollama at http://ollama:11434` when
+  you set `LORE_EMBED_BASE_URL`). Releases before this one did not pass
+  `LORE_EMBED_BASE_URL`, `LORE_EMBED_MODEL`, `LORE_LLM_BASE_URL` and
+  `LORE_LLM_MODEL` on. After upgrading, run `docker compose up -d` so the
+  containers are recreated with the new `docker-compose.yml`; `docker compose
+  restart` is not enough, it keeps the old environment.
+- **The books were embedded by another model than the question.** The stored
+  vectors and the question vector must come from the same model; if the
+  dimensions differ, or the best scores sit well under the floor for questions
+  you know the books answer, add the books again with the embedding settings
+  you now use.
+- **A reading position hides what the question is about.** Turn it off for the
+  world in the Library panel.
+
 **Test connection fails for a local model.**
 - "Couldn't reach a server": is `llama-server` running with `--host 0.0.0.0`?
   From the container: `docker compose exec lore python -c "import urllib.request as u;
