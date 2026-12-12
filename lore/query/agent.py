@@ -480,6 +480,7 @@ def _scoped_candidates(lance, conn: sqlite3.Connection, part: str,
 
 def _cosine(row: dict) -> float:
     # Squared L2 on unit vectors -> cosine; a row with no distance is farthest.
+    # Unit because LORE normalizes every embedding (lore/db/unit_vectors.py).
     return 1 - float(row.get("_distance", float("inf"))) / 2
 
 

@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from lore.config import OllamaConfig
 from lore.db.lance_store import EMBED_DIM
+from lore.db.unit_vectors import unit
 from lore.extract.schemas import MAX_OUTPUT_TOKENS
 from lore.inference.base import ProviderOutputError
 
@@ -87,6 +88,19 @@ class OllamaProvider:
         return vectors
 
     async def _embed_batch(self, texts: list[str], model: str) -> list[list[float]]:
+        """The one place vectors come back from an embedding server, so the
+        one place they are made unit length. Every score in LORE reads a
+        unit vector (LanceDB's squared L2 turned into a cosine by
+        `1 - d/2`, and dot products as cosines; see lore/db/unit_vectors.py).
+        Ollama's /api/embed normalizes, an OpenAI-compatible server such as
+        llama.cpp may not, and raw vectors scored every passage under the
+        relevance floor: every question found nothing."""
+        return [unit(v) for v in await self.embed_raw(texts, model)]
+
+    async def embed_raw(self, texts: list[str], model: str) -> list[list[float]]:
+        """The vectors exactly as the server sent them, one request. Only
+        `lore doctor` wants these, to tell whether the server normalizes;
+        everything else goes through `embed`."""
         if self._embed_client is not None:
             # The stores' vectors are EMBED_DIM wide; a Matryoshka model
             # truncates to it on the server.
