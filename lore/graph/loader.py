@@ -89,6 +89,7 @@ from lore import worlds
 from lore.config import LoreConfig
 from lore.db.kuzu_store import KuzuStore
 from lore.db.lance_store import LanceStore
+from lore.db.unit_vectors import unit
 from lore.graph.artifacts import completed_unit_dirs, read_embeddings, read_triplets
 from lore.ingest.models import chunk_story_key
 from lore.ingest.registry import chunks_for_book
@@ -944,7 +945,10 @@ async def load_book(
             " mix two extractions into one graph. Delete this book's stale"
             " `extract_unit` job rows (and their directories) and re-extract."
         )
-    embeddings = {row["chunk_id"]: list(row["vector"]) for row in embedding_rows}
+    # Unit length like everything in the vector store: an extraction saved
+    # before LORE normalized embeddings holds the server's raw vectors, and
+    # mixing those with stored (normalized) ones skews every merged centroid.
+    embeddings = {row["chunk_id"]: unit(list(row["vector"])) for row in embedding_rows}
     chunks = chunks_for_book(conn, book_id)
     chapter_of = {chunk.id: chunk.chapter_seq for chunk in chunks}
     # Front and back matter (lore/ingest/matter.py) is no story: what its

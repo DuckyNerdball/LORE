@@ -203,7 +203,10 @@ def _write_unit(config, book_id, triplet_rows, chunk_ids, firsts=None):
         pa.Table.from_pylist(
             [
                 {"chunk_id": cid,
-                 "vector": [first] + [0.0] * (EMBED_DIM - 1),
+                 # Unit length, as every stored embedding is, and a distinct
+                 # direction per value: first component = first / 100.
+                 "vector": [first / 100, (1 - (first / 100) ** 2) ** 0.5]
+                           + [0.0] * (EMBED_DIM - 2),
                  "embed_model": "e"}
                 for cid, first in zip(chunk_ids, firsts)
             ],
@@ -371,7 +374,7 @@ async def test_probe_entity_across_two_chapters(tmp_path: Path) -> None:
     table = lancedb.connect(str(config.lancedb_dir)).open_table("entities")
     vectors = {r["entity_id"]: list(r["vector"]) for r in table.to_arrow().to_pylist()}
     # chunk vectors are [1,0...] and [2,0...]; the centroid covers both.
-    assert vectors[ana[0]][0] == pytest.approx(1.5)
+    assert vectors[ana[0]][0] == pytest.approx(0.015)
     conn.close(); kuzu.close()
 
 
@@ -828,7 +831,7 @@ def _shared_nodes(kuzu) -> list[tuple]:
 
 
 async def _load_two_shared_merged(tmp_path: Path, order: list[str]):
-    """A's chunk vector is 10.0, B's is 20.0, and the name is distinctive."""
+    """A's chunk vector starts 0.10, B's 0.20, and the name is distinctive."""
     config, conn, kuzu, lance = _env(tmp_path)
     a = [_chunk(BOOK, 1, 0)]
     _add_book(config, conn, BOOK, a, [
@@ -856,9 +859,9 @@ async def test_merged_entity_centroid_is_the_true_mean(
     assert len(shared) == 1
     assert shared[0][1] == tuple(sorted((BOOK, BOOK_B)))
     vectors = _entity_vectors(config)
-    # 10.0 from book A's chunk, 20.0 from book B's — the mean is 15.0, and
+    # 0.10 from book A's chunk, 0.20 from book B's — the mean is 0.15, and
     # it must not depend on which book was loaded last.
-    assert vectors[shared[0][0]][0] == pytest.approx(15.0)
+    assert vectors[shared[0][0]][0] == pytest.approx(0.15)
     conn.close(); kuzu.close()
 
 
@@ -873,7 +876,7 @@ async def test_merged_centroid_survives_a_reload_of_either_book(
     spy = _AdjudicateSpy(True)
     for book in (BOOK, BOOK_B, BOOK, BOOK_B):
         await load_book(config, conn, kuzu, lance, book, _embed, spy)
-        assert _entity_vectors(config)[shared][0] == pytest.approx(15.0)
+        assert _entity_vectors(config)[shared][0] == pytest.approx(0.15)
     assert spy.calls == []  # both books already own the node
     conn.close(); kuzu.close()
 
@@ -931,7 +934,7 @@ async def test_shared_entity_survives_reload_with_this_book_removed(
     await load_book(config, conn, kuzu, lance, BOOK, _embed, spy)
     await load_book(config, conn, kuzu, lance, BOOK_B, _embed, spy)
     shared = _shared_nodes(kuzu)[0][0]
-    assert _entity_vectors(config)[shared][0] == pytest.approx(15.0)
+    assert _entity_vectors(config)[shared][0] == pytest.approx(0.15)
 
     # Re-extract book A without the shared character.
     _write_unit(config, BOOK, a_rows[1:], [c.id for c in a], firsts=[10.0, 30.0])
@@ -945,7 +948,7 @@ async def test_shared_entity_survives_reload_with_this_book_removed(
     assert len(kept) == 1                        # retained, not deleted
     assert kept[0][2] == (BOOK_B,)               # this book removed from books
     # Recomputed over book B's chunk alone.
-    assert _entity_vectors(config)[shared][0] == pytest.approx(20.0)
+    assert _entity_vectors(config)[shared][0] == pytest.approx(0.20)
     conn.close(); kuzu.close()
 
 
