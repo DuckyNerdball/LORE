@@ -190,3 +190,13 @@ def test_a_book_that_finishes_clears_its_retries(conn, config) -> None:
     stage.error = None
     job = run_book(conn, config, "b1", [stage], now=job.resumable_at)
     assert job.state == jobs.DONE and job.retries == 0
+
+
+def test_a_stop_message_names_the_provider_that_failed():
+    from lore.inference.providers.base import ProviderOutputLimitError
+    from lore.orchestrator.local import _who
+    from lore.inference.gemini import GeminiError
+
+    assert _who(ProviderOutputLimitError("x", provider="openai_compatible")) == "The local model"
+    assert _who(ProviderOutputLimitError("x", provider="anthropic")) == "Claude"
+    assert _who(GeminiError("x")) == "Gemini"

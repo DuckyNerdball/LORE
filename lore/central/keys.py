@@ -46,6 +46,7 @@ from lore.central.models import PAUSED, ApiKey, Job, ServerSetting, Usage, User
 from lore.inference.key_scope import KeyRequired
 from lore.inference.providers import roles
 from lore.inference.providers.base import (
+    REASONING_CHOICES,
     ANTHROPIC, GEMINI, LABELS, OPENAI, OPENAI_COMPATIBLE, PROVIDERS,
 )
 
@@ -358,6 +359,7 @@ class Credentials:
     # (the user has no key of their own), with a local model's address.
     source: str = "user"
     base_url: str | None = None
+    reasoning: str | None = None  # a local model's reasoning setting (providers.reasoning)
 
 
 def _env_server_value() -> dict | None:
@@ -371,7 +373,11 @@ def _env_server_value() -> dict | None:
         log.warning("ignoring LORE_LLM_BASE_URL/LORE_LLM_MODEL: both are needed,"
                     " and the address starts with http:// or https://")
         return None
-    return {"provider": OPENAI_COMPATIBLE, "base_url": base_url, "model": model}
+    value = {"provider": OPENAI_COMPATIBLE, "base_url": base_url, "model": model}
+    reasoning = os.environ.get("LORE_LLM_REASONING", "").strip().lower()
+    if reasoning in REASONING_CHOICES:
+        value["reasoning"] = reasoning
+    return value
 
 
 def _iso(moment: datetime | None) -> str | None:
@@ -887,8 +893,8 @@ class KeyService:
                     if self._row(db, user_id) is not None:
                         return True
                     now = self._server_credentials(db)
-                return now is None or (now.provider, now.model, now.base_url) != (
-                    creds.provider, creds.model, creds.base_url)
+                return now is None or (now.provider, now.model, now.base_url, now.reasoning) != (
+                    creds.provider, creds.model, creds.base_url, creds.reasoning)
             return self.switched_from(user_id, creds.provider)
 
         gemini = creds.provider == GEMINI
@@ -901,7 +907,7 @@ class KeyService:
                         over_cap=lambda: self.over_cap(user_id),
                         paid_tier=paid, on_refusal=refusal if gemini else None,
                         on_credit=credit if gemini else None, changed=changed,
-                        base_url=creds.base_url)
+                        base_url=creds.base_url, reasoning=creds.reasoning)
 
     # --- the server's provider for everyone (self-host mode) ----------------
 
@@ -933,7 +939,8 @@ class KeyService:
         elif provider == ANTHROPIC and value.get("model") not in roles.ANTHROPIC_MODELS:
             value = {**value, "model": roles.ANTHROPIC_DEFAULT}
         return Credentials(provider, key or "", value.get("model"), value.get("fast_model"),
-                           source="server", base_url=value.get("base_url"))
+                           source="server", base_url=value.get("base_url"),
+                           reasoning=value.get("reasoning"))
 
     def server_provider(self) -> dict | None:
         """The admin's provider for everyone, as the admin page shows it
@@ -945,7 +952,8 @@ class KeyService:
             value, updated = dict(row.value), row.updated_at
         return {"provider": value["provider"], "label": LABELS.get(value["provider"]),
                 "model": value.get("model"), "fast_model": value.get("fast_model"),
-                "base_url": value.get("base_url"), "has_key": bool(value.get("sealed")),
+                "base_url": value.get("base_url"),
+                "reasoning": value.get("reasoning") or "auto", "has_key": bool(value.get("sealed")),
                 "key_from_env": self._env_key_in_use(value),
                 "last4": value.get("last4"), "models": list(value.get("models") or []),
                 "updated_at": _iso(updated)}
@@ -960,7 +968,7 @@ class KeyService:
     def set_server_provider(self, admin_id: str | None, provider: str, *,
                             key: str | None = None, model: str | None = None,
                             fast_model: str | None = None, base_url: str | None = None,
-                            clear_key: bool = False) -> dict:
+                            reasoning: str | None = None, clear_key: bool = False) -> dict:
         """Save the provider for everyone (self-host mode; the caller has
         checked the admin). A cloud provider needs a key (kept from before
         when it is the same provider and none is given), checked once like a
@@ -992,8 +1000,11 @@ class KeyService:
             if not model:
                 raise ServerProviderError("Name the model, as the server knows it.")
             base_url = url
+            if reasoning not in (None, "auto", *REASONING_CHOICES):
+                raise ServerProviderError("Reasoning is off, low or default.")
         else:
             base_url = None
+            reasoning = None
             if key is not None:
                 key = normalize_key(key, provider)  # KeyFormatError: never echoed
                 result = self._check(provider, key)
@@ -1020,6 +1031,8 @@ class KeyService:
             last4 = key[-4:]
         value = {"provider": provider, "model": model, "fast_model": fast_model,
                  "base_url": base_url, "sealed": sealed, "last4": last4, "models": models}
+        if reasoning and reasoning != "auto":
+            value["reasoning"] = reasoning
         now = self._now()
         with self.sessions() as db:
             row = db.get(ServerSetting, SERVER_SETTING)

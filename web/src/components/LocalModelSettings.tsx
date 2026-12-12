@@ -12,6 +12,7 @@ export function LocalModelSettings() {
   const [address, setAddress] = useState("");
   const [model, setModel] = useState("");
   const [key, setKey] = useState("");
+  const [reasoning, setReasoning] = useState("auto");
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState<LocalModelTest | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,11 +24,12 @@ export function LocalModelSettings() {
     const fromFile = next.file.provider === "openai_compatible" ? next.file : null;
     setAddress(next.saved?.base_url || fromFile?.base_url || next.default_base_url);
     setModel(next.saved?.model || fromFile?.model || "");
+    setReasoning(next.saved?.reasoning || fromFile?.reasoning || "auto");
   };
   useEffect(() => { localModelApi.get().then((r) => { if (!isError(r) && r.active) show(r); }); }, []);
   if (!state) return null;
 
-  const body = () => ({ base_url: address.trim(), model: model.trim(), ...(key.trim() ? { key: key.trim() } : {}) });
+  const body = () => ({ base_url: address.trim(), model: model.trim(), reasoning, ...(key.trim() ? { key: key.trim() } : {}) });
   const test = async () => {
     setTesting(true); setTested(null); setProblem(""); setNotice("");
     const r = await localModelApi.test(body());
@@ -46,7 +48,7 @@ export function LocalModelSettings() {
     setNotice(LOCAL_MODEL.saved);
   };
   const clearKey = async () => {
-    const r = await localModelApi.save({ base_url: address.trim(), model: model.trim(), clear_key: true });
+    const r = await localModelApi.save({ base_url: address.trim(), model: model.trim(), reasoning, clear_key: true });
     if (!isError(r)) show(r);
   };
   const remove = async () => {
@@ -79,6 +81,12 @@ export function LocalModelSettings() {
             onChange={(e) => { setModel(e.target.value); setTested(null); }} />
         </label>
         <p className="hint">{LOCAL_MODEL.modelHint}</p>
+        <label>{LOCAL_MODEL.reasoningLabel}
+          <select name="local-reasoning" value={reasoning} onChange={(e) => { setReasoning(e.target.value); setTested(null); }}>
+            {Object.entries(LOCAL_MODEL.reasoningChoices).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </label>
+        <p className="hint">{LOCAL_MODEL.reasoningHint}</p>
         <label>{LOCAL_MODEL.keyLabel}
           <input type="password" name="local-key" autoComplete="off" spellCheck={false} value={key}
             placeholder={LOCAL_MODEL.keyPlaceholder} onChange={(e) => setKey(e.target.value)} />

@@ -21,6 +21,19 @@ the OpenAI provider uses, so this is plain HTTP (httpx), not the SDK.
 - Temperature 0 (merge decisions must not be samples). `max_tokens` from
   `[lore.llm] max_output_tokens` (default 8192; 0 sends none): measured on a
   local 3B, a structured reply can repeat itself until the context is full.
+- Reasoning (`[lore.llm] reasoning`, LORE_LLM_REASONING, the admin page):
+  "off", "low" or "default" (send nothing). A thinking model spends its
+  output cap on reasoning and stops at `finish_reason: length` (issue #57), so
+  the unset ("auto") value is "off" on OpenRouter and "default" elsewhere.
+  OpenRouter takes `"reasoning": {"enabled": false}` / `{"effort": "low"}`;
+  other servers get OpenAI's `reasoning_effort` ("none" / "low"), the field
+  most OpenAI-compatible servers know and the rest ignore. A server that
+  refuses it (HTTP 400/422 naming "reasoning") is asked once more without it,
+  and remembered for that address for the rest of the process.
+- A reply cut off at the cap (`finish_reason: length`) is asked again ONCE
+  with double the cap (at most 32768), never the identical request; cut off
+  again, it is a ProviderOutputLimitError (not retried or skipped by callers)
+  telling the reader to turn reasoning off or raise `max_output_tokens`.
 - Usage: the reply's `usage` tokens when the server returns them, reported
   like Claude's and OpenAI's; never a price.
 - Concurrency: at most `concurrency` requests in flight per server and event
@@ -34,10 +47,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import time
 import weakref
 from collections.abc import Callable
+from urllib.parse import urlparse
 from typing import Any
 
 import httpx
@@ -45,10 +60,12 @@ from pydantic import BaseModel, ValidationError
 
 from lore.inference.providers.base import (
     OPENAI_COMPATIBLE,
+    REASONING_CHOICES,
     Model,
     ProviderError,
     ProviderKeyError,
     ProviderOutputError,
+    ProviderOutputLimitError,
     ProviderQuotaError,
     ProviderTransportError,
     ProviderUnavailableError,
@@ -77,6 +94,10 @@ Usage = Callable[[str, str, int, int], None]
 _THINK = re.compile(r"^\s*<think>.*?</think>\s*", re.DOTALL)
 # Servers (base URLs) that answered 400 to a json_schema response_format.
 _NO_JSON_SCHEMA: set[str] = set()
+# Servers (base URLs) that answered 400 to a reasoning field.
+_NO_REASONING: set[str] = set()
+# The largest cap a length cut-off is retried with.
+MAX_RETRY_TOKENS = 32768
 # One gate per server per event loop (httpx and asyncio primitives are bound
 # to the loop that uses them; processing and questions run their own loops).
 _GATES: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, asyncio.Semaphore]]" \
@@ -110,6 +131,31 @@ def _gate(base_url: str, limit: int) -> asyncio.Semaphore:
     if base_url not in gates:
         gates[base_url] = asyncio.Semaphore(max(1, limit))
     return gates[base_url]
+
+
+def resolve_reasoning(setting: str | None, base_url: str) -> str:
+    """"off", "low" or "default" from the setting, else LORE_LLM_REASONING,
+    else off on OpenRouter and default elsewhere."""
+    for value in (setting, os.environ.get("LORE_LLM_REASONING")):
+        value = (value or "").strip().lower()
+        if value in REASONING_CHOICES:
+            return value
+    host = (urlparse(base_url).hostname or "").lower()
+    return "off" if host == "openrouter.ai" or host.endswith(".openrouter.ai") else "default"
+
+
+def _reasoning_fields(mode: str, base_url: str) -> dict[str, Any]:
+    if mode not in ("off", "low"):
+        return {}
+    host = (urlparse(base_url).hostname or "").lower()
+    if host == "openrouter.ai" or host.endswith(".openrouter.ai"):
+        return {"reasoning": {"enabled": False} if mode == "off" else {"effort": "low"}}
+    return {"reasoning_effort": "none" if mode == "off" else "low"}
+
+
+def _refuses_reasoning(response: httpx.Response) -> bool:
+    return (response.status_code in (400, 422)
+            and "reasoning" in response.text.lower())
 
 
 def _format_name(schema_name: str) -> str:
@@ -164,6 +210,7 @@ class OpenAICompatibleTextModel:
 
     def __init__(self, api_key: str | None, *, base_url: str, model: str,
                  concurrency: int = 1, max_tokens: int = 8192,
+                 reasoning: str | None = None,
                  transport: httpx.AsyncBaseTransport | None = None,
                  timeout: float = TIMEOUT_S, on_usage: Usage | None = None) -> None:
         refuse_in_multi_mode()
@@ -173,6 +220,7 @@ class OpenAICompatibleTextModel:
         self._base_url = base_url.rstrip("/")
         self._concurrency = concurrency
         self._max_tokens = max_tokens
+        self._reasoning = resolve_reasoning(reasoning, base_url)
         headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
         self._client = httpx.AsyncClient(base_url=self._base_url, headers=headers,
                                          timeout=timeout, transport=transport)
@@ -209,13 +257,24 @@ class OpenAICompatibleTextModel:
         return ProviderError(f"HTTP {status} from {where}: {_server_says(response)}",
                              provider=OPENAI_COMPATIBLE)
 
-    async def _post(self, messages: list[dict], response_format: dict | None) -> httpx.Response:
+    async def _post(self, messages: list[dict], response_format: dict | None,
+                    max_tokens: int = 0) -> httpx.Response:
+        max_tokens = max_tokens or self._max_tokens
         body: dict[str, Any] = {"model": self.model, "messages": messages,
                                 "temperature": 0, "stream": False}
-        if self._max_tokens:
-            body["max_tokens"] = self._max_tokens
+        if max_tokens:
+            body["max_tokens"] = max_tokens
         if response_format is not None:
             body["response_format"] = response_format
+        extra = {} if self._base_url in _NO_REASONING else _reasoning_fields(
+            self._reasoning, self._base_url)
+        response = await self._send({**body, **extra})
+        if extra and _refuses_reasoning(response):
+            _NO_REASONING.add(self._base_url)
+            response = await self._send(body)
+        return response
+
+    async def _send(self, body: dict[str, Any]) -> httpx.Response:
         self.requests_made += 1
         self.attempts[self.model] = self.attempts.get(self.model, 0) + 1
         key_scope.note_request(self.model)
@@ -235,8 +294,9 @@ class OpenAICompatibleTextModel:
                              error=None if ok else self._error(response))
         return response
 
-    async def _chat(self, messages: list[dict], response_format: dict | None) -> str:
-        response = await self._post(messages, response_format)
+    async def _chat(self, messages: list[dict], response_format: dict | None,
+                    max_tokens: int = 0) -> str:
+        response = await self._post(messages, response_format, max_tokens)
         if (response_format is not None and response_format.get("type") == "json_schema"
                 and _refuses_json_schema(response)):
             _NO_JSON_SCHEMA.add(self._base_url)
@@ -266,10 +326,15 @@ class OpenAICompatibleTextModel:
                 self._on_usage(OPENAI_COMPATIBLE, self.model, tokens_in, tokens_out)
         self.last_model = self.model
         if choice.get("finish_reason") == "length":
-            raise ProviderOutputError(
-                f"{self.model} stopped before finishing (length): the server's context"
-                " or output limit is too small for this request", text, self.model,
-                provider=OPENAI_COMPATIBLE)
+            cap = max_tokens or self._max_tokens
+            if cap and not max_tokens and cap < MAX_RETRY_TOKENS:
+                # Once, with more room: the identical request would fail alike.
+                return await self._chat(messages, response_format,
+                                        min(cap * 2, MAX_RETRY_TOKENS))
+            raise ProviderOutputLimitError(
+                f"{self.model} ran out of output space (it may be spending it on"
+                " reasoning): set reasoning to off in the local model settings, or"
+                " raise max_output_tokens", provider=OPENAI_COMPATIBLE)
         if not _clean(text):
             raise ProviderOutputError(f"{self.model} returned an empty answer",
                                       text, self.model, provider=OPENAI_COMPATIBLE)

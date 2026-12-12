@@ -220,7 +220,7 @@ describe("the AI provider for everyone", () => {
     expect(await screen.findByText(SELFHOST.saved)).toBeInTheDocument();
     expect(screen.getByTestId("server-provider-now")).toHaveTextContent("Local model (qwen3-30b)");
     const put = calls.find((c) => c.method === "PUT")!;
-    expect(put.body).toEqual({ provider: "openai_compatible", model: "qwen3-30b", base_url: "http://host.docker.internal:8081/v1" });
+    expect(put.body).toEqual({ provider: "openai_compatible", model: "qwen3-30b", base_url: "http://host.docker.internal:8081/v1", reasoning: "auto" });
   });
 
   test("a local model on the server's LORE_LLM_API_KEY says so", async () => {

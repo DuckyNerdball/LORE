@@ -16,6 +16,7 @@ export function ServerProviderSettings() {
   const [address, setAddress] = useState(DOCKER_HOST_URL);
   const [model, setModel] = useState("");
   const [key, setKey] = useState("");
+  const [reasoning, setReasoning] = useState("auto");
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState<LocalModelTest | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,6 +29,7 @@ export function ServerProviderSettings() {
     setProvider(p.provider);
     setModel(p.model ?? "");
     if (p.base_url) setAddress(p.base_url);
+    setReasoning(p.reasoning ?? "auto");
   };
   useEffect(() => { selfhostApi.provider().then((r) => show(isError(r) ? null : r.provider)); }, []);
 
@@ -37,7 +39,7 @@ export function ServerProviderSettings() {
 
   const test = async () => {
     setTesting(true); setTested(null); setProblem(""); setNotice("");
-    const r = await selfhostApi.testProvider({ base_url: address.trim(), model: model.trim(), ...(key.trim() ? { key: key.trim() } : {}) });
+    const r = await selfhostApi.testProvider({ base_url: address.trim(), model: model.trim(), reasoning, ...(key.trim() ? { key: key.trim() } : {}) });
     setTesting(false);
     setTested(isError(r) ? { ok: false, message: r.error.message || SELFHOST.testFailed } : r);
   };
@@ -46,7 +48,7 @@ export function ServerProviderSettings() {
     setBusy(true); setProblem(""); setNotice("");
     const r = await selfhostApi.saveProvider({
       provider, ...(key.trim() ? { key: key.trim() } : {}), ...(model.trim() ? { model: model.trim() } : {}),
-      ...(local ? { base_url: address.trim() } : {}),
+      ...(local ? { base_url: address.trim(), reasoning } : {}),
     });
     setBusy(false);
     if (isError(r)) { setProblem(r.error.message || SELFHOST.failed); return; }
@@ -88,6 +90,14 @@ export function ServerProviderSettings() {
             onChange={(e) => { setModel(e.target.value); setTested(null); }} />
         </label>
         <p className="hint">{local ? SELFHOST.localModelHint : SELFHOST.modelHintCloud}</p>
+        {local && (
+          <label>{SELFHOST.reasoningLabel}
+            <select name="server-reasoning" value={reasoning} onChange={(e) => { setReasoning(e.target.value); setTested(null); }}>
+              {Object.entries(SELFHOST.reasoningChoices).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+        )}
+        {local && <p className="hint">{SELFHOST.reasoningHint}</p>}
         <label>{local ? SELFHOST.localKeyLabel : SELFHOST.keyLabel}
           <input type="password" name="server-key" autoComplete="off" spellCheck={false} value={key}
             onChange={(e) => setKey(e.target.value)} />

@@ -17,6 +17,7 @@ from lore.inference.key_scope import KeyScope
 from lore.inference.providers import factory, roles
 from lore.inference.providers.base import (
     OPENAI_COMPATIBLE, ProviderError, ProviderKeyError, ProviderOutputError,
+    ProviderOutputLimitError,
     ProviderQuotaError, ProviderTransportError, ProviderUnavailableError,
 )
 from lore.inference.providers.openai_compatible import (
@@ -169,9 +170,92 @@ def test_a_server_that_refuses_json_schema_gets_json_object_and_the_schema_in_wo
     assert server.body(2)["response_format"] == {"type": "json_object"}
 
 
-def test_a_cut_off_reply_is_an_output_error():
-    with pytest.raises(ProviderOutputError, match="length"):
-        run(model(Server(completion("half a sen", finish="length"))).generate("Q"))
+def test_a_cut_off_reply_is_asked_once_more_with_a_bigger_cap_then_fails_clearly():
+    server = Server(completion("half", finish="length"), completion("half", finish="length"))
+    with pytest.raises(ProviderOutputLimitError, match="set reasoning to off"):
+        run(model(server, max_tokens=1000).generate("Q"))
+    assert [server.body(i)["max_tokens"] for i in range(2)] == [1000, 2000]
+    assert not server.replies and len(server.requests) == 2  # no third request
+
+
+def test_a_cut_off_reply_that_fits_the_bigger_cap_is_returned():
+    server = Server(completion("half", finish="length"), completion("whole"))
+    assert run(model(server, max_tokens=1000).generate("Q")) == "whole"
+
+
+def test_no_retry_when_no_cap_was_sent_or_the_cap_is_already_the_most():
+    for cap in (0, 32768):
+        server = Server(completion("half", finish="length"))
+        with pytest.raises(ProviderOutputLimitError):
+            run(model(server, max_tokens=cap).generate("Q"))
+        assert len(server.requests) == 1
+
+
+def test_the_length_error_is_not_an_output_error_that_callers_retry():
+    assert not issubclass(ProviderOutputLimitError, GeminiOutputError)
+
+
+OPENROUTER = "https://openrouter.ai/api/v1"
+
+
+def reasoning_body(base, mode=None, **kw):
+    server = Server(completion("ok"))
+    m = OpenAICompatibleTextModel(None, base_url=base, model="m", reasoning=mode,
+                                  transport=httpx.MockTransport(server), **kw)
+    run(m.generate("x"))
+    return server.body()
+
+
+@pytest.fixture(autouse=True)
+def fresh_reasoning_state(monkeypatch):
+    from lore.inference.providers import openai_compatible as oc
+    oc._NO_REASONING.clear()
+    monkeypatch.delenv("LORE_LLM_REASONING", raising=False)
+
+
+def test_reasoning_fields_for_openrouter_and_other_servers():
+    assert reasoning_body(OPENROUTER)["reasoning"] == {"enabled": False}  # off by default there
+    assert reasoning_body(OPENROUTER, "low")["reasoning"] == {"effort": "low"}
+    assert "reasoning" not in reasoning_body(OPENROUTER, "default")
+    body = reasoning_body(BASE)  # default elsewhere: nothing sent
+    assert "reasoning" not in body and "reasoning_effort" not in body
+    assert reasoning_body(BASE, "off")["reasoning_effort"] == "none"
+    assert reasoning_body(BASE, "low")["reasoning_effort"] == "low"
+    assert "reasoning" not in reasoning_body(BASE, "off")
+
+
+def test_the_env_sets_reasoning_when_the_setting_is_auto(monkeypatch):
+    monkeypatch.setenv("LORE_LLM_REASONING", "low")
+    assert reasoning_body(BASE, "auto")["reasoning_effort"] == "low"
+    assert reasoning_body(BASE, "off")["reasoning_effort"] == "none"  # the setting wins
+
+
+def test_a_server_that_refuses_the_reasoning_field_is_asked_once_more_without_it():
+    refusal = httpx.Response(400, json={"error": {"message": "Unknown field: reasoning_effort"
+                                                  " is not supported"}})
+    server = Server(refusal, completion("ok"), completion("ok"))
+    m = model(server, reasoning="off")
+    assert run(m.generate("x")) == "ok"
+    assert "reasoning_effort" in server.body(0) and "reasoning_effort" not in server.body(1)
+    run(model(server, reasoning="off").generate("again"))  # remembered for the server
+    assert "reasoning_effort" not in server.body(2) and len(server.requests) == 3
+
+
+def test_a_400_that_does_not_name_reasoning_is_not_retried():
+    server = Server(httpx.Response(400, json={"error": {"message": "bad model"}}))
+    with pytest.raises(ProviderError, match="bad model"):
+        run(model(server, reasoning="off").generate("x"))
+    assert len(server.requests) == 1
+
+
+def test_config_default_and_factory_pass_the_setting_through(clean_env):
+    assert LlmConfig().reasoning == "auto"
+    with pytest.raises(ValueError):
+        LlmConfig(reasoning="max")
+    config = LoreConfig(llm=LlmConfig(provider="openai_compatible", base_url=BASE,
+                                      model="m", reasoning="off"))
+    creds = factory.credentials(config)
+    assert factory.build(creds, config, "write", gemini_models=())._reasoning == "off"
 
 
 def test_an_empty_reply_is_an_output_error():

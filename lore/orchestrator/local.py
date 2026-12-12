@@ -55,6 +55,16 @@ GEMINI_EXHAUSTED_HINT = (
 )
 
 
+
+# The provider a stop message names: a reader on Claude or a local model was
+# told "Gemini cannot extract", which sent them to the wrong settings.
+_PROVIDER_NAMES = {"gemini": "Gemini", "anthropic": "Claude", "openai": "OpenAI",
+                   "openai_compatible": "The local model"}
+
+
+def _who(exc: Exception) -> str:
+    return _PROVIDER_NAMES.get(getattr(exc, "provider", None) or "gemini", "The AI provider")
+
 class QuotaHalted(ExtractionHalted):
     """ExtractionHalted because the day's Gemini allowance is spent (every
     model refused, or the processing reserve was reached) rather than
@@ -222,9 +232,9 @@ class GeminiExtractionProvider:
                 self.answered_by.add(model)
             raise
         except GeminiQuotaError as exc:
-            raise QuotaHalted(f"Gemini cannot extract right now: {exc}") from exc
+            raise QuotaHalted(f"{_who(exc)} cannot extract right now: {exc}") from exc
         except GeminiError as exc:
-            raise ExtractionHalted(f"Gemini cannot extract right now: {exc}") from exc
+            raise ExtractionHalted(f"{_who(exc)} cannot extract right now: {exc}") from exc
         # Read with no await since the call returned, so it is this
         # request's model even with others in flight on the same client.
         if self._client.last_model:

@@ -17,6 +17,7 @@ from typing import Any, Awaitable, Callable, Sequence
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from lore.inference.base import ProviderOutputError
+from lore.inference.providers.base import ProviderOutputLimitError
 from lore.inference.gemini import GeminiOutputError
 
 Generate = Callable[[str, type[BaseModel]], Awaitable[BaseModel]]
@@ -548,7 +549,8 @@ async def plan(
             decomposition_prompt(question, book_titles, history=history if followup else None,
                                  position=position),
             active_schema(followup))
-    except (ProviderOutputError, GeminiOutputError, ValidationError):
+    except (ProviderOutputError, ProviderOutputLimitError, GeminiOutputError,
+            ValidationError):
         return None
     standalone = standalone_of(question, result) if followup else ""
     recap = _recap(getattr(result, "recap", None)) if RECAP else None
