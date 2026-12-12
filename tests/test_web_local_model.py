@@ -54,7 +54,7 @@ def test_nothing_saved_shows_lore_toml(tmp_path, home):
     c, _ = client(tmp_path)
     out = c.get("/api/local-model").json()
     assert out["active"] == {"provider": "gemini", "model": None, "fast_model": None,
-                             "base_url": None, "source": "lore.toml"}
+                             "base_url": None, "reasoning": "auto", "source": "lore.toml"}
     assert out["saved"] is None
     assert out["default_base_url"] == BASE
 
@@ -67,12 +67,13 @@ def test_save_overrides_lore_toml_for_every_step_and_delete_restores_it(tmp_path
     assert out["active"]["source"] == "saved"
     assert out["active"]["provider"] == "openai_compatible"
     assert out["saved"] == {"provider": "openai_compatible", "model": "qwen-28b",
-                            "fast_model": None, "base_url": BASE, "has_key": True}
+                            "fast_model": None, "base_url": BASE, "reasoning": "auto",
+                            "has_key": True}
     assert KEY not in r.text
     # the files: the choice in the data dir, the key next to the other keys; both 600
     path = saved_llm_path(config.data_dir)
     assert json.loads(path.read_text()) == {"base_url": BASE, "model": "qwen-28b",
-                                            "fast_model": ""}
+                                            "fast_model": "", "reasoning": "auto"}
     assert path.stat().st_mode & 0o777 == 0o600
     key_file = home / ".config" / "lore" / "llm.env"
     assert key_file.read_text() == f"LORE_LLM_API_KEY={KEY}\n"
@@ -205,3 +206,14 @@ def test_upload_with_only_a_local_model_saved_processes_on_it(tmp_path, home):
     assert r.status_code == 202, r.text
     assert wait_job(config, r.json()["book_id"]).state == jobs.DONE
     assert seen == [("openai_compatible", "gemini", BASE)]
+
+
+def test_reasoning_round_trips_through_the_settings_and_reaches_the_model(tmp_path, home):
+    c, config = client(tmp_path)
+    r = c.put("/api/local-model", json={"base_url": BASE, "model": "m", "reasoning": "off"})
+    assert r.status_code == 200, r.text
+    assert r.json()["saved"]["reasoning"] == "off"
+    assert read_saved_llm(config.data_dir).reasoning == "off"
+    assert with_saved_llm(config).llm.reasoning == "off"
+    bad = c.put("/api/local-model", json={"base_url": BASE, "model": "m", "reasoning": "max"})
+    assert bad.status_code == 400

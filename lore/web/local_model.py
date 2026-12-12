@@ -35,7 +35,9 @@ from lore.inference.providers.base import (
     OPENAI_COMPATIBLE,
     ProviderError,
     ProviderKeyError,
+    REASONING_CHOICES,
     ProviderOutputError,
+    ProviderOutputLimitError,
     ProviderTransportError,
 )
 
@@ -83,7 +85,8 @@ def write_key(key: str | None) -> None:
 
 def _describe(llm: LlmConfig) -> dict:
     return {"provider": llm.provider, "model": llm.model or None,
-            "fast_model": llm.fast_model or None, "base_url": llm.base_url or None}
+            "fast_model": llm.fast_model or None, "base_url": llm.base_url or None,
+            "reasoning": llm.reasoning}
 
 
 def state(config: LoreConfig) -> dict:
@@ -106,6 +109,8 @@ def plain_error(exc: BaseException, base_url: str, model: str) -> str:
                 " server is running.")
     if isinstance(exc, ProviderKeyError):
         return "The server refused the key. Check it, or leave it empty if the server needs none."
+    if isinstance(exc, ProviderOutputLimitError):
+        return str(exc)
     if isinstance(exc, ProviderOutputError):
         return (f"The server answered, but {model} didn't return the JSON LORE asked for."
                 " A larger or instruction-tuned model may do better.")
@@ -114,7 +119,7 @@ def plain_error(exc: BaseException, base_url: str, model: str) -> str:
     return f"The test failed: {type(exc).__name__}: {exc}"
 
 
-def _body(raw: dict) -> tuple[str, str, str] | JSONResponse:
+def _body(raw: dict) -> tuple[str, str, str, str] | JSONResponse:
     base_url = raw.get("base_url")
     model = raw.get("model")
     fast = raw.get("fast_model") or ""
@@ -125,7 +130,10 @@ def _body(raw: dict) -> tuple[str, str, str] | JSONResponse:
         return _error(400, "bad_request", "Name the model, as the server knows it.")
     if not isinstance(fast, str):
         return _error(400, "bad_request", "The model for short steps is a name.")
-    return base_url.strip(), model.strip(), fast.strip()
+    reasoning = raw.get("reasoning") or "auto"
+    if reasoning not in ("auto", *REASONING_CHOICES):
+        return _error(400, "bad_request", "Reasoning is off, low or default.")
+    return base_url.strip(), model.strip(), fast.strip(), reasoning
 
 
 async def _json(request: Request) -> dict:
@@ -153,10 +161,10 @@ def build_local_model_router(config_of: Callable[[Request], LoreConfig], *,
         parsed = _body(raw)
         if isinstance(parsed, JSONResponse):
             return parsed
-        base_url, model, _fast = parsed
+        base_url, model, _fast, reasoning = parsed
         key = raw.get("key") if isinstance(raw.get("key"), str) and raw.get("key") else saved_key()
         client = OpenAICompatibleTextModel(key, base_url=base_url, model=model,
-                                           timeout=TEST_TIMEOUT_S, transport=transport)
+                                           reasoning=reasoning, timeout=TEST_TIMEOUT_S, transport=transport)
         started = time.monotonic()
         try:
             await client.generate_json(PING_PROMPT, _Ping)
@@ -175,10 +183,10 @@ def build_local_model_router(config_of: Callable[[Request], LoreConfig], *,
         parsed = _body(raw)
         if isinstance(parsed, JSONResponse):
             return parsed
-        base_url, model, fast = parsed
+        base_url, model, fast, reasoning = parsed
         config = config_of(request)
         try:
-            write_saved_llm(config.data_dir, base_url, model, fast)
+            write_saved_llm(config.data_dir, base_url, model, fast, reasoning)
         except ValueError as exc:
             return _error(400, "bad_request", str(exc))
         key = raw.get("key")

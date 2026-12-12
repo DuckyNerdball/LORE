@@ -290,9 +290,9 @@ export const kosyncApi = {
 // Local mode only: a self-hosted model chosen in Settings (lore/web/local_model.py).
 export const localModelApi = {
   get: () => getJson<LocalModelState>("/api/local-model", true),
-  test: (body: { base_url: string; model: string; key?: string }) =>
+  test: (body: { base_url: string; model: string; key?: string; reasoning?: string }) =>
     sendJson<LocalModelTest>("POST", "/api/local-model/test", body, true),
-  save: (body: { base_url: string; model: string; key?: string; clear_key?: boolean }) =>
+  save: (body: { base_url: string; model: string; key?: string; clear_key?: boolean; reasoning?: string }) =>
     sendJson<LocalModelState>("PUT", "/api/local-model", body, true),
   remove: () => sendJson<LocalModelState>("DELETE", "/api/local-model", undefined, true),
 };
@@ -330,9 +330,9 @@ export const selfhostApi = {
     sendJson<{ user: AdminUser; link?: PasswordLink }>("POST", `/api/admin/users/${encodeURIComponent(id)}/password`,
       password ? { password } : {}, true),
   provider: () => getJson<{ provider: ServerProvider | null }>("/api/admin/provider", true),
-  saveProvider: (body: { provider: ServerProviderId; key?: string; model?: string; fast_model?: string; base_url?: string }) =>
+  saveProvider: (body: { provider: ServerProviderId; key?: string; model?: string; fast_model?: string; base_url?: string; reasoning?: string }) =>
     sendJson<{ provider: ServerProvider }>("PUT", "/api/admin/provider", body, true),
   removeProvider: () => sendJson<{ provider: null; removed: boolean }>("DELETE", "/api/admin/provider", undefined, true),
-  testProvider: (body: { base_url: string; model: string; key?: string }) =>
+  testProvider: (body: { reasoning?: string; base_url: string; model: string; key?: string }) =>
     sendJson<LocalModelTest>("POST", "/api/admin/provider/test", body, true),
 };

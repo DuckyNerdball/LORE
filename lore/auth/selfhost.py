@@ -357,6 +357,7 @@ def build_selfhost_router(ctx: AuthContext, key_service, *, transport=None) -> A
                 fast_model=(body.get("fast_model") if isinstance(body.get("fast_model"), str)
                             else None),
                 base_url=body.get("base_url") if isinstance(body.get("base_url"), str) else None,
+                reasoning=body.get("reasoning") if isinstance(body.get("reasoning"), str) else None,
                 clear_key=body.get("clear_key") is True)
         except K.KeyFormatError:
             return _error(400, "key_format", "That doesn't look like an API key for that"
@@ -408,6 +409,7 @@ def build_selfhost_router(ctx: AuthContext, key_service, *, transport=None) -> A
         if key is None:
             key = os.environ.get("LORE_LLM_API_KEY")
         client = OpenAICompatibleTextModel(key, base_url=base_url, model=model,
+                                           reasoning=_text(body.get("reasoning"), 20),
                                            timeout=TEST_TIMEOUT_S, transport=transport)
         started = time.monotonic()
         try:

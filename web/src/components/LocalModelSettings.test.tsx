@@ -53,7 +53,7 @@ test("Test connection: one call, and the success shown", async () => {
   await userEvent.click(screen.getByRole("button", { name: LOCAL_MODEL.test }));
   expect(await screen.findByText(LOCAL_MODEL.testOk("qwen", 2.5))).toBeInTheDocument();
   const test = calls.find((c) => c.url === "/api/local-model/test")!;
-  expect(test.body).toEqual({ base_url: "http://localhost:8080/v1", model: "qwen", key: "sekret" });
+  expect(test.body).toEqual({ base_url: "http://localhost:8080/v1", model: "qwen", reasoning: "auto", key: "sekret" });
   expect(calls.some((c) => c.method === "PUT")).toBe(false);  // testing saves nothing
 });
 
@@ -71,7 +71,7 @@ test("Use this model saves it as the active provider; Stop using it goes back to
   await fill("qwen", "sekret");
   await userEvent.click(screen.getByRole("button", { name: LOCAL_MODEL.save }));
   expect(await screen.findByText(LOCAL_MODEL.saved)).toBeInTheDocument();
-  expect(calls.find((c) => c.method === "PUT")!.body).toEqual({ base_url: "http://localhost:8080/v1", model: "qwen", key: "sekret" });
+  expect(calls.find((c) => c.method === "PUT")!.body).toEqual({ base_url: "http://localhost:8080/v1", model: "qwen", reasoning: "auto", key: "sekret" });
   const active = screen.getByTestId("local-active");
   expect(active).toHaveTextContent("Local model · qwen · at http://localhost:8080/v1");
   expect(active).toHaveTextContent(LOCAL_MODEL.source.saved);
@@ -80,4 +80,13 @@ test("Use this model saves it as the active provider; Stop using it goes back to
   await userEvent.click(screen.getByRole("button", { name: LOCAL_MODEL.remove }));
   expect(await screen.findByText(LOCAL_MODEL.removed)).toBeInTheDocument();
   expect(within(screen.getByTestId("local-active")).getByText(/Gemini/)).toBeInTheDocument();
+});
+
+test("the reasoning choice is sent on save", async () => {
+  const calls = serve();
+  await fill("qwen");
+  await userEvent.selectOptions(screen.getByLabelText(LOCAL_MODEL.reasoningLabel), "off");
+  await userEvent.click(screen.getByRole("button", { name: LOCAL_MODEL.save }));
+  expect(await screen.findByText(LOCAL_MODEL.saved)).toBeInTheDocument();
+  expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({ reasoning: "off" });
 });

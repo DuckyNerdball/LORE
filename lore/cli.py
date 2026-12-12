@@ -1766,6 +1766,32 @@ def migrate_command() -> None:
     typer.echo("central database is up to date")
 
 
+@app.command(name="diagnose")
+def diagnose_command(
+    question: str = typer.Argument(..., help="a question that gets no passages"),
+    user: str | None = typer.Option(
+        None, "--user", help="whose library (an email), in a self-hosted install;"
+                             " default: the only user, else the admin"),
+) -> None:
+    """Show why a question finds no passages: the settings in effect, each
+    book's stored vectors, the reading position, and the answer path's own
+    retrieval (nearest chunks, the relevance floor, the starting entities).
+    Makes no LLM call and prints no keys. In Docker:
+    docker compose exec lore lore diagnose "who is vin"."""
+    from lore import diagnose as diagnosing
+
+    if not question.strip():
+        typer.echo("diagnose failed: the question is blank.")
+        raise typer.Exit(2)
+    base = LoreConfig.load()
+    try:
+        config = diagnosing.resolve_library(base, user, typer.echo)
+    except diagnosing.NoLibrary as exc:
+        typer.echo(f"diagnose failed: {exc}")
+        raise typer.Exit(1)
+    diagnosing.diagnose(config, question, out=typer.echo)
+
+
 @app.command(name="pull-models")
 def pull_models_command(
     wait: int = typer.Option(300, "--wait", help="seconds to wait for Ollama to answer"),

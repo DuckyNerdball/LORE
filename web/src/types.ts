@@ -130,7 +130,8 @@ export interface BookJob { stage: string; state: "running" | "waiting_quota" | "
   plan?: StepPlan | null }
 // `skipped`: the step will ask nothing, and `note` says why (e.g. "skipped: no model configured for story beats").
 // GET /api/local-model (local mode): what runs the model steps, and the local model saved in Settings.
-export interface LocalModelInfo { provider: string; model: string | null; fast_model: string | null; base_url: string | null }
+export type Reasoning = "auto" | "off" | "low" | "default";
+export interface LocalModelInfo { provider: string; model: string | null; fast_model: string | null; base_url: string | null; reasoning?: Reasoning }
 export interface LocalModelState { active: LocalModelInfo & { source: "saved" | "lore.toml" };
   saved: (LocalModelInfo & { has_key: boolean }) | null; file: LocalModelInfo; default_base_url: string }
 export type LocalModelTest = { ok: true; model: string; seconds: number } | { ok: false; message: string };
@@ -299,7 +300,7 @@ export interface AdminEvent { id: number; at: string; admin_id: string | null; a
 // Self-host mode: the admin's AI provider for everyone (GET/PUT /api/admin/provider). Never the key itself.
 export type ServerProviderId = ProviderId | "openai_compatible";
 export interface ServerProvider { provider: ServerProviderId; label?: string; model: string | null; fast_model: string | null;
-  base_url: string | null; has_key: boolean; key_from_env?: boolean; last4: string | null; models?: string[]; updated_at: string | null }
+  base_url: string | null; reasoning?: Reasoning; has_key: boolean; key_from_env?: boolean; last4: string | null; models?: string[]; updated_at: string | null }
 export interface PasswordLink { code: string; link: string; expires_at: string }
 export interface SignedIn { ok: true; redirect: string }
 export interface NewPerson { user: AdminUser; link?: PasswordLink }
