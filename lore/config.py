@@ -176,6 +176,8 @@ class LlmConfig(BaseModel):
     requests go to it at once (default 1: one local GPU). Refused in multi
     mode: a server-side URL chosen by users would reach the server's network.
     `max_output_tokens` (default 8192, 0 for none) caps each reply.
+    `reasoning` ("auto", "off", "low" or "default") limits a thinking
+    model's reasoning, which otherwise can use up the whole cap.
 
     In multi mode each user's own choice (Account settings) applies instead.
     """
@@ -194,6 +196,10 @@ class LlmConfig(BaseModel):
     # server decides). A cap matters: a small model can repeat itself until
     # its context is full. vLLM refuses a cap that overflows the context.
     max_output_tokens: int = Field(default=8192, ge=0)
+    # openai_compatible: reasoning ("thinking") of a model that has it.
+    # "auto" is off on OpenRouter and the server's default elsewhere;
+    # LORE_LLM_REASONING sets it when this is "auto".
+    reasoning: Literal["auto", "off", "low", "default"] = "auto"
 
     @model_validator(mode="after")
     def _openai_compatible_needs_a_server(self) -> "LlmConfig":
@@ -428,14 +434,15 @@ def read_saved_llm(data_dir: Path) -> LlmConfig | None:
 
 
 def write_saved_llm(data_dir: Path, base_url: str, model: str,
-                    fast_model: str = "") -> LlmConfig:
+                    fast_model: str = "", reasoning: str = "auto") -> LlmConfig:
     """Validate and save the local model (mode 600); returns it."""
     llm = LlmConfig(provider="openai_compatible", base_url=base_url, model=model,
-                    fast_model=fast_model)
+                    fast_model=fast_model, reasoning=reasoning)
     path = saved_llm_path(data_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps({"base_url": llm.base_url, "model": llm.model,
-                       "fast_model": llm.fast_model}, indent=2) + "\n"
+                       "fast_model": llm.fast_model,
+                       "reasoning": llm.reasoning}, indent=2) + "\n"
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         f.write(text)
@@ -472,7 +479,8 @@ def with_saved_llm(cfg: LoreConfig) -> LoreConfig:
     out = base.model_copy(update={
         "llm": base.llm.model_copy(update={
             "provider": "openai_compatible", "base_url": saved.base_url,
-            "model": saved.model, "fast_model": saved.fast_model}),
+            "model": saved.model, "fast_model": saved.fast_model,
+            "reasoning": saved.reasoning}),
         "extraction_provider": "gemini",
         "selection": base.selection.model_copy(update=remote),
         "synthesis": base.synthesis.model_copy(update=remote),

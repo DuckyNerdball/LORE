@@ -259,3 +259,27 @@ def test_an_incomplete_environment_sets_no_local_model(env, monkeypatch, url, mo
     monkeypatch.setenv("LORE_LLM_MODEL", model)
     _app, sessions, _ = env
     assert service(sessions).server_provider() is None
+
+
+def test_reasoning_round_trips_on_the_admin_page_and_reaches_the_model(env):
+    app, sessions, _ = env
+    admin = sign_in(app, sessions, "root")
+    assert admin.put("/api/admin/provider", json=LOCAL).json()["provider"]["reasoning"] == "auto"
+    r = admin.put("/api/admin/provider", json={**LOCAL, "reasoning": "low"})
+    assert r.json()["provider"]["reasoning"] == "low"
+    assert admin.get("/api/admin/provider").json()["provider"]["reasoning"] == "low"
+    assert admin.put("/api/admin/provider", json={**LOCAL, "reasoning": "max"}).status_code == 400
+    scope = service(sessions).scope("alice")
+    config = LoreConfig()
+    with key_scope.bound(scope):
+        creds = factory.credentials(config)
+        assert creds.reasoning == "low"
+        assert factory.build(creds, config, "write", gemini_models=())._reasoning == "low"
+
+
+def test_the_env_reasoning_shows_on_the_admin_page(monkeypatch):
+    from lore.central import keys
+    monkeypatch.setenv("LORE_LLM_BASE_URL", "http://x:1/v1")
+    monkeypatch.setenv("LORE_LLM_MODEL", "m")
+    monkeypatch.setenv("LORE_LLM_REASONING", "off")
+    assert keys._env_server_value()["reasoning"] == "off"

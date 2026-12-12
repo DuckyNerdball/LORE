@@ -72,7 +72,7 @@ class KeyScope:
 
     __slots__ = ("user_id", "_key", "_on_request", "rejected", "provider",
                  "model", "fast_model", "_on_usage", "_over_cap", "paid_tier",
-                 "_on_refusal", "_on_credit", "_changed", "base_url")
+                 "_on_refusal", "_on_credit", "_changed", "base_url", "reasoning")
 
     def __init__(self, user_id: str, key: str | None,
                  on_request: Callable[[str], None] | None = None, *,
@@ -84,12 +84,14 @@ class KeyScope:
                  on_refusal: Callable[[str], None] | None = None,
                  on_credit: Callable[[str], None] | None = None,
                  changed: Callable[[], bool] | None = None,
-                 base_url: str | None = None) -> None:
+                 base_url: str | None = None,
+                 reasoning: str | None = None) -> None:
         self.user_id = user_id
         # Self-host mode only: the admin's local model's address (the
         # server's AI provider for everyone; lore.central.keys). Never set
         # from anything a user sends.
         self.base_url = base_url
+        self.reasoning = reasoning
         self._key = key
         self._on_request = on_request
         self.rejected = False

@@ -63,6 +63,7 @@ class Credentials:
     model: str | None = None
     fast_model: str | None = None
     base_url: str | None = None
+    reasoning: str | None = None
 
 
 def key_file(provider: str) -> Path:
@@ -154,7 +155,8 @@ def credentials(config, explicit: str | None = None, *,
         from lore.selfhost import selfhost_enabled
         if selfhost_enabled() and scope.base_url:
             return Credentials(OPENAI_COMPATIBLE, scope.key or NO_KEY, scope.model,
-                               scope.fast_model, base_url=scope.base_url)
+                               scope.fast_model, base_url=scope.base_url,
+                               reasoning=scope.reasoning)
         from lore.inference.providers.openai_compatible import MultiUserRefused
         raise MultiUserRefused()
     if config.llm.provider == OPENAI_COMPATIBLE and key_scope.multi_user_enabled():
@@ -173,7 +175,8 @@ def credentials(config, explicit: str | None = None, *,
         if provider == OPENAI_COMPATIBLE:
             return Credentials(provider, key or NO_KEY, config.llm.model or None,
                                config.llm.fast_model or None,
-                               base_url=config.llm.base_url)
+                               base_url=config.llm.base_url,
+                               reasoning=config.llm.reasoning)
         if not key:
             raise ValueError(
                 f'[lore.llm] provider = "{provider}" but no API key: set'
@@ -249,7 +252,8 @@ def _build_other(creds: Credentials, config, site: str) -> TextModel:
             None if creds.key == NO_KEY else creds.key,
             base_url=creds.base_url or config.llm.base_url,
             model=model_for(creds, site), concurrency=config.llm.concurrency,
-            max_tokens=config.llm.max_output_tokens)
+            max_tokens=config.llm.max_output_tokens,
+            reasoning=creds.reasoning or config.llm.reasoning)
     raise ValueError(f"unknown provider {creds.provider!r}")
 
 

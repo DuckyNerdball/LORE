@@ -62,6 +62,11 @@ class TextModel(Protocol):
         ...
 
 
+# A local model's reasoning setting (providers.openai_compatible): "auto" (unset)
+# is off on OpenRouter, the server's own default elsewhere.
+REASONING_CHOICES = ("off", "low", "default")
+
+
 class ProviderError(GeminiError):
     """A Claude or OpenAI request failed. Never carries the key."""
 
@@ -118,6 +123,16 @@ class ProviderOutputError(GeminiOutputError):
                  provider: str) -> None:
         super().__init__(message, raw_output, model)
         self.provider = provider
+
+
+class ProviderOutputLimitError(ProviderError):
+    """The reply hit the output cap (finish_reason "length"), even after one
+    retry with a larger cap.
+
+    Deliberately NOT an output error: those are retried and then skipped, and
+    asking the same model the same thing again pays for the same cut-off. As a
+    plain provider error, extraction halts with the message (the Library shows
+    it) and other steps surface it instead of looping."""
 
 
 class ProviderRefusal(ProviderOutputError):

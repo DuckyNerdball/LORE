@@ -350,6 +350,7 @@ All optional; see [`.env.example`](../.env.example) for the full list.
 | `LORE_EMBED_MODEL` | `nomic-embed-text` | The embedding model's name on that server. |
 | `LORE_EMBED_API_KEY` | (none) | That server's key, if it needs one. |
 | `LORE_LLM_BASE_URL`, `LORE_LLM_MODEL` | (none) | A local model for everyone, set from the environment instead of the admin page. Both are needed. A provider saved on the admin page wins. |
+| `LORE_LLM_REASONING` | (auto) | `off`, `low` or `default`: how much a thinking model may reason before it answers. Empty: off on OpenRouter, the server's own default elsewhere. Also on the admin page, which wins. A model that reasons at length can use up its whole reply and be cut off. |
 | `LORE_LLM_API_KEY` | (none) | The local model's key when the admin page saves none, so it can come from a secret store. |
 | `LORE_DATABASE_URL` | SQLite in the volume | `postgresql+psycopg://user:pass@host:5432/lore` for Postgres. |
 | `LORE_VERSION` | `latest` | The image tag: a version, `latest` or `edge`. |

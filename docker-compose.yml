@@ -42,6 +42,9 @@ x-lore-env: &lore-env
   LORE_KEY_ENCRYPTION_KEY: ${LORE_KEY_ENCRYPTION_KEY:-}
   # Empty: a random one-time code, printed in the log until the admin exists.
   LORE_SETUP_CODE: ${LORE_SETUP_CODE:-}
+  # A local model's reasoning: off, low or default (empty: off on OpenRouter,
+  # the server's own default elsewhere). The admin page's setting wins.
+  LORE_LLM_REASONING: ${LORE_LLM_REASONING:-}
   # Free classics (Project Gutenberg): the mirror books come from, the
   # prebuilt search index (empty: LORE's own, on GitHub), where the catalogue
   # comes from if that fails (empty: the mirror's), and 0 to switch it off.
