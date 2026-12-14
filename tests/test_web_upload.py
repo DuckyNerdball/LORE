@@ -365,6 +365,13 @@ def test_the_uploaded_name_never_builds_a_path(local, tmp_path):
     assert all(n.endswith(".epub") and len(n) == 37 for n in inbox(cfg))
 
 
+def test_a_long_file_name_keeps_its_extension(local, tmp_path):
+    client, _, _ = local
+    r = send(client, epub_bytes(tmp_path), "a" * 300 + ".epub")
+    assert r.status_code == 202
+    assert r.json()["filename"] == "a" * 195 + ".epub"
+
+
 def test_display_names_are_sanitised():
     assert display_name("C:\\Users\\me\\Book.epub") == "Book.epub"
     assert display_name("a/b/../c.pdf") == "c.pdf"

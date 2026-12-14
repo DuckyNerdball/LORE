@@ -120,7 +120,8 @@ def display_name(raw: str | None) -> str:
     name = "".join(ch for ch in name if unicodedata.category(ch)[0] not in ("C", "Z")
                    or ch == " ")
     name = " ".join(name.split()).strip(" .")
-    return name[:_DISPLAY_CHARS] or "book"
+    root, ext = os.path.splitext(name)  # a long name is cut before its extension
+    return (root[:max(0, _DISPLAY_CHARS - len(ext))] + ext)[:_DISPLAY_CHARS] or "book"
 
 
 class _Bad(Exception):
