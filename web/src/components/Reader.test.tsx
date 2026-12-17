@@ -146,3 +146,17 @@ describe("OpenInReader (a citation)", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
+
+describe("Reader with the book's own paragraphs", () => {
+  const withParas = (seq: number) => ({ ...text(seq), paragraphs: [{ text: "Para zero.", scene_break: false }, { text: "Para one.", scene_break: false }, { text: "Para two.", scene_break: true }],
+    anchors: [{ chunk_id: `b1:${seq}:0`, paragraph: 0, offset: 0 }, { chunk_id: `b1:${seq}:1`, paragraph: 2, offset: 0 }] });
+  it("draws paragraphs, and a citation flashes the paragraph its passage starts in", async () => {
+    chapter.mockImplementation((_b: string, s: number) => Promise.resolve(withParas(s)));
+    open({ target: { bookId: "b1", seq: 1, chunkId: "b1:1:1", nonce: 3 } });
+    const p = await screen.findByText("Para two.");
+    expect(screen.getByText("Para one.")).toBeInTheDocument();
+    await waitFor(() => expect(p.closest("[data-p]")).toHaveClass("flash"));
+    expect(p.closest("[data-p]")).toHaveAttribute("data-chunk-id", "b1:1:1");
+    expect(screen.getByText("Para one.").closest("[data-p]")).toHaveAttribute("data-chunk-id", "b1:1:0");
+  });
+});

@@ -8,9 +8,16 @@ worth of text; `scene_break` marks where an explicit scene marker stood.
 """
 from __future__ import annotations
 
+import bisect
+import logging
+import re
 import sqlite3
+from functools import lru_cache
+from pathlib import Path
 
 from lore.ingest.registry import story_chapters
+
+log = logging.getLogger(__name__)
 
 _MIN_OVERLAP = 12  # a shorter shared edge is more likely a coincidence than an overlap
 
@@ -37,9 +44,89 @@ def chapter_list(conn: sqlite3.Connection, book_id: str) -> list[dict] | None:
     return story_chapters(conn, book_id)
 
 
-def chapter_text(conn: sqlite3.Connection, book_id: str, seq: int) -> dict | None:
+_WS = re.compile(r"\s+")
+_SCENE = re.compile(r"^(\*\*\*|---|###)$")
+_ANCHOR_LEN = 60       # characters of a chunk used to find where it starts
+_MIN_ANCHORED = 0.6    # the share of a chapter's chunks that must be found for its own paragraphs to be used
+
+
+def stored_file(inbox_dir: Path, file_path: str | None) -> Path | None:
+    """The book's uploaded file in this library's inbox (named by the stored
+    path's file name only, so a path from elsewhere never leaves the inbox)."""
+    if not file_path:
+        return None
+    path = inbox_dir / Path(file_path).name
+    return path if path.is_file() else None
+
+
+@lru_cache(maxsize=3)
+def _epub_chapters(path: str, mtime: float) -> dict[int, list[tuple[str, bool]]]:
+    """chapter seq -> its paragraphs `(text, scene_break_before)`, read by the
+    ingester's own EPUB parser, so the seq is the one the chunks carry."""
+    from lore.ingest.epub import parse_epub
+    out: dict[int, list[tuple[str, bool]]] = {}
+    for chapter in parse_epub(Path(path)).chapters:
+        paras: list[tuple[str, bool]] = []
+        brk = False
+        for raw in re.split(r"\n\s*\n", re.sub(r"(?m)^[ \t]*(\*\*\*|---|###)[ \t]*$", r"\n\n\1\n\n", chapter.text)):
+            text = _WS.sub(" ", raw).strip()
+            if not text:
+                continue
+            if _SCENE.match(text):
+                brk = True
+                continue
+            paras.append((text, brk))
+            brk = False
+        out[chapter.seq] = paras
+    return out
+
+
+def paragraphs_for(path: Path | None, seq: int, rows: list) -> dict | None:
+    """The chapter's own paragraphs and where each chunk starts in them, or
+    None (PDF, missing file, a chapter that does not line up): the caller then
+    serves the chunk blocks. `rows` are the chunks `(id, scene_seq, text)`."""
+    if path is None or path.suffix.lower() != ".epub":
+        return None
+    try:
+        paras = _epub_chapters(str(path), path.stat().st_mtime).get(seq)
+    except Exception:  # noqa: BLE001 - a book that cannot be re-read is served from its chunks
+        log.warning("reader: could not re-read %s", path.name, exc_info=True)
+        return None
+    if not paras:
+        return None
+    starts, whole, pos = [], "", 0
+    for text, _ in paras:
+        starts.append(pos)
+        whole += text + " "
+        pos = len(whole)
+    anchors: list[dict | None] = []
+    cursor = 0
+    for chunk_id, _scene, text in rows:
+        probe = _WS.sub(" ", text).strip()[:_ANCHOR_LEN]
+        at = whole.find(probe, cursor) if probe else -1
+        if at < 0:
+            anchors.append(None)
+            continue
+        cursor = at + 1
+        i = bisect.bisect_right(starts, at) - 1
+        anchors.append({"chunk_id": chunk_id, "paragraph": i, "offset": at - starts[i]})
+    found = sum(a is not None for a in anchors)
+    if not rows or found / len(rows) < _MIN_ANCHORED:
+        return None
+    last = {"paragraph": 0, "offset": 0}  # a chunk not found starts where the one before it did
+    filled = []
+    for (chunk_id, _s, _t), a in zip(rows, anchors):
+        last = a or {**last, "chunk_id": chunk_id}
+        filled.append({"chunk_id": chunk_id, "paragraph": last["paragraph"], "offset": last["offset"]})
+    return {"paragraphs": [{"text": t, "scene_break": b} for t, b in paras], "anchors": filled}
+
+
+def chapter_text(conn: sqlite3.Connection, book_id: str, seq: int,
+                 inbox_dir: Path | None = None) -> dict | None:
     """One chapter (by its chapter_seq) as ordered blocks; None when the book
-    or the chapter does not exist."""
+    or the chapter does not exist. With the uploaded EPUB at hand it also has
+    the book's own `paragraphs` and the `anchors` of each chunk in them;
+    otherwise `paragraphs` is None and the blocks are all there is."""
     title = book_title(conn, book_id)
     if title is None:
         return None
@@ -59,7 +146,13 @@ def chapter_text(conn: sqlite3.Connection, book_id: str, seq: int) -> dict | Non
     story = story_chapters(conn, book_id)
     index = next((i for i, c in enumerate(story) if c["seq"] == seq), None)
     here = story[index] if index is not None else None
+    own = None
+    if inbox_dir is not None:
+        row = conn.execute("SELECT file_path FROM books WHERE id = ?", (book_id,)).fetchone()
+        own = paragraphs_for(stored_file(inbox_dir, row[0] if row else None), seq, rows)
     return {
+        "paragraphs": own["paragraphs"] if own else None,
+        "anchors": own["anchors"] if own else [],
         "book_id": book_id, "book_title": title, "seq": seq,
         "number": here["number"] if here else None,
         "heading": here["heading"] if here else None,

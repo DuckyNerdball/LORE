@@ -116,3 +116,69 @@ def test_reader_is_scoped_to_the_user(multi_client):
         assert c.get(path, headers={HEADER: "bob"}).status_code == 404
         assert c.get(path, headers={HEADER: "carol"}).status_code == 404
     assert "alice" not in c.get("/api/books/bb/chapters/1", headers={HEADER: "bob"}).text
+
+
+# The book's own paragraphs, from the uploaded EPUB, with each chunk anchored in them.
+def _make_epub(path):
+    from ebooklib import epub
+    book = epub.EpubBook()
+    book.set_identifier("x"); book.set_title("Tiny"); book.set_language("en")
+    chapters = []
+    for n in (1, 2):
+        c = epub.EpubHtml(title=f"Ch {n}", file_name=f"c{n}.xhtml")
+        paras = "".join(f"<p>Paragraph {n}-{i} has <i>some</i> words. And a second sentence, number {i}.</p>" for i in range(8))
+        c.content = f"<h1>Chapter {n}</h1>{paras}<hr/><p>After the break in {n}. <script>alert(1)</script></p>"
+        book.add_item(c); chapters.append(c)
+    book.toc = chapters
+    book.add_item(epub.EpubNcx()); book.add_item(epub.EpubNav())
+    book.spine = ["nav", *chapters]
+    epub.write_epub(str(path), book)
+
+
+@pytest.fixture
+def epub_config(tmp_path):
+    from lore.ingest.chunker import chunk_book
+    from lore.ingest.epub import parse_epub
+    cfg = build_store_triple(tmp_path, books=[("b1", "Tiny")])
+    cfg.inbox_dir.mkdir(parents=True, exist_ok=True)
+    file = cfg.inbox_dir / "tiny.epub"
+    _make_epub(file)
+    chunks = chunk_book(parse_epub(file), "b1", budget_chars=200)
+    put_chunks(cfg, [(c.id, "b1", c.chapter_seq, c.scene_seq, c.seq, c.text) for c in chunks])
+    conn = open_db(cfg.sqlite_path)
+    conn.execute("UPDATE books SET file_path = ?", ("/somewhere/else/on/another/server/tiny.epub",))
+    conn.commit(); conn.close()
+    return cfg
+
+
+def test_chapter_has_the_books_own_paragraphs_and_anchors(epub_config):
+    client = TestClient(create_app(epub_config), base_url="http://127.0.0.1:8766")
+    body = client.get("/api/books/b1/chapters/1").json()
+    paras = body["paragraphs"]
+    assert paras[0]["text"].startswith("Paragraph 1-0 has some words.")
+    assert len([p for p in paras if p["scene_break"]]) == 1 and paras[-1]["scene_break"]
+    assert "alert" not in client.get("/api/books/b1/chapters/1").text and "<" not in "".join(p["text"] for p in paras)
+    ids = [a["chunk_id"] for a in body["anchors"]]
+    assert ids == [b["chunk_id"] for b in body["blocks"]]
+    assert body["anchors"][0] == {"chunk_id": ids[0], "paragraph": 0, "offset": 0}
+    para = [a["paragraph"] for a in body["anchors"]]
+    assert para == sorted(para) and para[-1] > 0
+    # a later chunk starts where its text starts inside the paragraph
+    a = body["anchors"][-1]
+    chunk_text = next(b["text"] for b in body["blocks"] if b["chunk_id"] == a["chunk_id"])
+    assert paras[a["paragraph"]]["text"][a["offset"]:].startswith(chunk_text[:20])
+
+
+def test_falls_back_to_chunk_blocks(epub_config):
+    client = TestClient(create_app(epub_config), base_url="http://127.0.0.1:8766")
+    # the file is gone
+    (epub_config.inbox_dir / "tiny.epub").unlink()
+    body = client.get("/api/books/b1/chapters/1").json()
+    assert body["paragraphs"] is None and body["anchors"] == [] and body["blocks"]
+    # a PDF, or a chapter the file does not have
+    from lore.web.reader import paragraphs_for
+    assert paragraphs_for(epub_config.inbox_dir / "x.pdf", 1, []) is None
+    _make_epub(epub_config.inbox_dir / "tiny.epub")
+    assert paragraphs_for(epub_config.inbox_dir / "tiny.epub", 99, [("c", 0, "x")]) is None
+    # chunks that do not match the file's text
+    assert paragraphs_for(epub_config.inbox_dir / "tiny.epub", 1, [("c", 0, "Nothing like it at all, no.")]) is None

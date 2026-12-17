@@ -326,7 +326,10 @@ export interface KosyncBody { base_url?: string; username?: string; password?: s
 export interface ChapterRef { seq: number; number: number; heading: string | null }
 export interface BookChapters { book_id: string; book_title: string | null; chapters: ChapterRef[] }
 export interface ChapterBlock { chunk_id: string; text: string; scene_break: boolean }
-export interface ChapterText { book_id: string; book_title: string; seq: number; number: number | null; heading: string | null;
+// The book's own paragraphs (null when only the passages are known) and where each passage starts in them.
+export interface ChapterParagraph { text: string; scene_break: boolean }
+export interface ChapterAnchor { chunk_id: string; paragraph: number; offset: number }
+export interface ChapterText { paragraphs?: ChapterParagraph[] | null; anchors?: ChapterAnchor[]; book_id: string; book_title: string; seq: number; number: number | null; heading: string | null;
   prev: number | null; next: number | null; blocks: ChapterBlock[] }
 // A passage the reader selected, sent with a question (`chapter`: the reader's chapter number).
 export interface AskContext { quote: string; book_id?: string; chapter?: number; chunk_id?: string }

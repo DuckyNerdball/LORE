@@ -86,7 +86,9 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     const j = jump.current;
     if (j && j.bookId === shown.book_id && j.seq === shown.seq) {
       jump.current = null;
-      const block = j.chunkId ? Array.from(el.querySelectorAll<HTMLElement>("[data-chunk-id]")).find((b) => b.dataset.chunkId === j.chunkId) : undefined;
+      const at = j.chunkId ? shown.anchors?.find((a) => a.chunk_id === j.chunkId) : undefined;
+      const block = at && shown.paragraphs ? el.querySelector<HTMLElement>(`[data-p="${at.paragraph}"]`)
+        : j.chunkId ? Array.from(el.querySelectorAll<HTMLElement>("[data-chunk-id]")).find((b) => b.dataset.chunkId === j.chunkId) : undefined;
       if (block) {
         block.scrollIntoView?.({ block: "center" });
         block.classList.add("flash");
@@ -153,7 +155,12 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
             <article ref={article} className={`reader-text ${text.family} ${text.width}`} style={{ fontSize: text.size }} aria-label={READER.chapterTitle(shown.number, shown.heading)}>
               <h2>{READER.chapterTitle(shown.number, shown.heading)}</h2>
               <PositionPrompt chapter={shown} worlds={worlds} onMoved={onPositionChange} />
-              {shown.blocks.map((b) => (
+              {shown.paragraphs ? shown.paragraphs.map((p, i) => (
+                <div key={i} data-p={i} data-chunk-id={chunkOfParagraph(shown, i)} className="rblock">
+                  {p.scene_break && <hr className="scene-break" aria-label={READER.sceneBreak} />}
+                  <p>{p.text}</p>
+                </div>
+              )) : shown.blocks.map((b) => (
                 <div key={b.chunk_id} data-chunk-id={b.chunk_id} className="rblock">
                   {b.scene_break && <hr className="scene-break" aria-label={READER.sceneBreak} />}
                   <p>{b.text}</p>
@@ -224,4 +231,11 @@ function PositionPrompt({ chapter, worlds, onMoved }: { chapter: ChapterText; wo
       <button className="tbtn" type="button" onClick={() => setDone("dismissed")}>{READER.positionKeep}</button>
     </div>
   );
+}
+
+/** The passage a paragraph belongs to: the last one that starts at or before it (what a selection there is about). */
+function chunkOfParagraph(c: ChapterText, i: number): string | undefined {
+  let found: string | undefined;
+  for (const a of c.anchors ?? []) { if (a.paragraph <= i) found = a.chunk_id; else break; }
+  return found ?? c.anchors?.[0]?.chunk_id;
 }

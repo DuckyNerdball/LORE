@@ -1463,7 +1463,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     def book_chapter(book_id: str, seq: int, config: LoreConfig = Depends(user_config)):
         conn = open_db(config.sqlite_path)
         try:
-            found = reader.chapter_text(conn, book_id, seq)
+            found = reader.chapter_text(conn, book_id, seq, config.inbox_dir)
         finally:
             conn.close()
         if found is None:
