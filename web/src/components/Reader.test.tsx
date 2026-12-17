@@ -18,8 +18,8 @@ vi.mock("../api", () => ({
 
 const books = [{ id: "b1", title: "Scarlet", author: null, status: "graphed", chunk_count: 4, entity_count: 1 }];
 const worlds = [{ id: 1, name: "Holmes", books: [{ id: "b1", title: "Scarlet", series: null, series_index: null }] }];
-const toc = { book_id: "b1", book_title: "Scarlet", chapters: [{ seq: 1, number: 1, heading: "Mr. Sherlock Holmes" }, { seq: 2, number: 2, heading: null }] };
-const text = (seq: number) => ({ book_id: "b1", book_title: "Scarlet", seq, number: seq, heading: seq === 1 ? "Mr. Sherlock Holmes" : null,
+const toc = { book_id: "b1", book_title: "Scarlet", chapters: [{ seq: 1, number: 1, heading: "Mr. Sherlock Holmes" }, { seq: 2, number: 2, heading: "The Science" }], matter: [] };
+const text = (seq: number) => ({ book_id: "b1", book_title: "Scarlet", seq, number: seq, heading: seq === 1 ? "Mr. Sherlock Holmes" : "The Science",
   prev: seq === 2 ? 1 : null, next: seq === 1 ? 2 : null,
   blocks: [{ chunk_id: `b1:${seq}:0`, text: `First block of ${seq}.`, scene_break: false }, { chunk_id: `b1:${seq}:1`, text: "The game is afoot.", scene_break: true }] });
 
@@ -48,34 +48,64 @@ describe("ModeSwitch", () => {
 });
 
 describe("Reader", () => {
-  it("lists the contents, opens the first chapter, and moves between chapters remembering the place", async () => {
+  it("flows from one chapter into the next with inline chapter headings", async () => {
     open();
     expect(await screen.findByText("First block of 1.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Chapter 1 · Mr. Sherlock Holmes/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Previous chapter" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Next chapter" }));
     expect(await screen.findByText("First block of 2.")).toBeInTheDocument();
-    await waitFor(() => expect(loadPlace("b1")?.seq).toBe(2));
+    expect(screen.getByRole("heading", { name: "Mr. Sherlock Holmes" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "The Science" })).toBeInTheDocument();
+    expect(screen.getByText("Chapter 2")).toBeInTheDocument();
+    expect(chapter).toHaveBeenCalledWith("b1", 1);
+    expect(chapter).toHaveBeenCalledWith("b1", 2);
+  });
+
+  it("starts in the story, keeps the front matter in its own group, and jumps from Contents", async () => {
+    chapters.mockResolvedValue({ ...toc, chapters: [{ seq: 2, number: 1, heading: "One" }, { seq: 3, number: 2, heading: "Two" }],
+      matter: [{ seq: 1, heading: "Copyright", matter: "front" }] });
+    open();
+    await screen.findByText("First block of 2.");
+    expect(chapter.mock.calls[0]).toEqual(["b1", 2]);
     await userEvent.click(screen.getByRole("button", { name: "Contents" }));
-    await userEvent.click(within1("1 · Mr. Sherlock Holmes"));
+    expect(screen.getByRole("heading", { name: "Front matter" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Copyright" }));
     expect(await screen.findByText("First block of 1.")).toBeInTheDocument();
+  });
+
+  it("skips a copyright page inside the first chapter", async () => {
+    const withStart = { ...text(1), story_start: 2, paragraphs: [{ text: "All rights reserved.", scene_break: false }, { text: "A Tor Book", scene_break: false }, { text: "PROLOGUE", scene_break: false }],
+      anchors: [{ chunk_id: "b1:1:0", paragraph: 0, offset: 0 }] };
+    chapter.mockImplementation((_b: string, s: number) => Promise.resolve(s === 1 ? withStart : text(s)));
+    const scroll = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+    open();
+    await screen.findByText("PROLOGUE");
+    expect(scroll).toHaveBeenCalled();
+    scroll.mockRestore();
   });
 
   it("returns to the remembered chapter", async () => {
-    localStorage.setItem("lore.reader.places", JSON.stringify({ b1: { seq: 2, scroll: 0 } }));
+    localStorage.setItem("lore.reader.places", JSON.stringify({ b1: { seq: 2, scroll: 0.4 } }));
     localStorage.setItem("lore.reader.book", "b1");
     open();
-    expect(await screen.findByText("First block of 2.")).toBeInTheDocument();
+    await screen.findByText("First block of 2.");
+    expect(chapter.mock.calls[0]).toEqual(["b1", 2]);
   });
 
-  it("stores the text settings", async () => {
+  it("remembers the chapter in view as the reader scrolls", async () => {
+    open();
+    await screen.findByText("First block of 2.");
+    await waitFor(() => expect(loadPlace("b1")).not.toBeNull());
+  });
+
+  it("stores the text settings, including Scroll or Pages", async () => {
     open();
     await screen.findByText("First block of 1.");
     await userEvent.click(screen.getByRole("button", { name: "Text settings" }));
     await userEvent.click(screen.getByRole("radio", { name: "Sans" }));
     await userEvent.click(screen.getByRole("radio", { name: "Wide" }));
-    expect(loadText()).toMatchObject({ family: "sans", width: "wide" });
-    expect(localStorage.getItem(TEXT_KEY)).toContain("sans");
+    await userEvent.click(screen.getByRole("radio", { name: "Pages" }));
+    expect(loadText()).toMatchObject({ family: "sans", width: "wide", mode: "pages" });
+    expect(localStorage.getItem(TEXT_KEY)).toContain("pages");
+    expect(document.querySelector(".pages-clip")).not.toBeNull();
   });
 
   it("says when a chapter cannot be opened, and tries again", async () => {
@@ -94,40 +124,111 @@ describe("Reader", () => {
   });
 
   it("does not prompt inside the saved position", async () => {
+    position.mockResolvedValue({ books: [{ id: "b1", state: "reading", progress_chapter: 2 }] });
     open();
-    await screen.findByText("First block of 1.");
+    await screen.findByText("First block of 2.");
     expect(screen.queryByText(/move your spoiler limit/)).toBeNull();
   });
 
   it("citation: opens the cited chapter, scrolls to the passage and flashes it", async () => {
     open({ target: { bookId: "b1", seq: 2, chunkId: "b1:2:1", nonce: 7 } });
-    const para = await screen.findByText("The game is afoot.");
+    const para = await screen.findByText("The game is afoot.", { selector: ".sent" });
     const block = para.closest("[data-chunk-id]") as HTMLElement;
-    await waitFor(() => expect(block).toHaveClass("flash"));
-    expect(block.scrollIntoView).toBeDefined();
-    expect(chapter).toHaveBeenCalledWith("b1", 2);
+    await waitFor(() => expect(document.querySelector('[data-chunk-id="b1:2:1"].flash')).not.toBeNull());
+    expect(block).toBeTruthy();
+  });
+
+  it("draws the book's own paragraphs, and a citation flashes the paragraph its passage starts in", async () => {
+    const withParas = (seq: number) => ({ ...text(seq), paragraphs: [{ text: "Para zero.", scene_break: false }, { text: "Para one.", scene_break: false }, { text: "Para two.", scene_break: true }],
+      anchors: [{ chunk_id: `b1:${seq}:0`, paragraph: 0, offset: 0 }, { chunk_id: `b1:${seq}:1`, paragraph: 2, offset: 0 }] });
+    chapter.mockImplementation((_b: string, s: number) => Promise.resolve(withParas(s)));
+    open({ target: { bookId: "b1", seq: 1, chunkId: "b1:1:1", nonce: 3 } });
+    const p = (await screen.findAllByText("Para two."))[0];
+    await waitFor(() => expect(p.closest("[data-p]")).toHaveClass("flash"));
+    expect(p.closest("[data-p]")).toHaveAttribute("data-chunk-id", "b1:1:1");
+    expect(screen.getAllByText("Para one.")[0].closest("[data-p]")).toHaveAttribute("data-chunk-id", "b1:1:0");
   });
 });
 
-function within1(name: string) {
-  return screen.getAllByRole("button").find((b) => b.textContent === name)!;
-}
+describe("Pages", () => {
+  beforeEach(() => {
+    localStorage.setItem(TEXT_KEY, JSON.stringify({ size: 18, family: "serif", width: "medium", mode: "pages" }));
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(5000);
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const clip = () => document.querySelector(".pages-clip") as HTMLElement;
 
-describe("selection popover", () => {
+  it("turns pages with the arrow keys, Page keys and Space, and with a click on either edge", async () => {
+    open();
+    await screen.findByText("First block of 1.");
+    clip().scrollLeft = 0;
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(clip().scrollLeft).toBe(1000);
+    fireEvent.keyDown(window, { key: "PageDown" });
+    expect(clip().scrollLeft).toBe(2000);
+    fireEvent.keyDown(window, { key: " " });
+    expect(clip().scrollLeft).toBe(3000);
+    fireEvent.keyDown(window, { key: " ", shiftKey: true });
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(clip().scrollLeft).toBe(1000);
+    await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(clip().scrollLeft).toBe(2000);
+    await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
+    expect(clip().scrollLeft).toBe(1000);
+  });
+
+  it("turns with a swipe, and tells the page and chapter", async () => {
+    open();
+    await screen.findByText("First block of 1.");
+    clip().scrollLeft = 0;
+    fireEvent.touchStart(clip(), { touches: [{ clientX: 300, clientY: 100 }] });
+    fireEvent.touchEnd(clip(), { changedTouches: [{ clientX: 100, clientY: 110 }] });
+    expect(clip().scrollLeft).toBe(1000);
+    expect(await screen.findByRole("progressbar", { name: "Progress through the book" })).toBeInTheDocument();
+  });
+
+  it("does not turn pages with keys typed into a field", async () => {
+    open();
+    await screen.findByText("First block of 1.");
+    clip().scrollLeft = 0;
+    fireEvent.keyDown(screen.getByRole("button", { name: "Contents" }), { key: "ArrowRight" });
+    expect(clip().scrollLeft).toBe(0);
+  });
+});
+
+describe("selecting and clicking", () => {
   const select = (el: HTMLElement) => {
     act(() => { document.getSelection()!.selectAllChildren(el); document.dispatchEvent(new Event("selectionchange")); });
   };
   it("asks about a selected passage with its place", async () => {
     const onAsk = vi.fn(), onWhat = vi.fn();
     open({ onAsk, onWhat });
-    select(await screen.findByText("The game is afoot."));
+    select(await screen.findByText("The game is afoot.", { selector: ".sent" }).then((e) => e.parentElement as HTMLElement));
     await userEvent.click(await screen.findByRole("button", { name: "Ask about this" }));
-    expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ quote: "The game is afoot.", bookId: "b1", chapter: 1, chunkId: "b1:1:1" }));
-    select(screen.getByText("First block of 1."));
+    expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ quote: "The game is afoot.", bookId: "b1", chunkId: "b1:1:1" }));
+    select((await screen.findAllByText("First block of 1.", { selector: ".sent" }))[0].parentElement as HTMLElement);
     await userEvent.click(await screen.findByRole("button", { name: "What is this?" }));
     expect(onWhat).toHaveBeenCalledWith(expect.objectContaining({ quote: "First block of 1.", chunkId: "b1:1:0" }));
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
+
+  it("a single click on a sentence highlights it and shows the popover, without a drag", async () => {
+    const onAsk = vi.fn();
+    localStorage.clear();
+    chapter.mockImplementation((_b: string, s: number) => Promise.resolve({ ...text(s), blocks: [{ chunk_id: `b1:${s}:0`, text: "He ran home. Then he sat down. Nobody came.", scene_break: false }] }));
+    open({ onAsk });
+    const sentence = (await screen.findAllByText("Then he sat down."))[0];
+    await userEvent.click(sentence);
+    expect(sentence).toHaveClass("sent-on");
+    await userEvent.click(await screen.findByRole("button", { name: "Ask about this" }));
+    expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ quote: "Then he sat down.", chunkId: "b1:1:0" }));
+    await userEvent.click(sentence);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    expect(sentence).not.toHaveClass("sent-on");
+  });
+
   it("shows nothing for no selection", async () => {
     open();
     await screen.findByText("First block of 1.");
@@ -147,16 +248,20 @@ describe("OpenInReader (a citation)", () => {
   });
 });
 
-describe("Reader with the book's own paragraphs", () => {
-  const withParas = (seq: number) => ({ ...text(seq), paragraphs: [{ text: "Para zero.", scene_break: false }, { text: "Para one.", scene_break: false }, { text: "Para two.", scene_break: true }],
-    anchors: [{ chunk_id: `b1:${seq}:0`, paragraph: 0, offset: 0 }, { chunk_id: `b1:${seq}:1`, paragraph: 2, offset: 0 }] });
-  it("draws paragraphs, and a citation flashes the paragraph its passage starts in", async () => {
-    chapter.mockImplementation((_b: string, s: number) => Promise.resolve(withParas(s)));
-    open({ target: { bookId: "b1", seq: 1, chunkId: "b1:1:1", nonce: 3 } });
-    const p = await screen.findByText("Para two.");
-    expect(screen.getByText("Para one.")).toBeInTheDocument();
-    await waitFor(() => expect(p.closest("[data-p]")).toHaveClass("flash"));
-    expect(p.closest("[data-p]")).toHaveAttribute("data-chunk-id", "b1:1:1");
-    expect(screen.getByText("Para one.").closest("[data-p]")).toHaveAttribute("data-chunk-id", "b1:1:0");
+import { placePopover } from "./SelectionPopover";
+import { bookLabel } from "../progress";
+
+describe("placePopover", () => {
+  const pick = (top: number, bottom: number) => ({ quote: "q", first: { left: 100, top, right: 200 }, last: { bottom } });
+  it("sits below the passage, and above (with a line of space) only when there is no room below", () => {
+    expect(placePopover(pick(300, 330), { width: 1000, height: 800 }).top).toBeGreaterThan(330);
+    const above = placePopover(pick(700, 790), { width: 1000, height: 800 });
+    expect(above.top + 40).toBeLessThan(700 - 20);
   });
+});
+
+test("the spoiler pill names the book being read", () => {
+  const b = { id: "b1", title: "Scarlet", series: null, series_index: null, chapters: 3, order: "unknown" as const, state: "reading" as const, progress_chapter: 2, sections: [{ seq: 1, number: 1, heading: null }, { seq: 2, number: 2, heading: null }] };
+  expect(bookLabel(b)).toContain("Scarlet");
+  expect(bookLabel({ ...b, state: "finished" })).toContain("Finished");
 });

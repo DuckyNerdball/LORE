@@ -182,3 +182,25 @@ def test_falls_back_to_chunk_blocks(epub_config):
     assert paragraphs_for(epub_config.inbox_dir / "tiny.epub", 99, [("c", 0, "x")]) is None
     # chunks that do not match the file's text
     assert paragraphs_for(epub_config.inbox_dir / "tiny.epub", 1, [("c", 0, "Nothing like it at all, no.")]) is None
+
+
+def test_story_start_skips_a_copyright_page_inside_the_first_chapter():
+    from lore.web.reader import story_start
+    prose = "He walked on and on through the long grey morning, thinking of nothing. " * 6
+    front = ["NOTE: if you bought this without a cover", "All rights reserved, including the right to reproduce this book.",
+             "A Tor Book", "ISBN: 0-812-31181-6", "by Someone", "PROLOGUE", "Dragonmount"]
+    paras = [(t, False) for t in [*front, prose, prose]]
+    assert story_start(paras) == 5
+    assert story_start([(prose, False), (prose, False)]) == 0               # no notice: nothing is skipped
+    assert story_start([("Hi.", False), ("Bye.", False), (prose, False)]) == 0  # short opening, no notice
+
+
+def test_chapter_list_has_matter_apart(config):
+    conn = open_db(config.sqlite_path)
+    conn.execute("INSERT INTO sections (book_id, chapter_seq, matter, reason, heading) VALUES ('b1', 1, 'front', 'licence', 'Licence')")
+    conn.execute("INSERT INTO sections (book_id, chapter_seq, matter, reason, heading) VALUES ('b1', 2, 'story', '', 'One')")
+    conn.commit(); conn.close()
+    client = TestClient(create_app(config), base_url="http://127.0.0.1:8766")
+    body = client.get("/api/books/b1/chapters").json()
+    assert [c["seq"] for c in body["chapters"]] == [2]
+    assert body["matter"] == [{"seq": 1, "heading": "Licence", "matter": "front"}]

@@ -1451,13 +1451,13 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     def book_chapters(book_id: str, config: LoreConfig = Depends(user_config)):
         conn = open_db(config.sqlite_path)
         try:
-            chapters = reader.chapter_list(conn, book_id)
+            listed = reader.chapter_list(conn, book_id)
             title = reader.book_title(conn, book_id)
         finally:
             conn.close()
-        if chapters is None:
+        if listed is None:
             return _api_error(404, "not_found", f"no book {book_id!r}")
-        return {"book_id": book_id, "book_title": title, "chapters": chapters}
+        return {"book_id": book_id, "book_title": title, "chapters": listed[0], "matter": listed[1]}
 
     @api.get("/api/books/{book_id}/chapters/{seq}")
     def book_chapter(book_id: str, seq: int, config: LoreConfig = Depends(user_config)):

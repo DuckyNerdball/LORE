@@ -15,7 +15,8 @@ import sqlite3
 from functools import lru_cache
 from pathlib import Path
 
-from lore.ingest.registry import story_chapters
+from lore.ingest.matter import STORY, _notice
+from lore.ingest.registry import section_rows, story_chapters
 
 log = logging.getLogger(__name__)
 
@@ -36,12 +37,36 @@ def book_title(conn: sqlite3.Connection, book_id: str) -> str | None:
     return row[0] if row else None
 
 
-def chapter_list(conn: sqlite3.Connection, book_id: str) -> list[dict] | None:
-    """The book's story chapters `{seq, number, heading}`; None for no such book."""
+def chapter_list(conn: sqlite3.Connection, book_id: str) -> tuple[list[dict], list[dict]] | None:
+    """The book's story chapters `{seq, number, heading}` and, apart, its front
+    and back matter `{seq, heading, matter}` (the ingester's classification:
+    licence pages, contents, an index); None for no such book."""
     title = book_title(conn, book_id)
     if title is None:
         return None
-    return story_chapters(conn, book_id)
+    story = story_chapters(conn, book_id)
+    seqs = {c["seq"] for c in story}
+    matter = [{"seq": r.seq, "heading": r.heading, "matter": r.matter}
+              for r in section_rows(conn, book_id) if r.matter != STORY and r.seq not in seqs]
+    return story, matter
+
+
+_LONG = 300       # a paragraph this long is prose, not a title page or a notice
+_HEADING = 2      # the short lines kept just above the first prose: a chapter label and its title
+
+
+def story_start(paragraphs: list[tuple[str, bool]]) -> int:
+    """Where the story begins in a chapter that opens with a copyright page (an
+    ebook whose first section holds its front matter): the paragraph of the
+    chapter label above the first prose. 0 when the chapter does not open that
+    way (no notice before its first prose), so no real text is ever skipped."""
+    first = next((i for i, (t, _) in enumerate(paragraphs) if len(t) >= _LONG and not _notice(t)), None)
+    if first is None or not any(_notice(t) for t, _ in paragraphs[:first]):
+        return 0
+    start = first
+    while start > 0 and first - start < _HEADING and len(paragraphs[start - 1][0]) < 60 and not _notice(paragraphs[start - 1][0]):
+        start -= 1
+    return start
 
 
 _WS = re.compile(r"\s+")
@@ -118,7 +143,8 @@ def paragraphs_for(path: Path | None, seq: int, rows: list) -> dict | None:
     for (chunk_id, _s, _t), a in zip(rows, anchors):
         last = a or {**last, "chunk_id": chunk_id}
         filled.append({"chunk_id": chunk_id, "paragraph": last["paragraph"], "offset": last["offset"]})
-    return {"paragraphs": [{"text": t, "scene_break": b} for t, b in paras], "anchors": filled}
+    return {"paragraphs": [{"text": t, "scene_break": b} for t, b in paras], "anchors": filled,
+            "story_start": story_start(paras)}
 
 
 def chapter_text(conn: sqlite3.Connection, book_id: str, seq: int,
@@ -153,6 +179,7 @@ def chapter_text(conn: sqlite3.Connection, book_id: str, seq: int,
     return {
         "paragraphs": own["paragraphs"] if own else None,
         "anchors": own["anchors"] if own else [],
+        "story_start": own["story_start"] if own else 0,
         "book_id": book_id, "book_title": title, "seq": seq,
         "number": here["number"] if here else None,
         "heading": here["heading"] if here else None,

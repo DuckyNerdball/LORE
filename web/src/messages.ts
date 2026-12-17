@@ -1559,7 +1559,11 @@ export const SHELL = {
 export const READER = {
   region: "Reader", contents: "Contents", contentsHide: "Hide contents", bookLabel: "Book",
   textSettings: "Aa", textSettingsLabel: "Text settings", fontSize: "Text size", family: "Typeface",
-  serif: "Serif", sans: "Sans", lineWidth: "Line width", narrow: "Narrow", medium: "Medium", wide: "Wide",
+  serif: "Serif", sans: "Sans", readingMode: "Reading", scroll: "Scroll", pages: "Pages",
+  frontMatter: "Front matter", backMatter: "Back matter", chapterEyebrow: (n: number) => `Chapter ${n}`,
+  statusChapter: (n: number | null, pct: number) => `${n ? `Chapter ${n}` : "Front or back matter"} \u00b7 ${pct}% through`,
+  statusPage: (n: number | null, page: number, pages: number) => `${n ? `Chapter ${n}` : "Front or back matter"} \u00b7 page ${page} of ${pages}`,
+  progressLabel: "Progress through the book", prevPage: "Previous page", nextPage: "Next page", openChat: "Ask about the book", pagesHint: "Turn pages with the arrow keys, Space, a click on either edge, or a swipe.", lineWidth: "Line width", narrow: "Narrow", medium: "Medium", wide: "Wide",
   prev: "\u2039 Previous", next: "Next \u203a", prevLabel: "Previous chapter", nextLabel: "Next chapter",
   chapterTitle: (n: number | null, heading: string | null) => (n ? `Chapter ${n}${heading ? ` \u00b7 ${heading}` : ""}` : heading ?? "Front or back matter"),
   chapterItem: (n: number, heading: string | null) => (heading ? `${n} \u00b7 ${heading}` : `Chapter ${n}`),

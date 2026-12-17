@@ -18,7 +18,7 @@ vi.mock("./api", () => ({
     mcp: () => Promise.resolve({ error: { code: "x", message: "x" } }), entities: () => Promise.resolve({ entities: [] }),
     overview: () => Promise.resolve({ nodes: [], edges: [], truncated: false, depth: 0 }),
     books: () => Promise.resolve({ books: [], gemini: { used_today: 0, limit: 1, answer_reserve: 0 } }),
-    chapters: () => Promise.resolve({ book_id: "b1", book_title: "Scarlet", chapters: [{ seq: 1, number: 1, heading: null }] }),
+    chapters: () => Promise.resolve({ book_id: "b1", book_title: "Scarlet", chapters: [{ seq: 1, number: 1, heading: null }], matter: [] }),
     chapter: () => Promise.resolve({ book_id: "b1", book_title: "Scarlet", seq: 1, number: 1, heading: null, prev: null, next: null,
       blocks: [{ chunk_id: "b1:1:0", text: "The game is afoot.", scene_break: false }] }),
   },
@@ -58,6 +58,31 @@ test("the chat collapses with the button or Ctrl+\\, and stays that way", async 
   unmount();
   render(<App />);
   expect(panes()).toHaveClass("chat-closed");
+});
+
+test("in Read the chat starts collapsed, a floating button brings it back, and Esc puts it away", async () => {
+  localStorage.setItem("lore.mode", "read");
+  render(<App />);
+  await screen.findByText("The game is afoot.");
+  expect(panes()).toHaveClass("chat-closed");
+  await userEvent.click(screen.getByRole("button", { name: "Ask about the book" }));
+  expect(panes()).not.toHaveClass("chat-closed");
+  expect(screen.queryByRole("button", { name: "Ask about the book" })).toBeNull();
+  await userEvent.keyboard("{Escape}");
+  expect(panes()).toHaveClass("chat-closed");
+  // Explore keeps its own choice
+  await userEvent.click(screen.getByRole("radio", { name: "Explore" }));
+  expect(panes()).not.toHaveClass("chat-closed");
+});
+
+test("clicking a sentence and choosing Ask about this slides the chat open with the passage attached", async () => {
+  localStorage.setItem("lore.mode", "read");
+  render(<App />);
+  await userEvent.click(await screen.findByText("The game is afoot.", { selector: ".sent" }));
+  expect(panes()).toHaveClass("chat-closed");
+  await userEvent.click(await screen.findByRole("button", { name: "Ask about this" }));
+  expect(panes()).not.toHaveClass("chat-closed");
+  expect(screen.getByRole("group", { name: "Attached passage" })).toHaveTextContent("The game is afoot.");
 });
 
 test("Ask about this attaches the passage, and the question goes with it as context", async () => {

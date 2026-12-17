@@ -1,40 +1,37 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
 import { READER } from "../messages";
 
-export interface Selected { quote: string; chunkId?: string; left: number; top: number }
+/** A passage the reader picked, by selecting text or clicking a sentence, and where it sits on screen: the rectangle of
+ *  its first and last line (viewport pixels), so the popover can stay clear of it. */
+export interface Pick {
+  quote: string; chunkId?: string; seq?: number; number?: number | null;
+  first: { left: number; top: number; right: number }; last: { bottom: number };
+}
 
-const MAX_QUOTE = 1500;
+const HEIGHT = 40;
+const WIDTH = 280;
+const TOP_LIMIT = 8;
 
-/** Watches the text selection inside `area`; the popover offers to ask about it. It sits above the selection (below,
- *  when there is no room above), and the buttons keep the selection (mousedown does not take focus away). */
-export function SelectionPopover({ area, onAsk, onWhat }:
-  { area: RefObject<HTMLElement | null>; onAsk: (s: Selected) => void; onWhat: (s: Selected) => void }) {
-  const [sel, setSel] = useState<Selected | null>(null);
-  const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const read = () => {
-      const root = area.current;
-      const s = document.getSelection();
-      if (!root || !s || s.rangeCount === 0 || s.isCollapsed) { setSel(null); return; }
-      const range = s.getRangeAt(0);
-      if (!root.contains(range.commonAncestorContainer)) { setSel(null); return; }
-      const quote = s.toString().replace(/\s+/g, " ").trim().slice(0, MAX_QUOTE);
-      if (!quote) { setSel(null); return; }
-      const start = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
-      const rect = range.getBoundingClientRect?.() ?? { left: 0, top: 0, width: 0, bottom: 0 };
-      const top = rect.top > 52 ? rect.top - 44 : rect.bottom + 8;
-      setSel({ quote, chunkId: start?.closest("[data-chunk-id]")?.getAttribute("data-chunk-id") ?? undefined,
-        left: Math.max(8, Math.min(window.innerWidth - 300, rect.left + rect.width / 2 - 140)), top });
-    };
-    document.addEventListener("selectionchange", read);
-    return () => document.removeEventListener("selectionchange", read);
-  }, [area]);
-  if (!sel) return null;
-  const done = (f: (s: Selected) => void) => () => { f(sel); setSel(null); document.getSelection()?.removeAllRanges(); };
+/** Where the popover goes: below the passage by default (so it never covers the line above it), and above, with a line
+ *  of space kept clear, only when there is no room below. */
+export function placePopover(p: Pick, viewport: { width: number; height: number }): { left: number; top: number } {
+  const below = p.last.bottom + 10;
+  const above = p.first.top - HEIGHT - 28;
+  const top = below + HEIGHT <= viewport.height - 8 ? below : Math.max(TOP_LIMIT, above);
+  const left = Math.max(8, Math.min(viewport.width - WIDTH - 8, p.first.left));
+  return { left, top };
+}
+
+/** The popover over a picked passage: ask about it, or ask what it is. The buttons keep the selection (mousedown does not
+ *  take focus away). Esc dismisses it. */
+export function SelectionPopover({ pick, onAsk, onWhat, onDismiss }:
+  { pick: Pick | null; onAsk: (p: Pick) => void; onWhat: (p: Pick) => void; onDismiss: () => void }) {
+  if (!pick) return null;
+  const at = placePopover(pick, { width: window.innerWidth, height: window.innerHeight });
+  const done = (f: (p: Pick) => void) => () => { f(pick); onDismiss(); document.getSelection()?.removeAllRanges(); };
   return (
-    <div className="sel-pop" role="toolbar" aria-label={READER.selectionLabel} style={{ left: sel.left, top: sel.top }}
-      onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Escape") setSel(null); }}>
-      <button ref={first} type="button" className="primary" onClick={done(onAsk)}>{READER.askAbout}</button>
+    <div className="sel-pop" role="toolbar" aria-label={READER.selectionLabel} style={at}
+      onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Escape") onDismiss(); }}>
+      <button type="button" className="primary" onClick={done(onAsk)}>{READER.askAbout}</button>
       <button type="button" onClick={done(onWhat)}>{READER.whatIsThis}</button>
     </div>
   );

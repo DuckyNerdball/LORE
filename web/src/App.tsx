@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, authApi, isError, keyApi, onKeyProblem } from "./api";
 import { ChatPane } from "./components/ChatPane";
 import { KeyOnboarding } from "./components/KeyOnboarding";
@@ -8,7 +8,7 @@ import { QuickSwitcher } from "./components/QuickSwitcher";
 import { Reader, type ReadSelection } from "./components/Reader";
 import { contextOf } from "./components/ChatPane";
 import { ReaderLinkContext, type ReaderTarget } from "./readerLink";
-import { loadChatOpen, loadMode, saveChatOpen, saveMode, type Mode } from "./readerStore";
+import { loadChatOpen, loadMode, loadReadChat, saveChatOpen, saveMode, saveReadChat, type Mode } from "./readerStore";
 import { TopBar } from "./components/TopBar";
 import { HISTORY, READER } from "./messages";
 import { isMulti } from "./routing";
@@ -89,19 +89,32 @@ function ReadingApp({ me }: { me: Me | null }) {
   }, []);
   // The shell: Explore (the graph) or Read (the books), and the chat panel, collapsible in both and remembered.
   const [mode, setMode] = useState<Mode>(() => loadMode());
-  const [chatOpen, setChatOpen] = useState(() => loadChatOpen(typeof window === "undefined" || window.innerWidth > 900));
+  // Explore keeps the chat beside the graph; Read keeps it out of the way (it slides over the page when asked for).
+  const [exploreChat, setExploreChat] = useState(() => loadChatOpen(typeof window === "undefined" || window.innerWidth > 900));
+  const [readChat, setReadChat] = useState(() => loadReadChat());
+  const chatOpen = mode === "read" ? readChat : exploreChat;
+  const [barHidden, setBarHidden] = useState(false);
+  const [readBook, setReadBook] = useState<string | null>(null);
   const [readerTarget, setReaderTarget] = useState<ReaderTarget | null>(null);
   const [attached, setAttached] = useState<ReadSelection | null>(null);
-  const chooseMode = useCallback((m: Mode) => { setMode(m); saveMode(m); }, []);
-  const setChat = useCallback((open: boolean) => { setChatOpen(open); saveChatOpen(open); }, []);
-  const toggleChat = useCallback(() => setChatOpen((o) => { saveChatOpen(!o); return !o; }), []);
+  const chooseMode = useCallback((m: Mode) => { setMode(m); saveMode(m); setBarHidden(false); }, []);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const setChat = useCallback((open: boolean) => {
+    if (modeRef.current === "read") { setReadChat(open); saveReadChat(open); } else { setExploreChat(open); saveChatOpen(open); }
+  }, []);
+  const chatRef = useRef(chatOpen);
+  chatRef.current = chatOpen;
+  const toggleChat = useCallback(() => setChat(!chatRef.current), [setChat]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === "\\") { e.preventDefault(); toggleChat(); }
+      // Esc puts the chat away in Read (unless it is stopping an answer, which Esc in the ask box does first).
+      else if (e.key === "Escape" && !e.defaultPrevented && modeRef.current === "read" && chatRef.current) setChat(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleChat]);
+  }, [toggleChat, setChat]);
   // A citation: Read, at that chapter and passage.
   const openInReader = useCallback((t: ReaderTarget) => { setReaderTarget({ ...t, nonce: Date.now() }); chooseMode("read"); }, [chooseMode]);
   const focusAsk = () => setTimeout(() => document.getElementById("ask-input")?.focus(), 0);
@@ -156,8 +169,9 @@ function ReadingApp({ me }: { me: Me | null }) {
   const graphed = books.filter((b) => b.status === "graphed");
   const noBooks = graphed.length > 0 && graphed.every((b) => hiddenBooks.has(b.id));
   return (
-    <div className="app">
-      <TopBar books={books} hiddenBooks={hiddenBooks} onBooksChange={setHiddenBooks} showInternals={showInternals} refreshKey={refreshKey}
+    <div className={`app${mode === "read" ? " reading" : ""}${mode === "read" && barHidden ? " bar-hidden" : ""}`}>
+      {mode === "read" && <div className="bar-hover" onMouseEnter={() => setBarHidden(false)} />}
+      <TopBar readBook={mode === "read" ? readBook : null} books={books} hiddenBooks={hiddenBooks} onBooksChange={setHiddenBooks} showInternals={showInternals} refreshKey={refreshKey}
         worlds={worlds ?? []} world={world} onWorldChange={switchWorld} onLibraryChange={() => setLibraryVersion((v) => v + 1)} onPositionChange={positionChanged}
         libraryKey={libraryVersion} onLimited={setLimited}
         mode={mode} onMode={chooseMode} chatOpen={chatOpen} onToggleChat={toggleChat}
@@ -179,8 +193,9 @@ function ReadingApp({ me }: { me: Me | null }) {
           onSection={(index) => setReading((r) => (r.run === ask.run && r.index === index ? r : { run: ask.run, index }))} />
         <GraphPane key={ask.run} state={ask.state} hiddenBooks={hiddenBooks} hoverChunks={hoverChunks} noBooks={noBooks} books={books} overview={overview} world={world} positionVersion={positionVersion} onAsk={ask.ask}
           section={reading.run === ask.run ? reading.index : null} />
-        {mode === "read" && <Reader books={books} worlds={worlds ?? []} target={readerTarget} onAsk={askAbout} onWhat={whatIsThis} onPositionChange={positionChanged} />}
+        {mode === "read" && <Reader books={books} worlds={worlds ?? []} target={readerTarget} onAsk={askAbout} onWhat={whatIsThis} onPositionChange={positionChanged} onChrome={setBarHidden} onBook={setReadBook} />}
       </div>
+      {mode === "read" && !chatOpen && <button className="chat-fab" type="button" aria-keyshortcuts="Control+\ Meta+\" onClick={() => { setChat(true); focusAsk(); }}>{READER.openChat}</button>}
       </ReaderLinkContext.Provider>
       {quickOpen && <QuickSwitcher items={ask.history} onReplay={ask.replay} onAsk={(q) => ask.ask(q)} onClose={closeQuick} />}
     </div>

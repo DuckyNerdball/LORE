@@ -4,17 +4,19 @@
 export type Mode = "explore" | "read";
 export type FontFamily = "serif" | "sans";
 export type Width = "narrow" | "medium" | "wide";
-export interface TextSettings { size: number; family: FontFamily; width: Width }
+export type ReadMode = "scroll" | "pages";
+export interface TextSettings { size: number; family: FontFamily; width: Width; mode: ReadMode }
 export interface BookPlace { seq: number; scroll: number }
 
 export const MODE_KEY = "lore.mode";
 export const CHAT_KEY = "lore.chatOpen";
+export const CHAT_READ_KEY = "lore.chatOpen.read";
 export const TEXT_KEY = "lore.reader.text";
 export const PLACE_KEY = "lore.reader.places";
 export const LAST_BOOK_KEY = "lore.reader.book";
 export const SIZE_MIN = 14;
 export const SIZE_MAX = 28;
-export const DEFAULT_TEXT: TextSettings = { size: 18, family: "serif", width: "medium" };
+export const DEFAULT_TEXT: TextSettings = { size: 18, family: "serif", width: "medium", mode: "scroll" };
 
 const get = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
 const set = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not saved */ } };
@@ -28,6 +30,9 @@ export function loadChatOpen(wide: boolean): boolean {
   return v === "1" ? true : v === "0" ? false : wide;
 }
 export const saveChatOpen = (open: boolean) => set(CHAT_KEY, open ? "1" : "0");
+/** In Read mode the chat is out of the way until it is asked for: closed unless the reader left it open there. */
+export const loadReadChat = (): boolean => get(CHAT_READ_KEY) === "1";
+export const saveReadChat = (open: boolean) => set(CHAT_READ_KEY, open ? "1" : "0");
 
 export function loadText(): TextSettings {
   try {
@@ -38,6 +43,7 @@ export function loadText(): TextSettings {
       size: Number.isFinite(size) ? Math.min(SIZE_MAX, Math.max(SIZE_MIN, size)) : DEFAULT_TEXT.size,
       family: raw.family === "sans" ? "sans" : "serif",
       width: raw.width === "narrow" || raw.width === "wide" ? raw.width : "medium",
+      mode: raw.mode === "pages" ? "pages" : "scroll",
     };
   } catch { return DEFAULT_TEXT; }
 }
@@ -48,7 +54,8 @@ const places = (): Record<string, BookPlace> => {
 };
 export const loadPlace = (bookId: string): BookPlace | null => {
   const p = places()[bookId];
-  return p && Number.isFinite(p.seq) ? { seq: p.seq, scroll: Number.isFinite(p.scroll) ? p.scroll : 0 } : null;
+  // `scroll`: how far through the chapter (0 to 1).
+  return p && Number.isFinite(p.seq) ? { seq: p.seq, scroll: Number.isFinite(p.scroll) && p.scroll >= 0 && p.scroll <= 1 ? p.scroll : 0 } : null;
 };
 export function savePlace(bookId: string, place: BookPlace) {
   set(PLACE_KEY, JSON.stringify({ ...places(), [bookId]: place }));

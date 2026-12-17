@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, isError } from "../api";
 import { KOSYNC, POSITION } from "../messages";
-import { chapterOptions, limits, pickedSeq, storyOf, summaryLine, topBarLabel } from "../progress";
+import { bookLabel, chapterOptions, limits, pickedSeq, storyOf, summaryLine, topBarLabel } from "../progress";
 import type { PositionBook, ProgressState, ReadingPositionData, World } from "../types";
 import { ALL_WORLDS } from "../worlds";
 
@@ -16,8 +16,8 @@ const storyFirst = (book: PositionBook) => storyOf(book)[0]?.seq ?? 0;
  *  change and fills in the series order around it (the list says which other books it marked); `onChange` is called
  *  after each stored change so the graph, the panels and the book list refetch, and `onLimited` says whether anything
  *  is held back (the ask box offers its one-question override then). */
-export function ReadingProgress({ world, worlds = [], refreshKey = 0, onChange = () => {}, onLimited }:
-  { world: string; worlds?: World[]; refreshKey?: number; onChange?: () => void; onLimited?: (limited: boolean) => void }) {
+export function ReadingProgress({ focusBook = null, world, worlds = [], refreshKey = 0, onChange = () => {}, onLimited }:
+  { focusBook?: string | null; world: string; worlds?: World[]; refreshKey?: number; onChange?: () => void; onLimited?: (limited: boolean) => void }) {
   const ids = world === ALL_WORLDS ? worlds.map((w) => String(w.id)) : [world];
   const key = ids.join(",");
   const [data, setData] = useState<Record<string, ReadingPositionData>>({});
@@ -95,7 +95,8 @@ export function ReadingProgress({ world, worlds = [], refreshKey = 0, onChange =
     });
   }, [onChange]);
 
-  const label = loaded && lists.length && lists.some((l) => l.books.length) ? topBarLabel(lists) : POSITION.label;
+  const focused = focusBook ? lists.flatMap((l) => l.books).find((b) => b.id === focusBook) : undefined;
+  const label = loaded && lists.length && lists.some((l) => l.books.length) ? (focused ? bookLabel(focused) : topBarLabel(lists)) : POSITION.label;
   const heading = POSITION.heading(world === ALL_WORLDS ? POSITION.allWorlds : lists[0]?.world.name ?? "");
   const books = lists.reduce((n, l) => n + l.books.length, 0);
   return (

@@ -1,182 +1,520 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, isError } from "../api";
 import { READER } from "../messages";
-import { DEFAULT_TEXT, loadLastBook, loadPlace, loadText, savePlace, saveText, SIZE_MAX, SIZE_MIN, type FontFamily, type TextSettings, type Width } from "../readerStore";
+import { DEFAULT_TEXT, loadLastBook, loadPlace, loadText, savePlace, saveText, SIZE_MAX, SIZE_MIN, type FontFamily, type ReadMode, type TextSettings, type Width } from "../readerStore";
 import type { ReaderTarget } from "../readerLink";
-import type { Book, ChapterRef, ChapterText, World } from "../types";
-import { SelectionPopover, type Selected } from "./SelectionPopover";
+import { splitSentences } from "../sentences";
+import type { Book, ChapterRef, ChapterText, MatterRef, World } from "../types";
+import { SelectionPopover, type Pick } from "./SelectionPopover";
 
 /** What the reader hands to the chat: the passage, and where in the book it is. */
 export interface ReadSelection { quote: string; bookId: string; chapter?: number; chunkId?: string; bookTitle?: string }
 
-type Loaded = { status: "loading" } | { status: "error" } | { status: "ok"; chapter: ChapterText };
+/** One entry of the book in reading order: a story chapter, or front or back matter. */
+interface Entry { seq: number; number: number | null; heading: string | null; kind: "story" | "front" | "back" }
+interface Pending { seq: number; chunkId?: string; frac?: number; story?: boolean }
+interface View { seq: number; frac: number; page?: number; pages?: number }
 
 const FLASH_MS = 2600;
+// Column width in em, for one column and for each of two (a spread), by the line width chosen.
+const COLUMN_EM: Record<Width, [number, number]> = { narrow: [30, 24], medium: [38, 30], wide: [46, 36] };
+const MAX_WINDOW = 5;          // chapters kept in the page at once; far ones are unloaded
+const NEAR = 1500;             // pixels from an end at which the next chapter is fetched (scroll)
+const HIDE_AFTER = 24;         // pixels scrolled before the top bar gets out of the way
 
-/** Read mode: a book's Contents, one chapter at a time in comfortable type, text settings (Aa), previous and next, and
- *  the place remembered per book. Reading is never limited (it is the reader's own book); the gentle prompt offers to
- *  move the spoiler limit when a chapter is past it, and never moves it by itself. */
-export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionChange }:
+const entriesOf = (chapters: ChapterRef[], matter: MatterRef[] = []): Entry[] =>
+  [...chapters.map((c): Entry => ({ seq: c.seq, number: c.number, heading: c.heading, kind: "story" })),
+    ...matter.map((m): Entry => ({ seq: m.seq, number: null, heading: m.heading, kind: m.matter }))].sort((a, b) => a.seq - b.seq);
+
+/** The chapters on the page: a window of the book in reading order. Chapters are fetched as the reader nears an end of
+ *  the window (never rendered half-loaded, so nothing above the reader changes height under them) and far ones are
+ *  dropped. `before` runs just before the window changes, so the view can remember where it is. */
+function useChapters(bookId: string | null, order: Entry[], before: () => void, canDrop: (lo: boolean, seq: number) => boolean) {
+  const cache = useRef(new Map<number, ChapterText>());
+  const inflight = useRef(new Map<number, Promise<ChapterText | null>>());
+  const rangeRef = useRef<{ lo: number; hi: number } | null>(null);
+  const [range, setRangeState] = useState<{ lo: number; hi: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const orderRef = useRef(order); orderRef.current = order;
+  const beforeRef = useRef(before); beforeRef.current = before;
+  const dropRef = useRef(canDrop); dropRef.current = canDrop;
+  const setRange = (r: { lo: number; hi: number } | null) => { rangeRef.current = r; setRangeState(r); };
+  useEffect(() => { cache.current.clear(); inflight.current.clear(); setRange(null); setFailed(false); }, [bookId]);
+  const load = useCallback((i: number): Promise<ChapterText | null> => {
+    const e = orderRef.current[i];
+    if (!e || !bookId) return Promise.resolve(null);
+    const hit = cache.current.get(e.seq);
+    if (hit) return Promise.resolve(hit);
+    let p = inflight.current.get(e.seq);
+    if (!p) {
+      p = api.chapter(bookId, e.seq).then((r) => { inflight.current.delete(e.seq); if (isError(r)) return null; cache.current.set(e.seq, r); return r; });
+      inflight.current.set(e.seq, p);
+    }
+    return p;
+  }, [bookId]);
+  const inRange = (seq: number) => { const r = rangeRef.current; if (!r) return false; const i = orderRef.current.findIndex((e) => e.seq === seq); return i >= r.lo && i <= r.hi; };
+  const open = useCallback(async (seq: number) => {
+    const i = orderRef.current.findIndex((e) => e.seq === seq);
+    if (i < 0) return false;
+    const ch = await load(i);
+    if (!ch) { setFailed(true); return false; }
+    setFailed(false);
+    setRange({ lo: i, hi: i });
+    return true;
+  }, [load]);
+  const trim = (lo: number, hi: number) => {
+    const o = orderRef.current;
+    while (hi - lo + 1 > MAX_WINDOW) {
+      if (dropRef.current(true, o[lo].seq)) lo++;
+      else if (dropRef.current(false, o[hi].seq)) hi--;
+      else break;
+    }
+    return { lo, hi };
+  };
+  const extend = useCallback(async (dir: 1 | -1) => {
+    const r = rangeRef.current;
+    if (!r) return false;
+    const i = dir > 0 ? r.hi + 1 : r.lo - 1;
+    if (i < 0 || i >= orderRef.current.length) return false;
+    const ch = await load(i);
+    const now = rangeRef.current;
+    if (!ch || !now || now.lo !== r.lo || now.hi !== r.hi) return false;
+    beforeRef.current();
+    setRange(trim(dir < 0 ? i : now.lo, dir > 0 ? i : now.hi));
+    return true;
+  }, [load]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const shrink = useCallback(() => {
+    const r = rangeRef.current;
+    if (!r || r.hi - r.lo + 1 <= MAX_WINDOW) return;
+    const t = trim(r.lo, r.hi);
+    if (t.lo !== r.lo || t.hi !== r.hi) { beforeRef.current(); setRange(t); }
+  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  const chapters = range ? order.slice(range.lo, range.hi + 1).map((e) => cache.current.get(e.seq)).filter((c): c is ChapterText => Boolean(c)) : [];
+  return { chapters, range, failed, open, extend, shrink, inRange, get: (seq: number) => cache.current.get(seq) };
+}
+
+const hostOf = (root: HTMLElement | null, pages: boolean) => root?.querySelector<HTMLElement>(pages ? ".pages-clip" : ".reader-scroll") ?? null;
+const stepOf = (clip: HTMLElement) => clip.clientWidth + (parseFloat(getComputedStyle(clip.firstElementChild ?? clip).columnGap) || 0);
+
+/** Read mode: the book as one continuous text. Scroll (the default) or Pages (columns, turned by key, tap or swipe); the
+ *  next chapter flows in as the reader nears the end of this one. Contents and the book picker only jump. The place is
+ *  remembered per book. Reading is never limited (it is the reader's own book): the gentle prompt offers to move the
+ *  spoiler limit when the chapter in view is past it, and never moves it by itself. */
+export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionChange, onChrome, onBook }:
   { books: Book[]; worlds?: World[]; target: ReaderTarget | null;
-    onAsk: (s: ReadSelection) => void; onWhat: (s: ReadSelection) => void; onPositionChange?: () => void }) {
+    onAsk: (s: ReadSelection) => void; onWhat: (s: ReadSelection) => void; onPositionChange?: () => void;
+    onChrome?: (hidden: boolean) => void; onBook?: (bookId: string | null) => void }) {
   const readable = books.filter((b) => b.status === "graphed");
   const [bookId, setBookId] = useState<string | null>(() => target?.bookId ?? loadLastBook());
-  const [chapters, setChapters] = useState<ChapterRef[] | null>(null);
-  const [seq, setSeq] = useState<number | null>(null);
-  const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
+  const [order, setOrder] = useState<Entry[] | null>(null);
   const [text, setText] = useState<TextSettings>(() => loadText());
   const [showContents, setShowContents] = useState(false);
   const [showText, setShowText] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const scroller = useRef<HTMLDivElement>(null);
-  const article = useRef<HTMLElement>(null);
-  const jump = useRef<ReaderTarget | null>(target);
-  const handled = useRef<number | undefined>(undefined);
+  const [view, setView] = useState<View | null>(null);
+  const [pick, setPick] = useState<Pick | null>(null);
+  const [cols, setCols] = useState(1);
+  const [nonce, setNonce] = useState(0);
+  const root = useRef<HTMLElement>(null);
+  const pickSource = useRef<"selection" | "click">("selection");
+  const pending = useRef<Pending | null>(null);
+  const anchor = useRef<{ key: string; pos: number } | null>(null);
+  const busy = useRef(false);
+  const lastTop = useRef(0);
   const uid = useId();
+  const pages = text.mode === "pages";
+  const viewRef = useRef<View | null>(null);
+  viewRef.current = view;
+
+  const capture = useCallback(() => {
+    const host = hostOf(root.current, pages);
+    if (!host) return;
+    const hr = host.getBoundingClientRect();
+    for (const el of host.querySelectorAll<HTMLElement>("[data-key]")) {
+      const r = el.getBoundingClientRect();
+      if (pages ? r.right > hr.left + 2 : r.bottom > hr.top + 2) { anchor.current = { key: el.dataset.key!, pos: pages ? r.left - hr.left : r.top - hr.top }; return; }
+    }
+  }, [pages]);
+  const canDrop = useCallback((lo: boolean, seq: number) => {
+    const host = hostOf(root.current, pages);
+    const sec = host?.querySelector<HTMLElement>(`[data-seq="${seq}"]`);
+    if (!host || !sec) return true;
+    const hr = host.getBoundingClientRect(), r = sec.getBoundingClientRect();
+    const far = pages ? stepOf(host) * 3 : NEAR + 1000;
+    return pages ? (lo ? r.right < hr.left - far : r.left > hr.right + far) : (lo ? r.bottom < hr.top - far : r.top > hr.bottom + far);
+  }, [pages]);
+  const win = useChapters(bookId, order ?? [], capture, canDrop);
+  const { chapters, range, failed, open, extend, shrink, inRange } = win;
 
   // The book on screen: the target's, else the remembered one, else the first; one that is not in this list is dropped.
   useEffect(() => {
     if (!readable.length) return;
     if (!bookId || !readable.some((b) => b.id === bookId)) setBookId(readable[0].id);
   }, [readable, bookId]);
-  // A citation (a new target) opens its book and chapter and then its passage.
-  useEffect(() => {
-    if (!target || handled.current === target.nonce && target.nonce !== undefined) return;
-    handled.current = target.nonce;
-    jump.current = target;
-    setBookId(target.bookId);
-    setSeq(target.seq);
-    setAttempt((n) => n + 1);
-  }, [target]);
+  useEffect(() => { onBook?.(bookId); }, [bookId, onBook]);
 
-  // The contents of the book; the chapter to open is the target's, the remembered one, or the first.
+  const go = useCallback((p: Pending) => {
+    pending.current = p;
+    if (inRange(p.seq)) setNonce((n) => n + 1); else void open(p.seq);
+  }, [inRange, open]);
+
+  // The book's contents, then where to open: a citation's passage, the remembered place, or the first story chapter.
+  const firstTarget = useRef(target);
   useEffect(() => {
     if (!bookId) return;
     let live = true;
-    setChapters(null);
+    setOrder(null); setView(null);
     api.chapters(bookId).then((r) => {
       if (!live) return;
-      const list = isError(r) ? [] : r.chapters;
-      setChapters(list);
-      setSeq((cur) => {
-        if (jump.current && jump.current.bookId === bookId) return jump.current.seq;
-        const stored = loadPlace(bookId);
-        if (cur !== null && list.some((c) => c.seq === cur)) return cur;
-        if (stored && list.some((c) => c.seq === stored.seq)) return stored.seq;
-        return list[0]?.seq ?? null;
-      });
+      const list = isError(r) ? [] : entriesOf(r.chapters, r.matter);
+      setOrder(list);
+      const t = firstTarget.current;
+      firstTarget.current = null;
+      const place = loadPlace(bookId);
+      const first = list.find((e) => e.kind === "story") ?? list[0];
+      const start: Pending | null = t && t.bookId === bookId && list.some((e) => e.seq === t.seq) ? { seq: t.seq, chunkId: t.chunkId }
+        : place && list.some((e) => e.seq === place.seq) ? { seq: place.seq, frac: place.scroll }
+        : first ? { seq: first.seq, story: true } : null;
+      startAt.current = start;
     });
     return () => { live = false; };
-  }, [bookId]);
-
-  // One chapter's text.
+  }, [bookId]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // Once the contents are in (the window can then find its chapters), open at the start.
+  const startAt = useRef<Pending | null>(null);
   useEffect(() => {
-    if (!bookId || seq === null) return;
-    let live = true;
-    setLoaded({ status: "loading" });
-    api.chapter(bookId, seq).then((r) => { if (live) setLoaded(isError(r) ? { status: "error" } : { status: "ok", chapter: r }); });
-    return () => { live = false; };
-  }, [bookId, seq, attempt]);
+    const s = startAt.current;
+    if (!order || !s) return;
+    startAt.current = null;
+    pending.current = s;
+    void open(s.seq);
+  }, [order]);  // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Once a chapter is drawn: scroll to the cited passage and flash it, or back to where the reader was, or to the top.
-  const shown = loaded.status === "ok" ? loaded.chapter : null;
+  // A citation: this book, that chapter, that passage.
+  const lastNonce = useRef<number | undefined>(target?.nonce);
   useEffect(() => {
-    if (!shown || !scroller.current) return;
-    const el = scroller.current;
-    const j = jump.current;
-    if (j && j.bookId === shown.book_id && j.seq === shown.seq) {
-      jump.current = null;
-      const at = j.chunkId ? shown.anchors?.find((a) => a.chunk_id === j.chunkId) : undefined;
-      const block = at && shown.paragraphs ? el.querySelector<HTMLElement>(`[data-p="${at.paragraph}"]`)
-        : j.chunkId ? Array.from(el.querySelectorAll<HTMLElement>("[data-chunk-id]")).find((b) => b.dataset.chunkId === j.chunkId) : undefined;
-      if (block) {
-        block.scrollIntoView?.({ block: "center" });
-        block.classList.add("flash");
-        const t = setTimeout(() => block.classList.remove("flash"), FLASH_MS);
-        return () => clearTimeout(t);
-      }
-      el.scrollTop = 0;
-      return;
+    if (!target || target.nonce === lastNonce.current) return;
+    lastNonce.current = target.nonce;
+    if (target.bookId !== bookId) { firstTarget.current = target; setBookId(target.bookId); return; }
+    go({ seq: target.seq, chunkId: target.chunkId });
+  }, [target]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Where the view is now: the chapter under the reading line and how far through it (and the page, in Pages).
+  const measure = useCallback((): View | null => {
+    const host = hostOf(root.current, pages);
+    if (!host) return null;
+    const hr = host.getBoundingClientRect();
+    const secs = Array.from(host.querySelectorAll<HTMLElement>("[data-seq]"));
+    if (!secs.length) return null;
+    if (pages) {
+      const step = stepOf(host), x = hr.left + 4;
+      const sec = secs.find((s) => { const r = s.getBoundingClientRect(); return r.left <= x && x < r.right; }) ?? secs[0];
+      const r = sec.getBoundingClientRect();
+      const total = Math.max(1, Math.ceil((r.width + (step - host.clientWidth)) / step));
+      const page = Math.min(total, Math.max(1, Math.floor((x - r.left) / step) + 1));
+      return { seq: Number(sec.dataset.seq), frac: total > 1 ? (page - 1) / total : 0, page, pages: total };
     }
-    const place = loadPlace(shown.book_id);
-    el.scrollTop = place && place.seq === shown.seq ? place.scroll : 0;
-  }, [shown]);
+    const line = hr.top + hr.height * 0.3;
+    const sec = secs.find((s) => { const r = s.getBoundingClientRect(); return r.top <= line && line < r.bottom; }) ?? (secs[0].getBoundingClientRect().top > line ? secs[0] : secs[secs.length - 1]);
+    const r = sec.getBoundingClientRect();
+    return { seq: Number(sec.dataset.seq), frac: Math.min(1, Math.max(0, (line - r.top) / Math.max(1, r.height))) };
+  }, [pages]);
+  const save = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const refresh = useCallback(() => {
+    const v = measure();
+    if (!v) return;
+    setView((cur) => (cur && cur.seq === v.seq && cur.page === v.page && Math.abs(cur.frac - v.frac) < 0.01 ? cur : v));
+    clearTimeout(save.current);
+    save.current = setTimeout(() => { if (bookId) savePlace(bookId, { seq: v.seq, scroll: v.frac }); }, 250);
+  }, [measure, bookId]);
+  useEffect(() => () => clearTimeout(save.current), []);
 
-  // The place is remembered as the reader scrolls (and when the chapter changes).
-  useEffect(() => { if (shown) savePlace(shown.book_id, { seq: shown.seq, scroll: loadPlace(shown.book_id)?.seq === shown.seq ? loadPlace(shown.book_id)!.scroll : 0 }); }, [shown]);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Fetch the neighbours the reader is nearing, and unload the far ones.
+  const check = useCallback(async () => {
+    const host = hostOf(root.current, pages);
+    if (!host || busy.current || !range) return;
+    busy.current = true;
+    try {
+      const step = pages ? stepOf(host) : 0;
+      const nearEnd = pages ? host.scrollLeft + host.clientWidth + step >= host.scrollWidth - 4 : host.scrollHeight - host.scrollTop - host.clientHeight < NEAR;
+      const nearStart = pages ? host.scrollLeft < step * 1.5 : host.scrollTop < NEAR;
+      if (nearEnd && (await extend(1))) return;
+      if (nearStart && (await extend(-1))) return;
+      shrink();
+    } finally { busy.current = false; }
+  }, [pages, range, extend, shrink]);
+
+  // After the window or the settings change: put the view where it was (or where a jump asked), then look for more.
+  useLayoutEffect(() => {
+    const host = hostOf(root.current, pages);
+    if (!host || !chapters.length) return;
+    const p = pending.current;
+    const hr = host.getBoundingClientRect();
+    const secOf = (seq: number) => host.querySelector<HTMLElement>(`[data-seq="${seq}"]`);
+    if (p && secOf(p.seq)) {
+      pending.current = null;
+      anchor.current = null;
+      const sec = secOf(p.seq)!;
+      const ch = win.get(p.seq);
+      let el: HTMLElement | null = null;
+      if (p.chunkId) {
+        const at = ch?.anchors?.find((a) => a.chunk_id === p.chunkId);
+        el = at && ch?.paragraphs ? sec.querySelector(`[data-p="${at.paragraph}"]`) : sec.querySelector(`[data-chunk-id="${p.chunkId}"]`);
+      } else if (p.story && (ch?.story_start ?? 0) > 0) el = sec.querySelector(`[data-p="${ch!.story_start}"]`);
+      const r = (el ?? sec).getBoundingClientRect();
+      if (pages) {
+        const step = stepOf(host);
+        const left = r.left - hr.left + host.scrollLeft;
+        const secLeft = sec.getBoundingClientRect().left - hr.left + host.scrollLeft;
+        host.scrollLeft = el ? (p.story ? left : secLeft + Math.floor((left - secLeft) / step) * step)
+          : secLeft + Math.floor(((p.frac ?? 0) * sec.getBoundingClientRect().width) / step) * step;
+      } else {
+        const top = r.top - hr.top + host.scrollTop;
+        host.scrollTop = el ? Math.max(0, top - (p.chunkId ? hr.height * 0.35 : 24))
+          : p.frac ? sec.getBoundingClientRect().top - hr.top + host.scrollTop + p.frac * sec.getBoundingClientRect().height - 24 : Math.max(0, top - 0);
+      }
+      if (el && p.chunkId) {
+        const target = el;
+        target.classList.add("flash");
+        window.setTimeout(() => target.classList.remove("flash"), FLASH_MS);
+      }
+    } else if (anchor.current) {
+      const a = anchor.current;
+      anchor.current = null;
+      const el = host.querySelector<HTMLElement>(`[data-key="${a.key}"]`);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        if (pages) host.scrollLeft += (r.left - hr.left) - a.pos; else host.scrollTop += (r.top - hr.top) - a.pos;
+      }
+    }
+    refresh();
+    void check();
+  }, [range, nonce, text.size, text.family, text.width, text.mode, cols]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pages: one column or two, by the room there is.
+  useEffect(() => {
+    if (!pages || !root.current || typeof ResizeObserver === "undefined") return;
+    const host = root.current?.querySelector<HTMLElement>(".pages-wrap");
+    if (!host) return;
+    const ro = new ResizeObserver(() => {
+      const next = host.clientWidth - 128 >= (2 * COLUMN_EM[text.width][1] + 4) * text.size ? 2 : 1;
+      setCols((c) => { if (c !== next && viewRef.current) pending.current = { seq: viewRef.current.seq, frac: viewRef.current.frac }; return next; });
+    });
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [pages, range, text.width, text.size]);
+
+  const turn = useCallback((dir: 1 | -1) => {
+    const clip = hostOf(root.current, true);
+    if (!clip) return;
+    const max = clip.scrollWidth - clip.clientWidth;
+    clip.scrollLeft = Math.max(0, Math.min(max, clip.scrollLeft + dir * stepOf(clip)));
+    setPick(null);
+    onChrome?.(dir > 0 || clip.scrollLeft > 4);
+    refresh();
+    void check();
+  }, [refresh, check, onChrome]);
+
+  useEffect(() => {
+    if (!pages) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || (t && (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName) || t.isContentEditable))) return;
+      const fwd = e.key === "ArrowRight" || e.key === "PageDown" || (e.key === " " && !e.shiftKey);
+      const back = e.key === "ArrowLeft" || e.key === "PageUp" || (e.key === " " && e.shiftKey);
+      if (fwd || back) { e.preventDefault(); turn(fwd ? 1 : -1); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pages, turn]);
+
+  const raf = useRef(0);
   const onScroll = () => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => { if (shown && scroller.current) savePlace(shown.book_id, { seq: shown.seq, scroll: scroller.current.scrollTop }); }, 250);
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(() => {
+      const host = hostOf(root.current, pages);
+      if (host && !pages) {
+        const d = host.scrollTop - lastTop.current;
+        if (host.scrollTop < 40 || d < -HIDE_AFTER) { onChrome?.(false); lastTop.current = host.scrollTop; }
+        else if (d > HIDE_AFTER) { onChrome?.(true); lastTop.current = host.scrollTop; }
+      }
+      setPick((p) => (p && pickSource.current === "click" ? null : p));
+      refresh();
+      void check();
+    });
   };
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(() => { if (!pages) onChrome?.(false); }, [pages]);  // eslint-disable-line react-hooks/exhaustive-deps
 
-  const change = (patch: Partial<TextSettings>) => setText((t) => { const next = { ...t, ...patch }; saveText(next); return next; });
-  const go = (to: number | null) => { if (to !== null) { jump.current = null; setSeq(to); } };
-  const book = readable.find((b) => b.id === bookId);
-  const selection = (s: Selected): ReadSelection => ({ quote: s.quote, bookId: shown?.book_id ?? bookId ?? "", chapter: shown?.number ?? undefined,
-    chunkId: s.chunkId, bookTitle: shown?.book_title });
+  // A swipe turns the page.
+  const touch = useRef<{ x: number; y: number } | null>(null);
+
+  // A selection, or a click on a sentence, picks a passage.
+  const pickOf = useCallback((first: { left: number; top: number; right: number }, last: { bottom: number }, quote: string, from: Element | null): Pick => {
+    const sec = from?.closest<HTMLElement>("[data-seq]");
+    return { quote, first, last, chunkId: from?.closest("[data-chunk-id]")?.getAttribute("data-chunk-id") ?? undefined,
+      seq: sec ? Number(sec.dataset.seq) : undefined, number: sec?.dataset.number ? Number(sec.dataset.number) : null };
+  }, []);
+  useEffect(() => {
+    const read = () => {
+      const s = document.getSelection();
+      const host = root.current?.querySelector(".reader-content");
+      if (!host || !s || s.rangeCount === 0 || s.isCollapsed || !host.contains(s.getRangeAt(0).commonAncestorContainer)) {
+        if (pickSource.current === "selection") setPick(null);
+        return;
+      }
+      const range = s.getRangeAt(0);
+      const quote = s.toString().replace(/\s+/g, " ").trim().slice(0, 1500);
+      if (!quote) { setPick(null); return; }
+      host.querySelectorAll(".sent-on").forEach((x) => x.classList.remove("sent-on"));
+      const rects = Array.from(range.getClientRects?.() ?? []);
+      const a = rects[0] ?? range.getBoundingClientRect?.() ?? { left: 0, top: 0, right: 0, bottom: 0 };
+      const z = rects[rects.length - 1] ?? a;
+      const start = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+      pickSource.current = "selection";
+      setPick(pickOf(a, z, quote, start));
+    };
+    document.addEventListener("selectionchange", read);
+    return () => document.removeEventListener("selectionchange", read);
+  }, [pickOf]);
+  const onContentClick = (e: React.MouseEvent) => {
+    const s = document.getSelection();
+    if (s && !s.isCollapsed) return;
+    const host = e.currentTarget as HTMLElement;
+    host.querySelectorAll(".sent-on").forEach((x) => x.classList.remove("sent-on"));
+    const sent = (e.target as HTMLElement).closest?.(".sent");
+    if (!sent) { setPick(null); return; }
+    sent.classList.add("sent-on");
+    const rects = Array.from(sent.getClientRects());
+    const a = rects[0] ?? { left: 0, top: 0, right: 0, bottom: 0 };
+    pickSource.current = "click";
+    setPick(pickOf(a, rects[rects.length - 1] ?? a, (sent.textContent ?? "").trim(), sent));
+  };
+  const dismiss = useCallback(() => { setPick(null); root.current?.querySelectorAll(".sent-on").forEach((x) => x.classList.remove("sent-on")); }, []);
+  useEffect(() => {
+    if (!pick) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") dismiss(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pick, dismiss]);
+
+  const change = (patch: Partial<TextSettings>) => {
+    const keep = view;
+    setText((t) => { const next = { ...t, ...patch }; saveText(next); return next; });
+    if (keep) pending.current = { seq: keep.seq, frac: keep.frac };
+  };
+  const selection = (p: Pick): ReadSelection => ({ quote: p.quote, bookId: bookId ?? "", chapter: p.number ?? undefined, chunkId: p.chunkId,
+    bookTitle: readable.find((b) => b.id === bookId)?.title });
+
+  const entry = order?.find((e) => e.seq === view?.seq);
+  const index = order && view ? order.findIndex((e) => e.seq === view.seq) : -1;
+  const overall = order && order.length && index >= 0 ? ((index + (view?.frac ?? 0)) / order.length) * 100 : 0;
+  const here = view && entry ? { book_id: bookId ?? "", seq: entry.seq, number: entry.number } : null;
+  const groups = useMemo(() => ({ front: (order ?? []).filter((e) => e.kind === "front"), story: (order ?? []).filter((e) => e.kind === "story"),
+    back: (order ?? []).filter((e) => e.kind === "back") }), [order]);
 
   if (!readable.length) return <section className="pane reader" aria-label={READER.region}><p className="empty reader-empty">{READER.noBooks}</p></section>;
+  const jump = (seq: number) => { go({ seq }); setShowContents(window.innerWidth > 900); };
+  const entryButton = (e: Entry) => (
+    <li key={e.seq}><button type="button" className={e.seq === view?.seq ? "on" : undefined} aria-current={e.seq === view?.seq ? "true" : undefined}
+      onClick={() => jump(e.seq)}>{e.number ? READER.chapterItem(e.number, e.heading) : e.heading ?? READER.frontMatter}</button></li>
+  );
+  const statusText = !view || !entry ? "" : pages && view.page ? READER.statusPage(entry.number, view.page, view.pages ?? 1) : READER.statusChapter(entry.number, Math.round(view.frac * 100));
+  const content = (
+    <div className={`reader-content reader-text ${text.family} ${text.width}${pages ? " paged" : ""}`} style={{ fontSize: text.size, ["--cols" as string]: pages ? cols : 1 }}
+      onClick={onContentClick}>
+      {chapters.map((c) => <ChapterSection key={c.seq} chapter={c} />)}
+    </div>
+  );
   return (
-    <section className="pane reader" aria-label={READER.region}>
+    <section className="pane reader" aria-label={READER.region} ref={root}>
       <div className="reader-bar">
         <button className="tbtn" type="button" aria-expanded={showContents} aria-controls={`${uid}-toc`} onClick={() => setShowContents((o) => !o)}>{READER.contents}</button>
         {readable.length > 1 && (
-          <select aria-label={READER.bookLabel} value={bookId ?? ""} onChange={(e) => { jump.current = null; setSeq(null); setBookId(e.target.value); }}>
+          <select aria-label={READER.bookLabel} value={bookId ?? ""} onChange={(e) => { pending.current = null; setBookId(e.target.value); }}>
             {readable.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
           </select>
         )}
-        <span className="reader-title">{readable.length > 1 ? "" : book?.title}</span>
+        <span className="reader-title">{readable.length > 1 ? "" : readable.find((b) => b.id === bookId)?.title}</span>
         <span className="spacer" />
         <div className="aa-wrap">
           <button className="tbtn" type="button" aria-haspopup="dialog" aria-expanded={showText} aria-label={READER.textSettingsLabel} onClick={() => setShowText((o) => !o)}>{READER.textSettings}</button>
           {showText && <TextSettingsPanel text={text} onChange={change} onClose={() => setShowText(false)} />}
         </div>
       </div>
+      <div className="reader-progress" role="progressbar" aria-label={READER.progressLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(overall)}>
+        <span style={{ width: `${overall}%` }} />
+      </div>
       <div className="reader-body">
         {showContents && (
           <nav id={`${uid}-toc`} className="reader-toc" aria-label={READER.contents}>
-            <ol>
-              {(chapters ?? []).map((c) => (
-                <li key={c.seq}><button type="button" className={c.seq === seq ? "on" : undefined} aria-current={c.seq === seq ? "true" : undefined}
-                  onClick={() => { go(c.seq); setShowContents(window.innerWidth > 900); }}>{READER.chapterItem(c.number, c.heading)}</button></li>
-              ))}
-            </ol>
+            {groups.front.length > 0 && <><h3>{READER.frontMatter}</h3><ol>{groups.front.map(entryButton)}</ol></>}
+            <ol>{groups.story.map(entryButton)}</ol>
+            {groups.back.length > 0 && <><h3>{READER.backMatter}</h3><ol>{groups.back.map(entryButton)}</ol></>}
           </nav>
         )}
-        <div className="reader-scroll" ref={scroller} onScroll={onScroll}>
-          {loaded.status === "loading" && <p className="note reader-note" role="status">{READER.loading}</p>}
-          {loaded.status === "error" && (
+        <div className="reader-stage">
+          {!range && !failed && <p className="note reader-note" role="status">{READER.loading}</p>}
+          {failed && (
             <p className="note reader-note" role="alert">{READER.failed}{" "}
-              <button className="tbtn" type="button" onClick={() => setAttempt((n) => n + 1)}>{READER.retry}</button></p>
+              <button className="tbtn" type="button" onClick={() => view ? go({ seq: view.seq }) : order?.[0] && void open(order[0].seq)}>{READER.retry}</button></p>
           )}
-          {shown && (
-            <article ref={article} className={`reader-text ${text.family} ${text.width}`} style={{ fontSize: text.size }} aria-label={READER.chapterTitle(shown.number, shown.heading)}>
-              <h2>{READER.chapterTitle(shown.number, shown.heading)}</h2>
-              <PositionPrompt chapter={shown} worlds={worlds} onMoved={onPositionChange} />
-              {shown.paragraphs ? shown.paragraphs.map((p, i) => (
-                <div key={i} data-p={i} data-chunk-id={chunkOfParagraph(shown, i)} className="rblock">
-                  {p.scene_break && <hr className="scene-break" aria-label={READER.sceneBreak} />}
-                  <p>{p.text}</p>
-                </div>
-              )) : shown.blocks.map((b) => (
-                <div key={b.chunk_id} data-chunk-id={b.chunk_id} className="rblock">
-                  {b.scene_break && <hr className="scene-break" aria-label={READER.sceneBreak} />}
-                  <p>{b.text}</p>
-                </div>
-              ))}
-              <nav className="chapter-nav" aria-label={READER.contents}>
-                <button className="tbtn" type="button" disabled={shown.prev === null} aria-label={READER.prevLabel} onClick={() => go(shown.prev)}>{READER.prev}</button>
-                <button className="tbtn" type="button" disabled={shown.next === null} aria-label={READER.nextLabel} onClick={() => go(shown.next)}>{READER.next}</button>
-              </nav>
-            </article>
-          )}
+          {range && (pages ? (
+            <div className="pages-wrap" style={{ fontSize: text.size, ["--cols" as string]: cols, ["--colw" as string]: `${COLUMN_EM[text.width][cols - 1]}em` }}>
+              <div className="pages-clip" onScroll={onScroll} tabIndex={0} aria-label={READER.region}
+                onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
+                onTouchEnd={(e) => {
+                  const s = touch.current; touch.current = null;
+                  if (!s) return;
+                  const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
+                  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? 1 : -1);
+                }}>{content}</div>
+              <button className="page-zone left" type="button" tabIndex={-1} aria-label={READER.prevPage} onClick={() => turn(-1)} />
+              <button className="page-zone right" type="button" tabIndex={-1} aria-label={READER.nextPage} onClick={() => turn(1)} />
+            </div>
+          ) : (
+            <div className="reader-scroll" onScroll={onScroll} tabIndex={0} aria-label={READER.region}>{content}</div>
+          ))}
+          {here && here.number ? <PositionPrompt chapter={here} worlds={worlds} onMoved={onPositionChange} /> : null}
+          <div className="reader-status" aria-hidden="true">{statusText}</div>
         </div>
       </div>
-      <SelectionPopover area={article} onAsk={(s) => onAsk(selection(s))} onWhat={(s) => onWhat(selection(s))} />
+      <SelectionPopover pick={pick} onAsk={(p) => onAsk(selection(p))} onWhat={(p) => onWhat(selection(p))} onDismiss={dismiss} />
     </section>
   );
+}
+
+/** One paragraph, its sentences each a target for a click. */
+const Para = memo(function Para({ k, text, p, chunkId, brk, first }: { k: string; text: string; p: number; chunkId?: string; brk: boolean; first?: boolean }) {
+  const sentences = useMemo(() => splitSentences(text), [text]);
+  return (
+    <div className={first ? "rblock story-first" : "rblock"} data-key={k} data-p={p} data-chunk-id={chunkId}>
+      {brk && <hr className="scene-break" aria-label={READER.sceneBreak} />}
+      <p>{sentences.map((s, i) => <span key={i} className="sent">{s}</span>)}</p>
+    </div>
+  );
+});
+
+/** A chapter with its heading, as it sits in the continuous text. */
+const ChapterSection = memo(function ChapterSection({ chapter: c }: { chapter: ChapterText }) {
+  const paras = useMemo(() => c.paragraphs
+    ? c.paragraphs.map((p, i) => ({ text: p.text, brk: p.scene_break, chunk: chunkOfParagraph(c, i) }))
+    : c.blocks.map((b) => ({ text: b.text, brk: b.scene_break, chunk: b.chunk_id })), [c]);
+  return (
+    <section className="chapter" data-seq={c.seq} data-number={c.number ?? undefined} aria-label={READER.chapterTitle(c.number, c.heading)}>
+      <div className="chapter-head">
+        {c.number ? <span className="eyebrow">{READER.chapterEyebrow(c.number)}</span> : null}
+        {c.heading && <h2>{c.heading}</h2>}
+        <span className="orn" aria-hidden="true">{"\u2766"}</span>
+      </div>
+      {paras.map((p, i) => <Para key={i} k={`${c.seq}:${i}`} p={i} text={p.text} chunkId={p.chunk} brk={p.brk} first={i === c.story_start && i > 0} />)}
+    </section>
+  );
+});
+
+/** The passage a paragraph belongs to: the last one that starts at or before it (what a selection there is about). */
+function chunkOfParagraph(c: ChapterText, i: number): string | undefined {
+  let found: string | undefined;
+  for (const a of c.anchors ?? []) { if (a.paragraph <= i) found = a.chunk_id; else break; }
+  return found ?? c.anchors?.[0]?.chunk_id;
 }
 
 function TextSettingsPanel({ text, onChange, onClose }: { text: TextSettings; onChange: (p: Partial<TextSettings>) => void; onClose: () => void }) {
@@ -184,8 +522,13 @@ function TextSettingsPanel({ text, onChange, onClose }: { text: TextSettings; on
   useEffect(() => { ref.current?.querySelector<HTMLElement>("input,button")?.focus(); }, []);
   const families: FontFamily[] = ["serif", "sans"];
   const widths: Width[] = ["narrow", "medium", "wide"];
+  const modes: ReadMode[] = ["scroll", "pages"];
   return (
     <div className="aa-panel" role="dialog" aria-label={READER.textSettingsLabel} ref={ref} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+      <fieldset><legend>{READER.readingMode}</legend>
+        {modes.map((m) => <label key={m}><input type="radio" name="reader-mode" checked={text.mode === m} onChange={() => onChange({ mode: m })} />{READER[m]}</label>)}
+      </fieldset>
+      {text.mode === "pages" && <p className="aa-hint">{READER.pagesHint}</p>}
       <label>{READER.fontSize}
         <input type="range" min={SIZE_MIN} max={SIZE_MAX} step={1} value={text.size} aria-valuetext={`${text.size} px`}
           onChange={(e) => onChange({ size: Number(e.target.value) })} />
@@ -201,8 +544,8 @@ function TextSettingsPanel({ text, onChange, onClose }: { text: TextSettings; on
   );
 }
 
-/** "You're reading chapter N, move your spoiler limit here?" when the open chapter is past the saved reading position. */
-function PositionPrompt({ chapter, worlds, onMoved }: { chapter: ChapterText; worlds: World[]; onMoved?: () => void }) {
+/** "You're reading chapter N, move your spoiler limit here?" when the chapter in view is past the saved reading position. */
+function PositionPrompt({ chapter, worlds, onMoved }: { chapter: { book_id: string; seq: number; number: number | null }; worlds: World[]; onMoved?: () => void }) {
   const world = worlds.find((w) => w.books.some((b) => b.id === chapter.book_id));
   const [past, setPast] = useState(false);
   const [done, setDone] = useState<"moved" | "dismissed" | null>(null);
@@ -216,7 +559,7 @@ function PositionPrompt({ chapter, worlds, onMoved }: { chapter: ChapterText; wo
       setPast(Boolean(b && b.state !== "finished" && chapter.seq > b.progress_chapter));
     });
     return () => { live = false; };
-  }, [world?.id, chapter.book_id, chapter.seq, chapter.number]);
+  }, [world?.id, chapter.book_id, chapter.seq, chapter.number]);  // eslint-disable-line react-hooks/exhaustive-deps
   const move = useCallback(async () => {
     if (!world) return;
     const r = await api.setReadingPosition(String(world.id), { change: { book_id: chapter.book_id, state: "reading", chapter: chapter.seq } });
@@ -231,11 +574,4 @@ function PositionPrompt({ chapter, worlds, onMoved }: { chapter: ChapterText; wo
       <button className="tbtn" type="button" onClick={() => setDone("dismissed")}>{READER.positionKeep}</button>
     </div>
   );
-}
-
-/** The passage a paragraph belongs to: the last one that starts at or before it (what a selection there is about). */
-function chunkOfParagraph(c: ChapterText, i: number): string | undefined {
-  let found: string | undefined;
-  for (const a of c.anchors ?? []) { if (a.paragraph <= i) found = a.chunk_id; else break; }
-  return found ?? c.anchors?.[0]?.chunk_id;
 }

@@ -19,12 +19,12 @@ import { openSettings } from "../settings";
 import type { Depth, Me } from "../types";
 
 export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refreshKey, worlds = [], world = "all", onWorldChange = () => {}, onLibraryChange, onPositionChange, onLimited, libraryKey = 0, historyOpen = false, onToggleHistory,
-  depth, onDepth, onShowInternals, me = null, mode, onMode, chatOpen, onToggleChat }:
+  depth, onDepth, onShowInternals, me = null, mode, onMode, chatOpen, onToggleChat, readBook = null }:
   { books: Book[]; hiddenBooks: Set<string>; onBooksChange: (s: Set<string>) => void; showInternals: boolean; refreshKey: number;
     worlds?: World[]; world?: string; onWorldChange?: (w: string) => void; onLibraryChange?: () => void; onPositionChange?: () => void;
     onLimited?: (limited: boolean) => void; libraryKey?: number;
     historyOpen?: boolean; onToggleHistory?: () => void; depth?: Depth; onDepth?: (d: Depth) => void; onShowInternals?: (on: boolean) => void; me?: Me | null;
-    mode?: Mode; onMode?: (m: Mode) => void; chatOpen?: boolean; onToggleChat?: () => void }) {
+    readBook?: string | null; mode?: Mode; onMode?: (m: Mode) => void; chatOpen?: boolean; onToggleChat?: () => void }) {
   const multi = isMulti();
   const [adding, setAdding] = useState(false);
   const [library, setLibrary] = useState(false);
@@ -42,7 +42,7 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
       <span className="spacer" />
       <div className="tools">
         <WorldSelector worlds={worlds} world={world} onChange={onWorldChange} />
-        <ReadingProgress world={world} worlds={worlds} refreshKey={libraryKey} onChange={onPositionChange} onLimited={onLimited} />
+        <ReadingProgress focusBook={readBook} world={world} worlds={worlds} refreshKey={libraryKey} onChange={onPositionChange} onLimited={onLimited} />
         <BooksDropdown books={books} hiddenBooks={hiddenBooks} onChange={onBooksChange} onOpenLibrary={() => setLibrary(true)} />
         <button className="tbtn" type="button" onClick={() => { setFocusBook(null); setLibrary(true); }}>{LIBRARY.open}</button>
         <button className="tbtn primary" type="button" onClick={() => setAdding(true)}>+ Add book</button>

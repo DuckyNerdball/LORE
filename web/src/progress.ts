@@ -50,3 +50,9 @@ export function topBarLabel(worlds: ReadingPositionData[]): string {
 
 /** Whether anything is held back: the ask box offers its one-question override only then. */
 export const limits = (worlds: ReadingPositionData[]) => worlds.some((w) => w.books.some((b) => b.state !== "finished"));
+
+/** The top-bar text for one book (Read mode: the book being read, not another one): its chapter, or its state. */
+export function bookLabel(book: PositionBook): string {
+  if (book.state === "reading") return POSITION.chapterBadge(chapterOf(book, book.progress_chapter), book.title);
+  return `${POSITION.states[book.state]} \u00b7 ${book.title}`;
+}
