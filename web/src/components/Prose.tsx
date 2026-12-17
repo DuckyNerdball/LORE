@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { OpenInReader } from "../readerLink";
 import { highlightQuote } from "../highlight";
 import { UI } from "../messages";
 import { cap } from "../text";
@@ -92,6 +93,7 @@ export function Prose({ result, prose: given, showMissing = true, labels = true,
             return (
               <blockquote key={`${i}:${n}`} className="passage">
                 <span className="src">{`${p.book_title ?? p.book_id} · chapter ${p.chapter_seq} · ${p.chunk_id}`}</span>
+                <OpenInReader bookId={p.book_id} seq={p.chapter_seq} chunkId={p.chunk_id} quote={quote} />
                 {highlightQuote(p.text, quote).map((x, j) => x.mark ? <mark key={j}>{x.text}</mark> : <span key={j}>{x.text}</span>)}
               </blockquote>
             );

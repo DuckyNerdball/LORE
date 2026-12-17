@@ -2,9 +2,10 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { useAsk } from "../useAsk";
 import { foldEvents, type AskState } from "../askReducer";
 import type { ThreadEntry } from "../history";
-import { CHAT, errorMessage, POSITION, PROCESSING, SETTINGS, UI } from "../messages";
+import { CHAT, READER, SHELL, errorMessage, POSITION, PROCESSING, SETTINGS, UI } from "../messages";
 import { processingLine } from "../bookStatus";
 import { hrefFor } from "../settings";
+import type { ReadSelection } from "./Reader";
 import { Claims } from "./Claims";
 import { Prose } from "./Prose";
 import { HowPanel } from "./HowPanel";
@@ -26,14 +27,17 @@ const missingParts = (note: string | null | undefined) =>
 // At most this many answers are drawn per thread (the latest included); "show earlier" draws more.
 export const MAX_SHOWN = 20;
 
+export const contextOf = (s: ReadSelection) => ({ quote: s.quote, book_id: s.bookId, ...(s.chapter ? { chapter: s.chapter } : {}), ...(s.chunkId ? { chunk_id: s.chunkId } : {}) });
+
 type AskApi = ReturnType<typeof useAsk>;
 type Hover = (chunks: string[]) => void;
 
 // `onSection`: the latest answer's section being read (a deep answer), for the graph. `limited`: the reading progress
 // holds something back, so the ask box offers "Show spoilers for this question". `pending`: books in scope still being
 // processed, for the ask box's note.
-export function ChatPane({ ask, limited = false, showInternals, resetsAt, onHoverChunks, overview, onSection, pending }:
-  { ask: Pick<AskApi, "state" | "run" | "ask" | "retry" | "busy" | "depth" | "setDepth"> & Partial<Pick<AskApi, "thread" | "clear" | "stopAnswer" | "finishing">>;
+export function ChatPane({ attached = null, onDetach, onClose, ask, limited = false, showInternals, resetsAt, onHoverChunks, overview, onSection, pending }:
+  { attached?: ReadSelection | null; onDetach?: () => void; onClose?: () => void;
+    ask: Pick<AskApi, "state" | "run" | "ask" | "retry" | "busy" | "depth" | "setDepth"> & Partial<Pick<AskApi, "thread" | "clear" | "stopAnswer" | "finishing">>;
     limited?: boolean; pending?: LibraryBook[];
     showInternals: boolean; resetsAt?: string; onHoverChunks: Hover; overview?: SubgraphData | null; onSection?: (index: number | null) => void }) {
   const { state } = ask;
@@ -45,9 +49,10 @@ export function ChatPane({ ask, limited = false, showInternals, resetsAt, onHove
   useEffect(() => { if (thread.length) latest.current?.scrollIntoView?.({ block: "start" }); }, [ask.run, thread.length]);
   return (
     <section className="pane chat" aria-label="Conversation">
-      {inChat && ask.clear && (
+      {((inChat && ask.clear) || onClose) && (
         <div className="chat-bar">
-          <button className="tbtn" type="button" title={CHAT.newChatHint} onClick={ask.clear}>{CHAT.newChat}</button>
+          {onClose && <button className="tbtn chat-close" type="button" aria-label={SHELL.chatClose} onClick={onClose}>{SHELL.chatHide}</button>}
+          {inChat && ask.clear && <button className="tbtn" type="button" title={CHAT.newChatHint} onClick={ask.clear}>{CHAT.newChat}</button>}
         </div>
       )}
       <div className="thread" aria-live="polite">
@@ -76,9 +81,10 @@ export function ChatPane({ ask, limited = false, showInternals, resetsAt, onHove
           </div>
         )}
       </div>
-      <AskBox onAsk={(q, spoilers) => (spoilers ? ask.ask(q, undefined, true) : ask.ask(q))} busy={ask.busy} depth={ask.depth} onDepth={ask.setDepth}
+      <AskBox attachment={attached ? { quote: attached.quote, chapter: attached.chapter } : undefined} onDetach={onDetach}
+        onAsk={(q, spoilers) => (attached ? (ask.ask(q, undefined, spoilers, contextOf(attached)), onDetach?.()) : spoilers ? ask.ask(q, undefined, true) : ask.ask(q))} busy={ask.busy} depth={ask.depth} onDepth={ask.setDepth}
         spoilerGuard={limited} onStop={ask.stopAnswer} finishing={ask.finishing} pending={pending}
-        placeholder={inChat ? CHAT.followupPlaceholder : UI.askPlaceholder} />
+        placeholder={attached ? READER.askAttachedPlaceholder : inChat ? CHAT.followupPlaceholder : UI.askPlaceholder} />
     </section>
   );
 }

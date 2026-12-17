@@ -1,0 +1,57 @@
+// What Read mode and the shell remember in this browser: the mode, the chat panel, the text settings and, per book, the
+// last chapter and scroll position. Storage can be unavailable (private mode): everything then just starts afresh.
+
+export type Mode = "explore" | "read";
+export type FontFamily = "serif" | "sans";
+export type Width = "narrow" | "medium" | "wide";
+export interface TextSettings { size: number; family: FontFamily; width: Width }
+export interface BookPlace { seq: number; scroll: number }
+
+export const MODE_KEY = "lore.mode";
+export const CHAT_KEY = "lore.chatOpen";
+export const TEXT_KEY = "lore.reader.text";
+export const PLACE_KEY = "lore.reader.places";
+export const LAST_BOOK_KEY = "lore.reader.book";
+export const SIZE_MIN = 14;
+export const SIZE_MAX = 28;
+export const DEFAULT_TEXT: TextSettings = { size: 18, family: "serif", width: "medium" };
+
+const get = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
+const set = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not saved */ } };
+
+export const loadMode = (): Mode => (get(MODE_KEY) === "read" ? "read" : "explore");
+export const saveMode = (m: Mode) => set(MODE_KEY, m);
+
+/** The chat panel: the saved choice, else open on a wide screen and closed on a narrow one (where it is an overlay). */
+export function loadChatOpen(wide: boolean): boolean {
+  const v = get(CHAT_KEY);
+  return v === "1" ? true : v === "0" ? false : wide;
+}
+export const saveChatOpen = (open: boolean) => set(CHAT_KEY, open ? "1" : "0");
+
+export function loadText(): TextSettings {
+  try {
+    const raw = JSON.parse(get(TEXT_KEY) ?? "null");
+    if (!raw || typeof raw !== "object") return DEFAULT_TEXT;
+    const size = Number(raw.size);
+    return {
+      size: Number.isFinite(size) ? Math.min(SIZE_MAX, Math.max(SIZE_MIN, size)) : DEFAULT_TEXT.size,
+      family: raw.family === "sans" ? "sans" : "serif",
+      width: raw.width === "narrow" || raw.width === "wide" ? raw.width : "medium",
+    };
+  } catch { return DEFAULT_TEXT; }
+}
+export const saveText = (t: TextSettings) => set(TEXT_KEY, JSON.stringify(t));
+
+const places = (): Record<string, BookPlace> => {
+  try { const p = JSON.parse(get(PLACE_KEY) ?? "{}"); return p && typeof p === "object" ? p : {}; } catch { return {}; }
+};
+export const loadPlace = (bookId: string): BookPlace | null => {
+  const p = places()[bookId];
+  return p && Number.isFinite(p.seq) ? { seq: p.seq, scroll: Number.isFinite(p.scroll) ? p.scroll : 0 } : null;
+};
+export function savePlace(bookId: string, place: BookPlace) {
+  set(PLACE_KEY, JSON.stringify({ ...places(), [bookId]: place }));
+  set(LAST_BOOK_KEY, bookId);
+}
+export const loadLastBook = () => get(LAST_BOOK_KEY);

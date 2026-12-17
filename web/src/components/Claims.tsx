@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { OpenInReader } from "../readerLink";
 import { highlightQuote } from "../highlight";
 import type { SearchResult } from "../types";
 
@@ -20,6 +21,7 @@ export function Claims({ result, onHoverChunks }: { result: SearchResult; onHove
             {p && open === i && (
               <blockquote className="passage">
                 <span className="src">{`${p.book_title ?? p.book_id} · chapter ${p.chapter_seq} · ${p.chunk_id}`}</span>
+                <OpenInReader bookId={p.book_id} seq={p.chapter_seq} chunkId={p.chunk_id} quote={c.quote} />
                 {highlightQuote(p.text, c.quote).map((s, j) => s.mark ? <mark key={j}>{s.text}</mark> : <span key={j}>{s.text}</span>)}
               </blockquote>
             )}

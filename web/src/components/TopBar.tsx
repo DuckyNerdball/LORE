@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, isError } from "../api";
-import { HISTORY, LIBRARY } from "../messages";
+import { HISTORY, LIBRARY, SHELL } from "../messages";
+import { ModeSwitch } from "./ModeSwitch";
+import type { Mode } from "../readerStore";
 import type { Book, Quota, World } from "../types";
 import { AddBookDialog } from "./AddBookDialog";
 import { LibraryPanel } from "./LibraryPanel";
@@ -17,11 +19,12 @@ import { openSettings } from "../settings";
 import type { Depth, Me } from "../types";
 
 export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refreshKey, worlds = [], world = "all", onWorldChange = () => {}, onLibraryChange, onPositionChange, onLimited, libraryKey = 0, historyOpen = false, onToggleHistory,
-  depth, onDepth, onShowInternals, me = null }:
+  depth, onDepth, onShowInternals, me = null, mode, onMode, chatOpen, onToggleChat }:
   { books: Book[]; hiddenBooks: Set<string>; onBooksChange: (s: Set<string>) => void; showInternals: boolean; refreshKey: number;
     worlds?: World[]; world?: string; onWorldChange?: (w: string) => void; onLibraryChange?: () => void; onPositionChange?: () => void;
     onLimited?: (limited: boolean) => void; libraryKey?: number;
-    historyOpen?: boolean; onToggleHistory?: () => void; depth?: Depth; onDepth?: (d: Depth) => void; onShowInternals?: (on: boolean) => void; me?: Me | null }) {
+    historyOpen?: boolean; onToggleHistory?: () => void; depth?: Depth; onDepth?: (d: Depth) => void; onShowInternals?: (on: boolean) => void; me?: Me | null;
+    mode?: Mode; onMode?: (m: Mode) => void; chatOpen?: boolean; onToggleChat?: () => void }) {
   const multi = isMulti();
   const [adding, setAdding] = useState(false);
   const [library, setLibrary] = useState(false);
@@ -35,6 +38,7 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
         <button className="tbtn" type="button" aria-expanded={historyOpen} aria-controls="history-panel" title={HISTORY.toggleLabel(historyOpen)} onClick={onToggleHistory}>{HISTORY.open}</button>
       )}
       <span className="mark"><LoreMark />LORE<small>Reader</small></span>
+      {mode && onMode && <ModeSwitch mode={mode} onChange={onMode} />}
       <span className="spacer" />
       <div className="tools">
         <WorldSelector worlds={worlds} world={world} onChange={onWorldChange} />
@@ -42,6 +46,10 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
         <BooksDropdown books={books} hiddenBooks={hiddenBooks} onChange={onBooksChange} onOpenLibrary={() => setLibrary(true)} />
         <button className="tbtn" type="button" onClick={() => { setFocusBook(null); setLibrary(true); }}>{LIBRARY.open}</button>
         <button className="tbtn primary" type="button" onClick={() => setAdding(true)}>+ Add book</button>
+        {onToggleChat && (
+          <button className="tbtn" type="button" aria-pressed={chatOpen} aria-keyshortcuts="Control+\ Meta+\" title={SHELL.chatToggleHint(Boolean(chatOpen))}
+            onClick={onToggleChat}>{SHELL.chat}</button>
+        )}
         <QuotaChip quota={quota} showInternals={showInternals} />
         <button id={SETTINGS_BUTTON_ID} className="tbtn icon" type="button" aria-label={SETTINGS.open} aria-haspopup="dialog"
           onClick={() => openSettings()}>⚙</button>

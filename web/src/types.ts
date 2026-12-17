@@ -320,3 +320,13 @@ export interface KosyncState { configured: boolean; hosted: boolean; settings: K
   // Sync now only: the books it moved, and an error in plain words.
   moved?: { id: string; title: string; state: ProgressState; chapter: number }[]; sync_error?: string | null }
 export interface KosyncBody { base_url?: string; username?: string; password?: string; mode?: KosyncMode; hash_method?: KosyncHash }
+
+// The reader (Read mode): a book's story chapters, and one chapter as blocks in reading order (one per stored passage,
+// the overlap between passages taken off). `seq` is the raw section number a reading position and a citation carry.
+export interface ChapterRef { seq: number; number: number; heading: string | null }
+export interface BookChapters { book_id: string; book_title: string | null; chapters: ChapterRef[] }
+export interface ChapterBlock { chunk_id: string; text: string; scene_break: boolean }
+export interface ChapterText { book_id: string; book_title: string; seq: number; number: number | null; heading: string | null;
+  prev: number | null; next: number | null; blocks: ChapterBlock[] }
+// A passage the reader selected, sent with a question (`chapter`: the reader's chapter number).
+export interface AskContext { quote: string; book_id?: string; chapter?: number; chunk_id?: string }

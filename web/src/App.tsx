@@ -5,8 +5,12 @@ import { KeyOnboarding } from "./components/KeyOnboarding";
 import { GraphPane } from "./components/GraphPane";
 import { HistorySidebar } from "./components/HistorySidebar";
 import { QuickSwitcher } from "./components/QuickSwitcher";
+import { Reader, type ReadSelection } from "./components/Reader";
+import { contextOf } from "./components/ChatPane";
+import { ReaderLinkContext, type ReaderTarget } from "./readerLink";
+import { loadChatOpen, loadMode, saveChatOpen, saveMode, type Mode } from "./readerStore";
 import { TopBar } from "./components/TopBar";
-import { HISTORY } from "./messages";
+import { HISTORY, READER } from "./messages";
 import { isMulti } from "./routing";
 import { applyMotion, loadInternals, loadMotion, saveInternals } from "./settings";
 import { applyTheme, loadTheme } from "./theme";
@@ -83,6 +87,26 @@ function ReadingApp({ me }: { me: Me | null }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  // The shell: Explore (the graph) or Read (the books), and the chat panel, collapsible in both and remembered.
+  const [mode, setMode] = useState<Mode>(() => loadMode());
+  const [chatOpen, setChatOpen] = useState(() => loadChatOpen(typeof window === "undefined" || window.innerWidth > 900));
+  const [readerTarget, setReaderTarget] = useState<ReaderTarget | null>(null);
+  const [attached, setAttached] = useState<ReadSelection | null>(null);
+  const chooseMode = useCallback((m: Mode) => { setMode(m); saveMode(m); }, []);
+  const setChat = useCallback((open: boolean) => { setChatOpen(open); saveChatOpen(open); }, []);
+  const toggleChat = useCallback(() => setChatOpen((o) => { saveChatOpen(!o); return !o; }), []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === "\\") { e.preventDefault(); toggleChat(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleChat]);
+  // A citation: Read, at that chapter and passage.
+  const openInReader = useCallback((t: ReaderTarget) => { setReaderTarget({ ...t, nonce: Date.now() }); chooseMode("read"); }, [chooseMode]);
+  const focusAsk = () => setTimeout(() => document.getElementById("ask-input")?.focus(), 0);
+  // "Ask about this": the chat opens with the passage attached, for the reader to type the question.
+  const askAbout = useCallback((s: ReadSelection) => { setAttached(s); setChat(true); focusAsk(); }, [setChat]);
   useEffect(() => { applyTheme(loadTheme()); applyMotion(loadMotion()); }, []);
   useEffect(() => {
     api.settings().then((s) => { if (!isError(s)) setServerInternals(s.show_internals); });
@@ -123,6 +147,12 @@ function ReadingApp({ me }: { me: Me | null }) {
   // Read when an answer ends or the library changes; the open Library's polls keep it current.
   const bookStatus = useBookStatus(`${refreshKey}:${libraryVersion}`);
   const pending = useMemo(() => unprocessedBooks(bookStatus, world, worlds), [bookStatus, world, worlds]);
+  // "What is this?": asked at once, with the passage as context.
+  const whatIsThis = useCallback((s: ReadSelection) => {
+    setChat(true);
+    setAttached(null);
+    ask.ask(READER.whatIsQuestion(s.quote.length > 160 ? `${s.quote.slice(0, 157)}\u2026` : s.quote), undefined, undefined, contextOf(s));
+  }, [ask.ask, setChat]);
   const graphed = books.filter((b) => b.status === "graphed");
   const noBooks = graphed.length > 0 && graphed.every((b) => hiddenBooks.has(b.id));
   return (
@@ -130,6 +160,7 @@ function ReadingApp({ me }: { me: Me | null }) {
       <TopBar books={books} hiddenBooks={hiddenBooks} onBooksChange={setHiddenBooks} showInternals={showInternals} refreshKey={refreshKey}
         worlds={worlds ?? []} world={world} onWorldChange={switchWorld} onLibraryChange={() => setLibraryVersion((v) => v + 1)} onPositionChange={positionChanged}
         libraryKey={libraryVersion} onLimited={setLimited}
+        mode={mode} onMode={chooseMode} chatOpen={chatOpen} onToggleChat={toggleChat}
         historyOpen={drawerOpen} onToggleHistory={toggleHistory} depth={ask.depth} onDepth={ask.setDepth} onShowInternals={chooseInternals} me={me} />
       {ask.importable > 0 && (
         <div className="import-offer" role="status">
@@ -138,16 +169,19 @@ function ReadingApp({ me }: { me: Me | null }) {
           <button className="tbtn" type="button" onClick={ask.declineImport}>{HISTORY.importNo}</button>
         </div>
       )}
-      <div className="panes">
+      <ReaderLinkContext.Provider value={openInReader}>
+      <div className={`panes${mode === "read" ? " read" : ""}${chatOpen ? "" : " chat-closed"}`}>
         {drawerOpen && (
           <HistorySidebar items={ask.history} current={ask.current} world={world} worlds={worlds ?? []} onReplay={replay} onDelete={ask.remove}
             onClear={ask.clearHistory} onNew={newQuestion} onClose={closeDrawer} />
         )}
-        <ChatPane ask={ask} limited={limited} pending={pending} showInternals={showInternals} resetsAt={resetsAt} onHoverChunks={setHoverChunks} overview={overview}
+        <ChatPane attached={attached} onDetach={() => setAttached(null)} onClose={() => setChat(false)} ask={ask} limited={limited} pending={pending} showInternals={showInternals} resetsAt={resetsAt} onHoverChunks={setHoverChunks} overview={overview}
           onSection={(index) => setReading((r) => (r.run === ask.run && r.index === index ? r : { run: ask.run, index }))} />
         <GraphPane key={ask.run} state={ask.state} hiddenBooks={hiddenBooks} hoverChunks={hoverChunks} noBooks={noBooks} books={books} overview={overview} world={world} positionVersion={positionVersion} onAsk={ask.ask}
           section={reading.run === ask.run ? reading.index : null} />
+        {mode === "read" && <Reader books={books} worlds={worlds ?? []} target={readerTarget} onAsk={askAbout} onWhat={whatIsThis} onPositionChange={positionChanged} />}
       </div>
+      </ReaderLinkContext.Provider>
       {quickOpen && <QuickSwitcher items={ask.history} onReplay={ask.replay} onAsk={(q) => ask.ask(q)} onClose={closeQuick} />}
     </div>
   );

@@ -1546,3 +1546,32 @@ export const KOSYNC = {
     Partial<Record<"linked" | "not_found" | "unhashable" | "unchecked" | "error", string>>,
   privacy: "LORE stores the server address, your user name, the password (or only its hash), and for each book its KOReader id and the last position it read.",
 };
+
+// The app shell (Explore | Read, the chat panel) and Read mode.
+export const SHELL = {
+  modeLabel: "View", explore: "Explore", read: "Read",
+  exploreHint: "The knowledge graph and timeline", readHint: "Read your books",
+  chat: "Chat", chatShow: "Show chat", chatHide: "Hide chat", chatShortcut: "Ctrl+\\",
+  chatToggleHint: (open: boolean) => `${open ? "Hide" : "Show"} the chat (Ctrl+\\)`,
+  chatClose: "Close chat",
+};
+
+export const READER = {
+  region: "Reader", contents: "Contents", contentsHide: "Hide contents", bookLabel: "Book",
+  textSettings: "Aa", textSettingsLabel: "Text settings", fontSize: "Text size", family: "Typeface",
+  serif: "Serif", sans: "Sans", lineWidth: "Line width", narrow: "Narrow", medium: "Medium", wide: "Wide",
+  prev: "\u2039 Previous", next: "Next \u203a", prevLabel: "Previous chapter", nextLabel: "Next chapter",
+  chapterTitle: (n: number | null, heading: string | null) => (n ? `Chapter ${n}${heading ? ` \u00b7 ${heading}` : ""}` : heading ?? "Front or back matter"),
+  chapterItem: (n: number, heading: string | null) => (heading ? `${n} \u00b7 ${heading}` : `Chapter ${n}`),
+  loading: "Loading\u2026", failed: "Couldn\u2019t open this chapter.", retry: "Try again",
+  noBooks: "Add a book to read it here.", noBooksPicked: "Choose a book to read.",
+  sceneBreak: "Scene break",
+  askAbout: "Ask about this", whatIsThis: "What is this?", selectionLabel: "Selected passage",
+  whatIsQuestion: (quote: string) => `What is \u201c${quote}\u201d referring to here?`,
+  attached: (chapter: number | undefined) => (chapter ? `Passage from chapter ${chapter}` : "Passage from the book"),
+  attachedLabel: "Attached passage", detach: "Remove the attached passage",
+  askAttachedPlaceholder: "Ask about this passage\u2026",
+  openCitation: "Open in Read \u203a", openCitationLabel: "Open this passage in the book",
+  positionPrompt: (n: number) => `You\u2019re reading chapter ${n} \u2014 move your spoiler limit here?`,
+  positionMove: "Move it here", positionKeep: "Not now", positionMoved: "Spoiler limit moved.",
+};
