@@ -1,0 +1,118 @@
+"""The reader API (chapters, one chapter's text) and the ask context. No model."""
+import asyncio
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from lore.config import LoreConfig
+from lore.db.sqlite import open_db
+from lore.tenancy import config_for
+from lore.web.app import AskContext, create_app, with_context
+from lore.web.reader import _trim_overlap
+from tests.auth_fixtures import ACT_AS as HEADER, ActAsClient, give_key, make_app
+from tests.central_fixtures import central_sessions
+from tests.mcp_fixtures import build_store_triple
+
+
+def put_chunks(config, rows):
+    conn = open_db(config.sqlite_path)
+    conn.execute("DELETE FROM chunks")
+    for cid, book, chapter, scene, seq, text in rows:
+        conn.execute("INSERT INTO chunks (id, book_id, chapter_seq, scene_seq, seq, text)"
+                     " VALUES (?, ?, ?, ?, ?, ?)", (cid, book, chapter, scene, seq, text))
+    conn.commit()
+    conn.close()
+
+
+ROWS = [
+    ("b1:2:1", "b1", 2, 0, 1, "Two begins here. It goes on."),
+    ("b1:1:1", "b1", 1, 0, 1, "One. Two sentences. Three here."),
+    ("b1:1:0", "b1", 1, 0, 0, "Opening line. One. Two sentences."),
+    ("b1:1:2", "b1", 1, 1, 0, "After the break."),
+]
+
+
+@pytest.fixture
+def config(tmp_path):
+    cfg = build_store_triple(tmp_path, books=[("b1", "A Study in Scarlet")])
+    put_chunks(cfg, ROWS)
+    return cfg
+
+
+def test_trim_overlap():
+    assert _trim_overlap("A one. B two.", "A one. B two. C three.") == "C three."
+    assert _trim_overlap("Alpha beta.", "Something else.") == "Something else."
+
+
+def test_chapters_listed_in_order(config):
+    client = TestClient(create_app(config), base_url="http://127.0.0.1:8766")
+    body = client.get("/api/books/b1/chapters").json()
+    assert body["book_title"] == "A Study in Scarlet"
+    assert [c["seq"] for c in body["chapters"]] == [1, 2]
+    assert [c["number"] for c in body["chapters"]] == [1, 2]
+    assert client.get("/api/books/nope/chapters").status_code == 404
+
+
+def test_chapter_text_in_reading_order_without_overlap(config):
+    client = TestClient(create_app(config), base_url="http://127.0.0.1:8766")
+    body = client.get("/api/books/b1/chapters/1").json()
+    assert [b["chunk_id"] for b in body["blocks"]] == ["b1:1:0", "b1:1:1", "b1:1:2"]
+    assert [b["text"] for b in body["blocks"]] == [
+        "Opening line. One. Two sentences.", "Three here.", "After the break."]
+    assert [b["scene_break"] for b in body["blocks"]] == [False, False, True]
+    assert (body["prev"], body["next"], body["number"]) == (None, 2, 1)
+    two = client.get("/api/books/b1/chapters/2").json()
+    assert (two["prev"], two["next"]) == (1, None)
+    assert client.get("/api/books/b1/chapters/9").status_code == 404
+    assert client.get("/api/books/zz/chapters/1").status_code == 404
+
+
+def test_context_leads_the_question():
+    ctx = AskContext(quote="  the  game\nis afoot ", book_id="b1", chapter=12)
+    assert with_context("Who says it?", ctx, "Scarlet") == (
+        'About this passage (Ch 12 of Scarlet): "the game is afoot" \u2014 Who says it?')
+    assert with_context("Who?", None) == "Who?"
+    assert with_context("Who?", AskContext(quote="  ")) == "Who?"
+
+
+def test_ask_sends_context_to_the_search_and_keeps_question(config, monkeypatch):
+    seen = {}
+
+    async def search(cfg, query, models=None, on_event=None, world=None, depth=None):
+        seen["q"] = query
+        return {"answer": "ok", "mode": "graph", "claims": [], "passages": [], "edges": [],
+                "seeds": [], "sub_questions": [query]}
+
+    monkeypatch.setattr("lore.web.app.tools.lore_search", search)
+    client = TestClient(create_app(config), base_url="http://127.0.0.1:8766")
+    with client.stream("POST", "/api/ask", json={
+            "question": "Who?", "context": {"quote": "Hello there", "book_id": "b1", "chapter": 3}}) as r:
+        b"".join(r.iter_bytes())
+    assert seen["q"] == 'About this passage (Ch 3 of A Study in Scarlet): "Hello there" \u2014 Who?'
+    bad = client.post("/api/ask", json={"question": "Who?", "context": {"quote": "x", "evil": 1}})
+    assert bad.status_code == 400
+
+
+# Multi-user: each user reads only their own book.
+@pytest.fixture
+def multi_client(tmp_path):
+    root = LoreConfig(data_dir=tmp_path / "root")
+    for user, book in (("alice", "ab"), ("bob", "bb")):
+        cfg = build_store_triple(root.data_dir, books=[(book, f"Book of {user}")],
+                                 data_dir=config_for(root, user).data_dir)
+        put_chunks(cfg, [(f"{book}:1:0", book, 1, 0, 0, f"Secret of {user}.")])
+    sessions, _ = central_sessions(tmp_path, users=("alice", "bob", "carol"))
+    for user in ("alice", "bob", "carol"):
+        give_key(sessions, user)
+    return ActAsClient(make_app(root, sessions), sessions)
+
+
+def test_reader_is_scoped_to_the_user(multi_client):
+    c = multi_client
+    own = c.get("/api/books/ab/chapters/1", headers={HEADER: "alice"})
+    assert own.status_code == 200 and "Secret of alice" in own.text
+    for path in ("/api/books/ab/chapters", "/api/books/ab/chapters/1"):
+        assert c.get(path, headers={HEADER: "bob"}).status_code == 404
+        assert c.get(path, headers={HEADER: "carol"}).status_code == 404
+    assert "alice" not in c.get("/api/books/bb/chapters/1", headers={HEADER: "bob"}).text

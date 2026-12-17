@@ -62,7 +62,7 @@ from lore.tenancy import (
     LOCAL_USER_ID, CurrentUser, InvalidUserId, config_for, multi_user_enabled,
     require_session_user, resolve_user as default_resolver, validate_user_id,
 )
-from lore.web import friendly, public_pages
+from lore.web import friendly, public_pages, reader
 from lore.web.ask import ask_events
 from lore.web.headers import SecurityHeaders
 from lore.web.throttle import RateSettings, Throttle
@@ -148,6 +148,26 @@ def _bypass(spoilers: bool) -> dict:
     return {"spoilers": True} if spoilers else {}
 
 
+class AskContext(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quote: str = Field(max_length=2000)
+    book_id: str | None = Field(None, max_length=200)
+    chapter: int | None = Field(None, ge=0)  # the reader's chapter number
+    chunk_id: str | None = Field(None, max_length=200)
+
+
+def with_context(question: str, context: "AskContext | None", title: str | None = None) -> str:
+    """The question as the pipeline sees it: led by the passage it is about."""
+    quote = " ".join((context.quote if context else "").split())
+    if not quote:
+        return question
+    where = f"Ch {context.chapter}" if context.chapter else "a chapter"
+    if title:
+        where += f" of {title}"
+    return f'About this passage ({where}): "{quote}" \u2014 {question}'
+
+
 class AskBody(BaseModel):
     # Nothing else is accepted: above all no history, which only the server
     # loads, from the chat (`chat_id`) of the user asking.
@@ -161,6 +181,9 @@ class AskBody(BaseModel):
     # The chat to append this question and its answer to, and whose last turns
     # make it a follow-up; none starts a new one. Not the user's: 404.
     chat_id: str | None = Field(None, max_length=64)
+    # A passage the reader selected: put in front of the question the pipeline
+    # sees (the chat keeps the question as typed). It limits nothing else.
+    context: "AskContext | None" = None
 
     @field_validator("question")
     @classmethod
@@ -1422,6 +1445,31 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                 config: LoreConfig = Depends(user_config)):
         return explore.passage(config, chunk_id, world=world, **_bypass(spoilers))
 
+    # The reader: a book's chapters and one chapter's text, from the signed-in
+    # user's own library (never filtered by the reading position: it is their book).
+    @api.get("/api/books/{book_id}/chapters")
+    def book_chapters(book_id: str, config: LoreConfig = Depends(user_config)):
+        conn = open_db(config.sqlite_path)
+        try:
+            chapters = reader.chapter_list(conn, book_id)
+            title = reader.book_title(conn, book_id)
+        finally:
+            conn.close()
+        if chapters is None:
+            return _api_error(404, "not_found", f"no book {book_id!r}")
+        return {"book_id": book_id, "book_title": title, "chapters": chapters}
+
+    @api.get("/api/books/{book_id}/chapters/{seq}")
+    def book_chapter(book_id: str, seq: int, config: LoreConfig = Depends(user_config)):
+        conn = open_db(config.sqlite_path)
+        try:
+            found = reader.chapter_text(conn, book_id, seq)
+        finally:
+            conn.close()
+        if found is None:
+            return _api_error(404, "not_found", f"no chapter {seq} in book {book_id!r}")
+        return found
+
     # The reading position lives in each library's own lore.db, so it is per user.
     @api.get("/api/reading-position")
     def get_reading_position(request: Request, world: str | None = None,
@@ -1574,6 +1622,16 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                                                    "message": "no such chat"}}, status_code=404)
                 history = history_turns(earlier, world=body.world,
                                         position_note=_position_note_now(cfg, body.world, spoilers))
+        asked = body.question
+        if body.context is not None:
+            title = None
+            if body.context.book_id:
+                conn = open_db(cfg.sqlite_path)
+                try:
+                    title = reader.book_title(conn, body.context.book_id)
+                finally:
+                    conn.close()
+            asked = with_context(body.question, body.context, title)
         # The question's trace, keyed by this request's id (lore.web.request_id):
         # every model call it makes, captured inside the user's key scope so
         # the trace is redacted against their key.
@@ -1637,7 +1695,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                 del running_asks[rid]
 
         return StreamingResponse(
-            _Releasing(ask_events(cfg, body.question, lock, search=search,
+            _Releasing(ask_events(cfg, asked, lock, search=search,
                        world=body.world, depth=body.depth, on_finish=save, history=history,
                        request_id=rid, stop=stop,
                        public=friendly.public_event if multi else None,
