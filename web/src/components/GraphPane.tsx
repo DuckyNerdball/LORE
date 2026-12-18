@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNarrow } from "../narrow";
 import { api, isError } from "../api";
 import { initialState, type AskState } from "../askReducer";
 import { loadFilters, loadFocus, saveFilters, saveFocus, type Filters, type FocusChoice } from "../filters";
@@ -60,6 +61,7 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
   // Each view keeps its own expansions and layout, so toggling back restores it.
   const [expansions, setExpansions] = useState<Record<Mode, Expansion[]>>({ answer: [], library: [] });
   const [fitRequest, setFitRequest] = useState(0);
+  const narrow = useNarrow();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [focus, setFocus] = useState<{ id: string | null; n: number }>({ id: null, n: 0 });
   const [connection, setConnection] = useState<Connection | null>(null);
@@ -195,7 +197,7 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
             <button type="button" aria-pressed={mode === "library"} onClick={() => setChosen("library")}>{EXPLORE.modeLibrary}</button>
           </div>
         )}
-        {!noBooks && view.nodes.length > 0 && <button className="tbtn" type="button" onClick={() => setFitRequest((n) => n + 1)}>{UI.fitGraph}</button>}
+        {!noBooks && view.nodes.length > 0 && !narrow && <button className="tbtn" type="button" onClick={() => setFitRequest((n) => n + 1)}>{UI.fitGraph}</button>}
         {canFocus && (
           <span className="gfocus" role="group" aria-label={EXPLORE.focusLabel}>
             {view.focus ? (
@@ -230,6 +232,7 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
         <EntitySearch world={world} label={EXPLORE.searchLabel} placeholder={EXPLORE.searchPlaceholder} onPick={(h) => openEntity(h.id)} />
         <FilterBar filters={filters} onChange={changeFilters} books={graphed.map((b) => ({ id: b.id, title: b.title }))} hiddenCount={view.hiddenByFilters ?? 0}
           uncategorized={mode === "answer" && uncategorized > 0 ? uncategorized : undefined} />
+        {!noBooks && view.nodes.length > 0 && narrow && <button className="tbtn fit-icon" type="button" aria-label={UI.fitGraph} title={UI.fitGraph} onClick={() => setFitRequest((n) => n + 1)}>{"\u2922"}</button>}
       </div>
       <div className="gwrap">
         {noBooks ? <p className="hint" style={{ padding: 16 }}>{UI.noBooks}</p>

@@ -856,3 +856,25 @@ a.tbtn.primary{color:var(--panel)}
   .side-card .btn{min-height:44px;padding:8px 14px}
   .side-card .tabs{gap:6px}
 }
+
+.reader-bar .ico,.fit-icon{display:none}
+@media (max-width:640px){
+  /* Graph: fills the screen, a one-line header, the fit button beside Filters. */
+  .pane.graphpane{height:calc(100dvh - 76px);min-height:0}
+  .gbar{padding:6px 10px;gap:6px 10px;flex-wrap:wrap}
+  .gbar .stage{flex:1 1 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gbar .legend{flex:1 1 100%}
+  .gtools{flex-wrap:nowrap;padding:6px 10px;align-items:center}
+  .gtools .esearch{flex:1;min-width:0}
+  .gtools .fit-icon{display:inline-flex;align-items:center;justify-content:center;min-width:44px;font-size:20px;padding:0}
+  .gcanvas{touch-action:none}
+  /* Read: one row, Contents as an icon, the book select shrinking. */
+  .reader-bar{flex-wrap:nowrap;gap:6px;padding:6px 8px}
+  .reader-bar .lbl{display:none}
+  .reader-bar .ico{display:inline;font-size:20px}
+  .reader-bar .tbtn{min-width:44px;justify-content:center;padding-inline:8px}
+  .reader-bar select{flex:1 1 0;min-width:0;max-width:none;text-overflow:ellipsis}
+  .reader-bar .reader-title{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .reader-bar .spacer{display:none}
+}
+@media (max-width:640px){.reader-bar .reader-title:empty{display:none}}

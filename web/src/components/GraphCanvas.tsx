@@ -5,6 +5,7 @@ import { nearestEdge, nodeAt, type PickNode } from "../edgePick";
 import { EDGE_LABEL_PX, frame, makeDrawEdgeLabel } from "../edgeLabel";
 import { createNodeBorderProgram } from "@sigma/node-border";
 import type { GraphView } from "../graphView";
+import { isNarrow } from "../narrow";
 import { drawnLabel, edgeOrder, estimateWidth, isLarge, NODE_LABEL_PX, nodeSizes } from "../graphSizing";
 import { contentBounds } from "../graphMetrics";
 import { worldSlot } from "../worlds";
@@ -89,6 +90,9 @@ function drawThemedHover(ctx: CanvasRenderingContext2D, data: HoverData, setting
 // Once it turns true (an expansion) the current framing is frozen before new nodes land, so nodes
 // already on screen stay put. Bumping `fitRequest` refits once and re-pins if still pinned.
 // Bumping `focusRequest` glides the camera to the node `focusId` (once it is drawn).
+// Phone: this many best-connected nodes are named; the others once the camera has zoomed in past this ratio.
+const KEY_LABELS = 8;
+const ZOOM_NAMES = 0.5;
 export function GraphCanvas({ view, positions, onNodeClick, onEdgeClick, pinned = false, fitRequest = 0, focusId = null, focusRequest = 0 }:
   { view: GraphView; positions: Positions; onNodeClick: (id: string) => void; onEdgeClick?: (source: string, target: string) => void;
     pinned?: boolean; fitRequest?: number; focusId?: string | null; focusRequest?: number }) {
@@ -110,6 +114,8 @@ export function GraphCanvas({ view, positions, onNodeClick, onEdgeClick, pinned 
   // While focusing, the nodes in focus and their neighbours; every other node steps back (its name muted).
   const focusNear = useRef<Set<string> | null>(null);
   const labelMuted = useRef("#888888");
+  const keyNodes = useRef(new Set<string>());
+  const zoomedIn = useRef(false);
   const updateFocus = () => {
     if (!focusing()) { focusNear.current = null; return; }
     const g = graph.current, near = new Set<string>();
@@ -144,6 +150,7 @@ export function GraphCanvas({ view, positions, onNodeClick, onEdgeClick, pinned 
   };
 
   const paint = () => {
+    const narrow = isNarrow();
     const g = graph.current;
     const { view: v, positions: pos, pinned: pin } = latest.current;
     const p = palette();
@@ -168,10 +175,22 @@ export function GraphCanvas({ view, positions, onNodeClick, onEdgeClick, pinned 
       const ringed = seed || !!n.world || marked;
       const ringColor = n.selected ? p.ink : n.onPath ? p.v("--accent") : dim ? p.faint : seed ? p.v(`--part-${n.seedPart! % 4}`)
         : n.world ? p.v(`--world-${worldSlot(n.world.id)}`) : p.faint;
-      const attrs = { x: at.x, y: -at.y, size: sizes.get(n.id) ?? 7, label: drawnLabel(n), color,
+      const attrs = { x: at.x, y: -at.y, size: sizes.get(n.id) ?? 7, label: narrow ? drawnLabel(n).split(" \u00b7 ")[0] : drawnLabel(n), color,
         ring: seed || marked ? 0.3 : n.world ? 0.28 : 0, gap: ringed ? 0.12 : 0, gapColor: p.panel,
         ringColor, zIndex: marked ? 5 : dim ? 0 : 1, labelColor: dim ? p.muted : undefined };
       if (g.hasNode(n.id)) g.mergeNodeAttributes(n.id, attrs); else g.addNode(n.id, attrs);
+    }
+    // On a phone only the best-connected nodes are named, plus the open entity and its neighbours; the rest
+    // are named once the camera zooms in (the node reducer).
+    keyNodes.current = new Set();
+    if (narrow) {
+      const deg = new Map<string, number>();
+      for (const l of v.links) { deg.set(l.source, (deg.get(l.source) ?? 0) + 1); deg.set(l.target, (deg.get(l.target) ?? 0) + 1); }
+      for (const [id] of [...deg].sort((a, b) => b[1] - a[1]).slice(0, KEY_LABELS)) keyNodes.current.add(id);
+      for (const n of v.nodes) if (n.selected || n.onPath || n.seedPart !== null) {
+        keyNodes.current.add(n.id);
+        if (n.selected) for (const l of v.links) { if (l.source === n.id) keyNodes.current.add(l.target); if (l.target === n.id) keyNodes.current.add(l.source); }
+      }
     }
     const keepEdges = new Set(v.links.map((l) => l.id));
     g.forEachEdge((id) => { if (!keepEdges.has(id)) g.dropEdge(id); });
@@ -208,8 +227,8 @@ export function GraphCanvas({ view, positions, onNodeClick, onEdgeClick, pinned 
     if (s && !pin) s.setCustomBBox(isLarge(v) ? contentBox() : null);
     // Sigma's label grid hides labels that share a cell, and Sigma labels an edge only when both its ends
     // are labelled, so a hidden name also hid relationships: every view names every node.
-    sigma.current?.setSetting("labelDensity", 100);
-    sigma.current?.setSetting("labelGridCellSize", 30);
+    sigma.current?.setSetting("labelDensity", narrow ? 1 : 100);
+    sigma.current?.setSetting("labelGridCellSize", narrow ? 90 : 30);
     sigma.current?.setSetting("labelColor", { attribute: "labelColor", color: p.ink });
     sigma.current?.setSetting("edgeLabelColor", { color: p.ink });
     pillColor.current = p.panel;
@@ -231,7 +250,10 @@ export function GraphCanvas({ view, positions, onNodeClick, onEdgeClick, pinned 
         hot: (edge) => hotEdge.current === edge }),
       // In a large answer, a node in focus (open, or under the pointer) brings its edges forward and dims the
       // other quiet ones; cited edges keep their glow.
-      nodeReducer: (node, data) => (dimmed(node) ? { ...data, labelColor: labelMuted.current, zIndex: 0 } : data),
+      nodeReducer: (node, data) => {
+        const d = dimmed(node) ? { ...data, labelColor: labelMuted.current, zIndex: 0 } : data;
+        return keyNodes.current.size > 0 && !zoomedIn.current && !keyNodes.current.has(node) ? { ...d, label: null } : d;
+      },
       edgeReducer: (edge, data) => {
         if (!focusing()) return data;
         const g = graph.current;
@@ -241,7 +263,11 @@ export function GraphCanvas({ view, positions, onNodeClick, onEdgeClick, pinned 
         return data.quiet ? { ...data, color: edgeDim.current, size: 0.6 } : data;
       },
       labelRenderedSizeThreshold: 0, labelColor: { attribute: "labelColor", color: p.ink }, edgeLabelColor: { color: p.ink }, zIndex: true,
-      allowInvalidContainer: true, defaultDrawNodeHover: drawThemedHover, enableEdgeEvents: true,
+      allowInvalidContainer: true, stagePadding: isNarrow() ? 56 : 30, defaultDrawNodeHover: drawThemedHover, enableEdgeEvents: true,
+    });
+    sigma.current.getCamera().on("updated", ({ ratio }) => {
+      const z = ratio < ZOOM_NAMES;
+      if (z !== zoomedIn.current) { zoomedIn.current = z; sigma.current?.refresh(); }
     });
     sigma.current.on("clickNode", ({ node }) => click.current(node));
     sigma.current.on("clickEdge", ({ edge }) => {

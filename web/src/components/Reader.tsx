@@ -470,7 +470,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   return (
     <section className="pane reader" aria-label={READER.region} ref={root}>
       <div className="reader-bar">
-        <button className="tbtn" type="button" aria-expanded={showContents} aria-controls={`${uid}-toc`} onClick={() => setShowContents((o) => !o)}>{READER.contents}</button>
+        <button className="tbtn" type="button" aria-expanded={showContents} aria-controls={`${uid}-toc`} aria-label={READER.contents} onClick={() => setShowContents((o) => !o)}><span className="lbl">{READER.contents}</span><span className="ico" aria-hidden="true">{"\u2261"}</span></button>
         {readable.length > 1 && (
           <select aria-label={READER.bookLabel} value={bookId ?? ""} onChange={(e) => { pending.current = null; setBookId(e.target.value); }}>
             {readable.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
