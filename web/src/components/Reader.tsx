@@ -3,7 +3,9 @@ import { api, isError } from "../api";
 import { READER } from "../messages";
 import { DEFAULT_TEXT, loadLastBook, loadPlace, loadText, savePlace, saveText, SIZE_MAX, SIZE_MIN, type FontFamily, type ReadMode, type TextSettings, type Width } from "../readerStore";
 import type { ReaderTarget } from "../readerLink";
+import { bookPage, estimateCharsPerPage, pageAtFraction } from "../pageCount";
 import { splitSentences } from "../sentences";
+import { useKosync } from "../useKosync";
 import type { Book, ChapterRef, ChapterText, MatterRef, World } from "../types";
 import { SelectionPopover, type Pick } from "./SelectionPopover";
 
@@ -11,7 +13,7 @@ import { SelectionPopover, type Pick } from "./SelectionPopover";
 export interface ReadSelection { quote: string; bookId: string; chapter?: number; chunkId?: string; bookTitle?: string }
 
 /** One entry of the book in reading order: a story chapter, or front or back matter. */
-interface Entry { seq: number; number: number | null; heading: string | null; kind: "story" | "front" | "back" }
+export interface Entry { seq: number; number: number | null; heading: string | null; kind: "story" | "front" | "back"; chars?: number }
 interface Pending { seq: number; chunkId?: string; frac?: number; story?: boolean }
 interface View { seq: number; frac: number; page?: number; pages?: number }
 
@@ -25,8 +27,8 @@ const WHEEL_QUIET_MS = 180;    // ...and until the wheel has been still this lon
 const HIDE_AFTER = 24;         // pixels scrolled before the top bar gets out of the way
 
 const entriesOf = (chapters: ChapterRef[], matter: MatterRef[] = []): Entry[] =>
-  [...chapters.map((c): Entry => ({ seq: c.seq, number: c.number, heading: c.heading, kind: "story" })),
-    ...matter.map((m): Entry => ({ seq: m.seq, number: null, heading: m.heading, kind: m.matter }))].sort((a, b) => a.seq - b.seq);
+  [...chapters.map((c): Entry => ({ seq: c.seq, number: c.number, heading: c.heading, kind: "story", chars: c.chars })),
+    ...matter.map((m): Entry => ({ seq: m.seq, number: null, heading: m.heading, kind: m.matter, chars: m.chars }))].sort((a, b) => a.seq - b.seq);
 
 /** The chapters on the page: a window of the book in reading order. Chapters are fetched as the reader nears an end of
  *  the window (never rendered half-loaded, so nothing above the reader changes height under them) and far ones are
@@ -447,7 +449,30 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   const selection = (p: Pick): ReadSelection => ({ quote: p.quote, bookId: bookId ?? "", chapter: p.number ?? undefined, chunkId: p.chunkId,
     bookTitle: readable.find((b) => b.id === bookId)?.title });
 
+  // Page numbers are estimated from the book's character counts and what a page holds at this text size and screen;
+  // fixed for a given size and screen (in Pages, from the first chapter really laid out in pages).
+  const [charsPerPage, setCharsPerPage] = useState(1500);
+  const calibrated = useRef<{ key: string; value: number } | null>(null);
+  const pageKey = useRef("");
+  useEffect(() => {
+    const host = hostOf(root.current, pages);
+    if (!host || !range) return;
+    const gap = pages ? parseFloat(getComputedStyle(host.firstElementChild ?? host).columnGap) || 0 : 0;
+    const w = pages ? (host.clientWidth - gap * (cols - 1)) / cols : (host.querySelector<HTMLElement>(".reader-content")?.clientWidth ?? host.clientWidth);
+    pageKey.current = [text.mode, text.size, text.family, text.width, cols, Math.round(w), host.clientHeight].join("|");
+    setCharsPerPage(calibrated.current?.key === pageKey.current ? calibrated.current.value : estimateCharsPerPage(w, host.clientHeight, text.size));
+  }, [pages, range !== null, text.size, text.family, text.width, cols, nonce]);  // eslint-disable-line react-hooks/exhaustive-deps
   const entry = order?.find((e) => e.seq === view?.seq);
+  useEffect(() => {
+    if (!pages || !view?.pages || view.pages < 3 || !entry?.chars || calibrated.current?.key === pageKey.current) return;
+    calibrated.current = { key: pageKey.current, value: Math.max(200, Math.round(entry.chars / view.pages)) };
+    setCharsPerPage(calibrated.current.value);
+  }, [pages, view?.seq, view?.pages]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const sync = useKosync(bookId, view ? { seq: view.seq, frac: view.frac } : null);
+  // With nothing remembered here, the place on the sync server is simply where the book opens.
+  useEffect(() => {
+    if (sync.remote?.auto && order) { go({ seq: sync.remote.place.seq, frac: sync.remote.place.frac }); sync.accept(); }
+  }, [sync.remote, order]);  // eslint-disable-line react-hooks/exhaustive-deps
   const index = order && view ? order.findIndex((e) => e.seq === view.seq) : -1;
   const overall = order && order.length && index >= 0 ? ((index + (view?.frac ?? 0)) / order.length) * 100 : 0;
   const here = view && entry ? { book_id: bookId ?? "", seq: entry.seq, number: entry.number } : null;
@@ -460,7 +485,8 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     <li key={e.seq}><button type="button" className={e.seq === view?.seq ? "on" : undefined} aria-current={e.seq === view?.seq ? "true" : undefined}
       onClick={() => jump(e.seq)}>{e.number ? READER.chapterItem(e.number, e.heading) : e.heading ?? READER.frontMatter}</button></li>
   );
-  const statusText = !view || !entry ? "" : pages && view.page ? READER.statusPage(entry.number, view.page, view.pages ?? 1) : READER.statusChapter(entry.number, Math.round(view.frac * 100));
+  const where = order && view ? bookPage(order, view.seq, view.frac, charsPerPage) : null;
+  const statusText = where ? READER.statusPage(where.page, where.pages) : "";
   const content = (
     <div className={`reader-content reader-text ${text.family} ${text.width}${pages ? " paged" : ""}`} style={{ fontSize: text.size, ["--cols" as string]: pages ? cols : 1 }}
       onClick={onContentClick}>
@@ -516,8 +542,15 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
           ) : (
             <div className="reader-scroll" onScroll={onScroll} tabIndex={0} aria-label={READER.region}>{content}</div>
           ))}
+          {sync.remote && !sync.remote.auto && where && (
+            <div className="position-prompt" role="status">
+              <span>{READER.syncPrompt(pageAtFraction(where.pages, sync.remote.place.percentage), sync.remote.place.device)}</span>
+              <button className="tbtn primary" type="button" onClick={() => { go({ seq: sync.remote!.place.seq, frac: sync.remote!.place.frac }); sync.accept(); }}>{READER.syncContinue}</button>
+              <button className="tbtn" type="button" onClick={sync.keep}>{READER.positionKeep}</button>
+            </div>
+          )}
           {here && here.number ? <PositionPrompt chapter={here} worlds={worlds} onMoved={onPositionChange} /> : null}
-          <div className="reader-foot" aria-hidden="true"><span className="reader-status">{statusText}</span></div>
+          <div className="reader-foot" aria-hidden="true"><span className="reader-status" title={READER.statusPageHint}>{statusText}</span></div>
         </div>
       </div>
       <SelectionPopover pick={pick} onAsk={(p) => onAsk(selection(p))} onWhat={(p) => onWhat(selection(p))} onDismiss={dismiss} />

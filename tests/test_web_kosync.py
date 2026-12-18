@@ -45,6 +45,10 @@ class Fake:
                 return httpx.Response(401, json={"message": "Unauthorized"})
             if request.url.path.endswith("/users/auth"):
                 return httpx.Response(200, json={"authorized": "OK"})
+            if request.method == "PUT":
+                body = json.loads(request.content)
+                self.records[body["document"]] = {**body, "timestamp": 2_100_000_000}
+                return httpx.Response(200, json={"document": body["document"], "timestamp": 2_100_000_000})
             doc = request.url.path.rsplit("/", 1)[-1]
             return httpx.Response(200, content=json.dumps(self.records.get(doc, {})).encode())
         return httpx.MockTransport(handle)
@@ -130,6 +134,29 @@ def test_sync_now_links_books_and_moves_the_position(local, tmp_path):
     row = next(b for b in pos["books"] if b["id"] == book)
     assert row["state"] == "reading" and row["progress_chapter"] == 2
     assert row["sync"]["percentage"] == 0.5
+
+
+def test_the_reader_pulls_its_place_and_pushes_it(local, tmp_path):
+    client, cfg, fake = local
+    book, path = add_book(cfg, tmp_path)
+    assert client.get(f"/api/books/{book}/kosync").json() == {"linked": False}  # no sync set up: no error
+    assert client.put(f"/api/books/{book}/kosync", json={"seq": 2, "frac": 0.5}).json() == {"linked": False}
+    client.put("/api/kosync", json=GOOD)
+    fake.records[partial_md5(path)] = {"percentage": 0.5, "progress": "/body/DocFragment[3].0",
+                                       "device": "Kobo", "timestamp": 2_000_000_000}
+    pulled = client.get(f"/api/books/{book}/kosync").json()
+    assert pulled["linked"] and pulled["device"] == "Kobo" and pulled["timestamp"] == 2_000_000_000
+    assert pulled["seq"] == 3 and pulled["frac"] < 0.05 and abs(pulled["percentage"] - 0.5) < 1e-6
+    # The reader moves on: the server gets the book's percentage and the chapter's spine item.
+    r = client.put(f"/api/books/{book}/kosync", json={"seq": 4, "frac": 0.0})
+    assert r.json() == {"linked": True, "pushed": True}
+    sent = fake.records[partial_md5(path)]
+    assert sent["device"] == "LORE" and abs(sent["percentage"] - 0.75) < 0.06 and sent["progress"].startswith("/body/DocFragment[")
+    # What was pushed is not news to the next pull.
+    again = client.get(f"/api/books/{book}/kosync").json()
+    assert again["device"] == "LORE" and again["seq"] == 4
+    assert client.put(f"/api/books/{book}/kosync", json={"seq": 3}).status_code == 400
+    assert client.put(f"/api/books/{book}/kosync", json={"seq": 99, "frac": 0.2}).status_code == 400
 
 
 def test_a_change_in_lore_marks_the_book_so_an_older_device_position_waits(local, tmp_path):

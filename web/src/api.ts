@@ -1,5 +1,5 @@
 import type { ClassicFetchState, ClassicFetching, ClassicsResults, ClassicsStatus, UploadError, UploadResult, NewPerson, PasswordLink, ServerProvider, ServerProviderId, SignedIn, AdminEvent, LocalModelState, LocalModelTest, SampleAdded, AdminReport, AdminUser, ApiError, TraceRecord, AskEvent, AuthProviders, KeySaved, KeyStatus, Me, ProcessEstimate, ProviderId, ProvidersState, UsageSummary, NewInvite, UsageToday, WaitlistEntry, Depth, Book, EdgeDetail, EntityCardData, KosyncBody, KosyncState,
-  AskContext, BookChapters, BookDeleted, ChapterText, EntityIntro, EntityKind, EntityProfile, LibraryStatus, McpInfo, McpCheck, McpConnection, McpHosted, McpToken, McpTokenMade, ConsentInfo, DeviceSession, MoveResult, PassageText, PathResult, Quota, ReadingPositionBody, ReadingPositionData, Relations,
+  AskContext, BookChapters, SyncedPlace, BookDeleted, ChapterText, EntityIntro, EntityKind, EntityProfile, LibraryStatus, McpInfo, McpCheck, McpConnection, McpHosted, McpToken, McpTokenMade, ConsentInfo, DeviceSession, MoveResult, PassageText, PathResult, Quota, ReadingPositionBody, ReadingPositionData, Relations,
   SearchHit, SubgraphData, Timeline, World, WorldRef } from "./types";
 
 export function parseSse(buffer: string): { events: AskEvent[]; rest: string } {
@@ -184,6 +184,9 @@ export const api = {
     getJson<PathResult>(withWorld(`/api/path?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}&max=4`, world)),
   // The reader: a book's story chapters, and one chapter's text (by its raw section number) in reading order.
   chapters: (bookId: string) => getJson<BookChapters>(`/api/books/${encodeURIComponent(bookId)}/chapters`),
+  // KOReader sync: the place on the server (the pull runs on the server first), and the reader's place to push.
+  syncedPlace: (bookId: string) => getJson<SyncedPlace>(`/api/books/${encodeURIComponent(bookId)}/kosync`),
+  pushPlace: (bookId: string, seq: number, frac: number) => sendJson<{ linked: boolean }>("PUT", `/api/books/${encodeURIComponent(bookId)}/kosync`, { seq, frac }),
   chapter: (bookId: string, seq: number) => getJson<ChapterText>(`/api/books/${encodeURIComponent(bookId)}/chapters/${seq}`),
   passage: (chunkId: string, world?: string) => getJson<PassageText>(withWorld(`/api/passage/${encodeURIComponent(chunkId)}`, world)),
   // A world given by name with `create` is made first; 202 starts the move job, 200 {started:false} means already there.

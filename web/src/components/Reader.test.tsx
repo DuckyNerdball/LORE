@@ -11,7 +11,7 @@ const chapter = vi.fn();
 const position = vi.fn();
 const setPosition = vi.fn();
 vi.mock("../api", () => ({
-  api: { chapters: (b: string) => chapters(b), chapter: (b: string, s: number) => chapter(b, s),
+  api: { syncedPlace: () => Promise.resolve({ linked: false }), pushPlace: () => Promise.resolve({ linked: false }), chapters: (b: string) => chapters(b), chapter: (b: string, s: number) => chapter(b, s),
     readingPosition: (w: string) => position(w), setReadingPosition: (w: string, body: object) => setPosition(w, body) },
   isError: (x: unknown) => Boolean(x && typeof x === "object" && "error" in (x as object)),
 }));

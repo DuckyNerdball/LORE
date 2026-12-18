@@ -203,7 +203,8 @@ def test_chapter_list_has_matter_apart(config):
     client = TestClient(create_app(config), base_url="http://127.0.0.1:8766")
     body = client.get("/api/books/b1/chapters").json()
     assert [c["seq"] for c in body["chapters"]] == [2]
-    assert body["matter"] == [{"seq": 1, "heading": "Licence", "matter": "front"}]
+    assert [(m["seq"], m["heading"], m["matter"]) for m in body["matter"]] == [(1, "Licence", "front")]
+    assert all(isinstance(c["chars"], int) for c in body["chapters"] + body["matter"])
 
 
 def test_matter_only_and_a_copyright_chapter_is_front_matter(tmp_path):

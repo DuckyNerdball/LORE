@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, authApi, isError, keyApi, onKeyProblem } from "./api";
+import { isNarrow } from "./narrow";
 import { ChatPane } from "./components/ChatPane";
 import { KeyOnboarding } from "./components/KeyOnboarding";
 import { GraphPane } from "./components/GraphPane";
@@ -90,8 +91,8 @@ function ReadingApp({ me }: { me: Me | null }) {
   // The shell: Explore (the graph) or Read (the books), and the chat panel, collapsible in both and remembered.
   const [mode, setMode] = useState<Mode>(() => loadMode());
   // Explore keeps the chat beside the graph; Read keeps it out of the way (it slides over the page when asked for).
-  const [exploreChat, setExploreChat] = useState(() => loadChatOpen(typeof window === "undefined" || window.innerWidth > 900));
-  const [readChat, setReadChat] = useState(() => loadReadChat());
+  const [exploreChat, setExploreChat] = useState(() => !isNarrow() && loadChatOpen(typeof window === "undefined" || window.innerWidth > 900));
+  const [readChat, setReadChat] = useState(() => !isNarrow() && loadReadChat());
   const chatOpen = mode === "read" ? readChat : exploreChat;
   const [barHidden, setBarHidden] = useState(false);
   const [readBook, setReadBook] = useState<string | null>(null);
@@ -101,7 +102,9 @@ function ReadingApp({ me }: { me: Me | null }) {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const setChat = useCallback((open: boolean) => {
-    if (modeRef.current === "read") { setReadChat(open); saveReadChat(open); } else { setExploreChat(open); saveChatOpen(open); }
+    // On a phone the chat is a sheet that always starts closed; what it does there is not saved over the desktop choice.
+    const keep = !isNarrow();
+    if (modeRef.current === "read") { setReadChat(open); if (keep) saveReadChat(open); } else { setExploreChat(open); if (keep) saveChatOpen(open); }
   }, []);
   const chatRef = useRef(chatOpen);
   chatRef.current = chatOpen;

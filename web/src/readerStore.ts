@@ -6,7 +6,7 @@ export type FontFamily = "serif" | "sans";
 export type Width = "narrow" | "medium" | "wide";
 export type ReadMode = "scroll" | "pages";
 export interface TextSettings { size: number; family: FontFamily; width: Width; mode: ReadMode; spread: boolean }
-export interface BookPlace { seq: number; scroll: number }
+export interface BookPlace { seq: number; scroll: number; at?: number }
 
 export const MODE_KEY = "lore.mode";
 export const CHAT_KEY = "lore.chatOpen";
@@ -56,10 +56,10 @@ const places = (): Record<string, BookPlace> => {
 export const loadPlace = (bookId: string): BookPlace | null => {
   const p = places()[bookId];
   // `scroll`: how far through the chapter (0 to 1).
-  return p && Number.isFinite(p.seq) ? { seq: p.seq, scroll: Number.isFinite(p.scroll) && p.scroll >= 0 && p.scroll <= 1 ? p.scroll : 0 } : null;
+  return p && Number.isFinite(p.seq) ? { seq: p.seq, scroll: Number.isFinite(p.scroll) && p.scroll >= 0 && p.scroll <= 1 ? p.scroll : 0, at: Number.isFinite(p.at) ? p.at : undefined } : null;
 };
 export function savePlace(bookId: string, place: BookPlace) {
-  set(PLACE_KEY, JSON.stringify({ ...places(), [bookId]: place }));
+  set(PLACE_KEY, JSON.stringify({ ...places(), [bookId]: { ...place, at: Math.floor(Date.now() / 1000) } }));
   set(LAST_BOOK_KEY, bookId);
 }
 export const loadLastBook = () => get(LAST_BOOK_KEY);

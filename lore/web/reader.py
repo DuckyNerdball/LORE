@@ -16,7 +16,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from lore.ingest.matter import STORY, _notice
-from lore.ingest.registry import section_rows, story_chapters
+from lore.ingest.registry import chapter_sizes, section_rows, story_chapters
 
 log = logging.getLogger(__name__)
 
@@ -59,7 +59,10 @@ def chapter_list(conn: sqlite3.Connection, book_id: str,
             first = story.pop(0)
             matter.append({"seq": first["seq"], "heading": first["heading"], "matter": "front"})
         story = [{**c, "number": i} for i, c in enumerate(story, start=1)]
-    return story, sorted(matter, key=lambda m: m["seq"])
+    # How long each is, in characters: the reader's page count is estimated from them.
+    sizes = dict(chapter_sizes(conn, book_id))
+    return ([{**c, "chars": sizes.get(c["seq"], 0)} for c in story],
+            sorted(({**m, "chars": sizes.get(m["seq"], 0)} for m in matter), key=lambda m: m["seq"]))
 
 
 def _chapters_of(path: Path) -> dict[int, list[tuple[str, bool]]]:

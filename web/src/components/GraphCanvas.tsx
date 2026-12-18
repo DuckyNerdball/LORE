@@ -5,7 +5,7 @@ import { nearestEdge, nodeAt, type PickNode } from "../edgePick";
 import { EDGE_LABEL_PX, frame, makeDrawEdgeLabel } from "../edgeLabel";
 import { createNodeBorderProgram } from "@sigma/node-border";
 import type { GraphView } from "../graphView";
-import { isNarrow } from "../narrow";
+import { isNarrow, NARROW_QUERY } from "../narrow";
 import { drawnLabel, edgeOrder, estimateWidth, isLarge, NODE_LABEL_PX, nodeSizes } from "../graphSizing";
 import { contentBounds } from "../graphMetrics";
 import { worldSlot } from "../worlds";
@@ -92,6 +92,8 @@ function drawThemedHover(ctx: CanvasRenderingContext2D, data: HoverData, setting
 // Bumping `focusRequest` glides the camera to the node `focusId` (once it is drawn).
 // Phone: this many best-connected nodes are named; the others once the camera has zoomed in past this ratio.
 const KEY_LABELS = 8;
+// Room round the fitted graph, in pixels; tighter on a phone so the graph spans most of the pane.
+const stagePadding = (narrow: boolean) => (narrow ? 36 : 30);
 const ZOOM_NAMES = 0.5;
 export function GraphCanvas({ view, positions, onNodeClick, onEdgeClick, pinned = false, fitRequest = 0, focusId = null, focusRequest = 0 }:
   { view: GraphView; positions: Positions; onNodeClick: (id: string) => void; onEdgeClick?: (source: string, target: string) => void;
@@ -263,7 +265,7 @@ export function GraphCanvas({ view, positions, onNodeClick, onEdgeClick, pinned 
         return data.quiet ? { ...data, color: edgeDim.current, size: 0.6 } : data;
       },
       labelRenderedSizeThreshold: 0, labelColor: { attribute: "labelColor", color: p.ink }, edgeLabelColor: { color: p.ink }, zIndex: true,
-      allowInvalidContainer: true, stagePadding: isNarrow() ? 56 : 30, defaultDrawNodeHover: drawThemedHover, enableEdgeEvents: true,
+      allowInvalidContainer: true, stagePadding: stagePadding(isNarrow()), defaultDrawNodeHover: drawThemedHover, enableEdgeEvents: true,
     });
     sigma.current.getCamera().on("updated", ({ ratio }) => {
       const z = ratio < ZOOM_NAMES;
@@ -353,10 +355,25 @@ export function GraphCanvas({ view, positions, onNodeClick, onEdgeClick, pinned 
     sigma.current.on("leaveNode", () => { if (box.current) box.current.style.cursor = ""; });
     paint();
     const obs = new MutationObserver(paint);
+    // The canvas follows its container (a resized window, the chat opening, the phone breakpoint): resize, retune for the
+    // screen size, and fit again while the camera is still on its default view.
+    const narrowMq = window.matchMedia(NARROW_QUERY);
+    const retune = () => {
+      const s = sigma.current;
+      if (!s) return;
+      s.setSetting("stagePadding", stagePadding(narrowMq.matches));
+      paint();
+      s.resize();
+      s.refresh();
+    };
+    narrowMq.addEventListener?.("change", retune);
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { sigma.current?.resize(); sigma.current?.refresh(); });
+    if (box.current) ro?.observe(box.current);
+    const settle = window.setTimeout(() => { sigma.current?.resize(); sigma.current?.refresh(); }, 300);
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     mq.addEventListener("change", paint);
-    return () => { obs.disconnect(); mq.removeEventListener("change", paint); sigma.current?.kill(); sigma.current = null; };
+    return () => { ro?.disconnect(); window.clearTimeout(settle); narrowMq.removeEventListener?.("change", retune); obs.disconnect(); mq.removeEventListener("change", paint); sigma.current?.kill(); sigma.current = null; };
     // paint reads everything through refs, so the mount-time closure stays current.
   }, []);
   useEffect(paint, [view, positions, pinned]);

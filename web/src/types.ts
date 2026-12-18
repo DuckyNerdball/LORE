@@ -323,8 +323,10 @@ export interface KosyncBody { base_url?: string; username?: string; password?: s
 
 // The reader (Read mode): a book's story chapters, and one chapter as blocks in reading order (one per stored passage,
 // the overlap between passages taken off). `seq` is the raw section number a reading position and a citation carry.
-export interface ChapterRef { seq: number; number: number; heading: string | null }
-export interface MatterRef { seq: number; heading: string | null; matter: "front" | "back" }
+export interface ChapterRef { seq: number; number: number; heading: string | null; chars?: number }
+export interface MatterRef { seq: number; heading: string | null; matter: "front" | "back"; chars?: number }
+/** The book's place on the reader's KOReader sync server; `linked: false` without sync or a link. */
+export type SyncedPlace = { linked: false } | { linked: true; seq: number; frac: number; percentage: number; device: string | null; timestamp: number | null };
 export interface BookChapters { book_id: string; book_title: string | null; chapters: ChapterRef[]; matter?: MatterRef[] }
 export interface ChapterBlock { chunk_id: string; text: string; scene_break: boolean }
 // The book's own paragraphs (null when only the passages are known) and where each passage starts in them.

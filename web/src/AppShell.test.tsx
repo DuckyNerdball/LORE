@@ -18,6 +18,7 @@ vi.mock("./api", () => ({
     mcp: () => Promise.resolve({ error: { code: "x", message: "x" } }), entities: () => Promise.resolve({ entities: [] }),
     overview: () => Promise.resolve({ nodes: [], edges: [], truncated: false, depth: 0 }),
     books: () => Promise.resolve({ books: [], gemini: { used_today: 0, limit: 1, answer_reserve: 0 } }),
+    syncedPlace: () => Promise.resolve({ linked: false }),
     chapters: () => Promise.resolve({ book_id: "b1", book_title: "Scarlet", chapters: [{ seq: 1, number: 1, heading: null }], matter: [] }),
     chapter: () => Promise.resolve({ book_id: "b1", book_title: "Scarlet", seq: 1, number: 1, heading: null, prev: null, next: null,
       blocks: [{ chunk_id: "b1:1:0", text: "The game is afoot.", scene_break: false }] }),
@@ -28,8 +29,10 @@ vi.mock("./api", () => ({
     yield { type: "error", t: 0, error: { code: "interrupted", message: "" } };
   },
 }));
-Object.defineProperty(window, "matchMedia", { value: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) });
-beforeEach(() => { localStorage.clear(); asks.length = 0; Element.prototype.scrollIntoView = vi.fn(); });
+// A wide screen unless a test says otherwise (`phone`); every other query (dark mode) matches.
+let phone = false;
+Object.defineProperty(window, "matchMedia", { value: (q: string) => ({ matches: q.includes("max-width") ? phone : true, addEventListener() {}, removeEventListener() {} }) });
+beforeEach(() => { phone = false; localStorage.clear(); asks.length = 0; Element.prototype.scrollIntoView = vi.fn(); });
 
 const panes = () => document.querySelector(".panes") as HTMLElement;
 const select = (el: HTMLElement) => act(() => { document.getSelection()!.selectAllChildren(el); document.dispatchEvent(new Event("selectionchange")); });
@@ -106,4 +109,14 @@ test("What is this? asks at once, with the same context", async () => {
   await waitFor(() => expect(asks).toHaveLength(1));
   expect(asks[0].question).toBe("What is “The game is afoot.” referring to here?");
   expect(asks[0].context).toMatchObject({ quote: "The game is afoot.", book_id: "b1" });
+});
+
+test("on a phone the chat starts closed whatever the desktop saved, and what it does there is not saved", async () => {
+  localStorage.setItem("lore.chatOpen", "1");
+  phone = true;
+  render(<App />);
+  expect(panes()).toHaveClass("chat-closed");
+  await userEvent.click(screen.getAllByRole("button", { name: "Chat" })[0]);
+  expect(panes()).not.toHaveClass("chat-closed");
+  expect(localStorage.getItem("lore.chatOpen")).toBe("1");  // the desktop choice stays
 });
