@@ -688,10 +688,8 @@ a.tbtn.primary{color:var(--panel)}
 .panes.read .pane.graphpane{display:none}
 .pane.chat{order:2}
 .panes:not(.read) .pane.reader{display:none}
-.chat-close{display:none}
 @media (max-width:900px){
   .pane.chat{position:fixed;inset-block:0;right:0;width:min(100%,440px);z-index:30;min-height:0;border-radius:0;box-shadow:-8px 0 24px rgba(0,0,0,.35)}
-  .chat-close{display:inline-flex}
   .panes.read .pane.reader{height:calc(100vh - 90px)}
 }
 
@@ -733,7 +731,6 @@ a.tbtn.primary{color:var(--panel)}
 .attached-label{font-weight:600;white-space:nowrap}
 .attached q{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--f-book);font-style:italic}
 .cite.open-read{margin:4px 0 4px 0;display:inline-block;color:var(--accent)}
-@media (min-width:901px){.chat-bar:has(> .chat-close:only-child){display:none}}
 
 /* Read mode, continuous: one text, chapter after chapter. */
 .chat-fab{position:fixed;right:16px;bottom:5px;z-index:25;border:1px solid var(--accent);background:var(--accent);color:var(--panel);border-radius:999px;padding:6px 14px;font-weight:600;font-size:13px;opacity:.92;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
@@ -764,7 +761,8 @@ a.tbtn.primary{color:var(--panel)}
 .reader-text.medium{max-width:38em}
 .reader-text.wide{max-width:50em}
 .reader-text .chapter{padding-bottom:3em}
-.reader-text .chapter + .chapter{border-top:1px solid var(--line);padding-top:4em}
+.reader-text .chapter + .chapter,.reader-text .chapter-head.story-first{border-top:1px solid var(--line);padding-top:4em}
+.reader-text .chapter-head.story-first{margin-top:3em}
 .chapter-head{text-align:center;margin:0 0 2.2em}
 .chapter-head .eyebrow{display:block;font:600 .7em var(--f-ui);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:.8em}
 .chapter-head h2{font:600 1.5em/1.25 var(--f-book);margin:0}
@@ -784,7 +782,7 @@ a.tbtn.primary{color:var(--panel)}
 .pages-clip .reader-content{height:100%;max-width:none;margin:0;column-count:var(--cols);column-gap:4em;column-fill:auto}
 .pages-clip .reader-content .chapter{padding:0;border:0;break-before:column}
 .pages-clip .reader-content .chapter:first-child{break-before:auto}
-.pages-clip .reader-content .story-first{break-before:column}
+.pages-clip .reader-content .story-first{break-before:column;border:0;padding-top:0;margin-top:0}
 .pages-clip .reader-content .rblock{content-visibility:visible}
 .pages-clip .reader-content .rblock p{text-align:justify;hyphens:auto}
 .page-zone{position:absolute;top:0;bottom:0;width:12%;border:0;background:transparent;cursor:pointer;padding:0}
