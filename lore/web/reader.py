@@ -37,7 +37,8 @@ def book_title(conn: sqlite3.Connection, book_id: str) -> str | None:
     return row[0] if row else None
 
 
-def chapter_list(conn: sqlite3.Connection, book_id: str) -> tuple[list[dict], list[dict]] | None:
+def chapter_list(conn: sqlite3.Connection, book_id: str,
+                 inbox_dir: Path | None = None) -> tuple[list[dict], list[dict]] | None:
     """The book's story chapters `{seq, number, heading}` and, apart, its front
     and back matter `{seq, heading, matter}` (the ingester's classification:
     licence pages, contents, an index); None for no such book."""
@@ -48,11 +49,39 @@ def chapter_list(conn: sqlite3.Connection, book_id: str) -> tuple[list[dict], li
     seqs = {c["seq"] for c in story}
     matter = [{"seq": r.seq, "heading": r.heading, "matter": r.matter}
               for r in section_rows(conn, book_id) if r.matter != STORY and r.seq not in seqs]
-    return story, matter
+    # A leading "chapter" that is only a copyright page is front matter, whatever the
+    # classification said; the story is then numbered from its first real chapter.
+    if inbox_dir is not None and story:
+        row = conn.execute("SELECT file_path FROM books WHERE id = ?", (book_id,)).fetchone()
+        path = stored_file(inbox_dir, row[0] if row else None)
+        chapters = _chapters_of(path) if path else {}
+        while story and chapters.get(story[0]["seq"]) and matter_only([t for t, _ in chapters[story[0]["seq"]]]):
+            first = story.pop(0)
+            matter.append({"seq": first["seq"], "heading": first["heading"], "matter": "front"})
+        story = [{**c, "number": i} for i, c in enumerate(story, start=1)]
+    return story, sorted(matter, key=lambda m: m["seq"])
+
+
+def _chapters_of(path: Path) -> dict[int, list[tuple[str, bool]]]:
+    try:
+        return _epub_chapters(str(path), path.stat().st_mtime)
+    except Exception:  # noqa: BLE001 - a book that cannot be re-read is listed as classified
+        log.warning("reader: could not re-read %s", path.name, exc_info=True)
+        return {}
 
 
 _LONG = 300       # a paragraph this long is prose, not a title page or a notice
 _HEADING = 2      # the short lines kept just above the first prose: a chapter label and its title
+
+
+def matter_only(paragraphs: list[str]) -> bool:
+    """A chapter of nothing but a copyright page, a title page or a notice:
+    some paragraph is a notice (copyright, ISBN, all rights reserved...) and
+    the little prose there is amounts to under two paragraphs of narrative."""
+    if not any(_notice(t) for t in paragraphs):
+        return False
+    prose = sum(len(t) for t in paragraphs if len(t) >= _LONG and not _notice(t))
+    return prose < 2 * _LONG
 
 
 def story_start(paragraphs: list[tuple[str, bool]]) -> int:

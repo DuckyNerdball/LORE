@@ -5,7 +5,7 @@ export type Mode = "explore" | "read";
 export type FontFamily = "serif" | "sans";
 export type Width = "narrow" | "medium" | "wide";
 export type ReadMode = "scroll" | "pages";
-export interface TextSettings { size: number; family: FontFamily; width: Width; mode: ReadMode }
+export interface TextSettings { size: number; family: FontFamily; width: Width; mode: ReadMode; spread: boolean }
 export interface BookPlace { seq: number; scroll: number }
 
 export const MODE_KEY = "lore.mode";
@@ -16,7 +16,7 @@ export const PLACE_KEY = "lore.reader.places";
 export const LAST_BOOK_KEY = "lore.reader.book";
 export const SIZE_MIN = 14;
 export const SIZE_MAX = 28;
-export const DEFAULT_TEXT: TextSettings = { size: 18, family: "serif", width: "medium", mode: "scroll" };
+export const DEFAULT_TEXT: TextSettings = { size: 18, family: "serif", width: "medium", mode: "scroll", spread: false };
 
 const get = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
 const set = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not saved */ } };
@@ -44,6 +44,7 @@ export function loadText(): TextSettings {
       family: raw.family === "sans" ? "sans" : "serif",
       width: raw.width === "narrow" || raw.width === "wide" ? raw.width : "medium",
       mode: raw.mode === "pages" ? "pages" : "scroll",
+      spread: raw.spread === true,
     };
   } catch { return DEFAULT_TEXT; }
 }

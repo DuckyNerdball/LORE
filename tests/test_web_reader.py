@@ -204,3 +204,32 @@ def test_chapter_list_has_matter_apart(config):
     body = client.get("/api/books/b1/chapters").json()
     assert [c["seq"] for c in body["chapters"]] == [2]
     assert body["matter"] == [{"seq": 1, "heading": "Licence", "matter": "front"}]
+
+
+def test_matter_only_and_a_copyright_chapter_is_front_matter(tmp_path):
+    from lore.web.reader import matter_only
+    prose = "He walked on through the long grey morning, thinking of nothing at all. " * 12
+    assert matter_only(["All rights reserved.", "ISBN 0-812-31181-6", "A Tor Book"])
+    assert not matter_only(["Cover art by Someone", "A Tor Book"])          # no notice: not judged
+    assert not matter_only(["All rights reserved.", prose])                  # real prose: a chapter
+    # an EPUB whose first chapter is only a copyright page
+    from ebooklib import epub
+    from lore.ingest.chunker import chunk_book
+    from lore.ingest.epub import parse_epub
+    cfg = build_store_triple(tmp_path, books=[("b1", "Tiny")])
+    cfg.inbox_dir.mkdir(parents=True, exist_ok=True)
+    book = epub.EpubBook(); book.set_identifier("y"); book.set_title("Tiny"); book.set_language("en")
+    docs = []
+    for n, body in enumerate(["<p>Copyright © 1993 by Someone. All rights reserved.</p><p>ISBN: 0-812-31181-6</p><p>A Tor Book</p>",
+                              f"<p>{prose}</p>", f"<p>{prose}</p>"], start=1):
+        c = epub.EpubHtml(title=f"T{n}", file_name=f"c{n}.xhtml"); c.content = f"<h1>Part {n}</h1>{body}"
+        book.add_item(c); docs.append(c)
+    book.toc = docs; book.add_item(epub.EpubNcx()); book.add_item(epub.EpubNav()); book.spine = ["nav", *docs]
+    file = cfg.inbox_dir / "tiny.epub"; epub.write_epub(str(file), book)
+    chunks = chunk_book(parse_epub(file), "b1", budget_chars=400, drop_front_matter=False)
+    put_chunks(cfg, [(c.id, "b1", c.chapter_seq, c.scene_seq, c.seq, c.text) for c in chunks])
+    conn = open_db(cfg.sqlite_path)
+    conn.execute("UPDATE books SET file_path = 'x/tiny.epub'"); conn.commit(); conn.close()
+    body = TestClient(create_app(cfg), base_url="http://127.0.0.1:8766").get("/api/books/b1/chapters").json()
+    assert [(c["seq"], c["number"]) for c in body["chapters"]] == [(2, 1), (3, 2)]
+    assert [(m["seq"], m["matter"]) for m in body["matter"]] == [(1, "front")]

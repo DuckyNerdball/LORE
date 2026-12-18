@@ -1451,7 +1451,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     def book_chapters(book_id: str, config: LoreConfig = Depends(user_config)):
         conn = open_db(config.sqlite_path)
         try:
-            listed = reader.chapter_list(conn, book_id)
+            listed = reader.chapter_list(conn, book_id, config.inbox_dir)
             title = reader.book_title(conn, book_id)
         finally:
             conn.close()

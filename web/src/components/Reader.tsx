@@ -20,6 +20,8 @@ const FLASH_MS = 2600;
 const COLUMN_EM: Record<Width, [number, number]> = { narrow: [30, 24], medium: [38, 30], wide: [46, 36] };
 const MAX_WINDOW = 5;          // chapters kept in the page at once; far ones are unloaded
 const NEAR = 1500;             // pixels from an end at which the next chapter is fetched (scroll)
+const WHEEL_LOCK_MS = 450;     // after a wheel turn, no other turn for this long
+const WHEEL_QUIET_MS = 180;    // ...and until the wheel has been still this long (trackpad momentum)
 const HIDE_AFTER = 24;         // pixels scrolled before the top bar gets out of the way
 
 const entriesOf = (chapters: ChapterRef[], matter: MatterRef[] = []): Entry[] =>
@@ -114,6 +116,8 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   const [pick, setPick] = useState<Pick | null>(null);
   const [cols, setCols] = useState(1);
   const [nonce, setNonce] = useState(0);
+  // Two-page spread: chapters (by seq) that get a blank column before them so they begin on a new spread.
+  const [spacers, setSpacers] = useState<number[]>([]);
   const root = useRef<HTMLElement>(null);
   const pickSource = useRef<"selection" | "click">("selection");
   const pending = useRef<Pending | null>(null);
@@ -162,7 +166,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   useEffect(() => {
     if (!bookId) return;
     let live = true;
-    setOrder(null); setView(null);
+    setOrder(null); setView(null); setSpacers([]);
     api.chapters(bookId).then((r) => {
       if (!live) return;
       const list = isError(r) ? [] : entriesOf(r.chapters, r.matter);
@@ -171,8 +175,9 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
       firstTarget.current = null;
       const place = loadPlace(bookId);
       const first = list.find((e) => e.kind === "story") ?? list[0];
+      const onFront = place ? list.find((e) => e.seq === place.seq)?.kind === "front" : false;
       const start: Pending | null = t && t.bookId === bookId && list.some((e) => e.seq === t.seq) ? { seq: t.seq, chunkId: t.chunkId }
-        : place && list.some((e) => e.seq === place.seq) ? { seq: place.seq, frac: place.scroll }
+        : place && !onFront && list.some((e) => e.seq === place.seq) ? { seq: place.seq, frac: place.scroll }
         : first ? { seq: first.seq, story: true } : null;
       startAt.current = start;
     });
@@ -259,6 +264,13 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
         const at = ch?.anchors?.find((a) => a.chunk_id === p.chunkId);
         el = at && ch?.paragraphs ? sec.querySelector(`[data-p="${at.paragraph}"]`) : sec.querySelector(`[data-chunk-id="${p.chunkId}"]`);
       } else if (p.story && (ch?.story_start ?? 0) > 0) el = sec.querySelector(`[data-p="${ch!.story_start}"]`);
+      // A saved place inside the front matter moves to where the story starts (stored again as the view settles).
+      const storyEl = ch && (ch.story_start ?? 0) > 0 ? sec.querySelector<HTMLElement>(`[data-p="${ch.story_start}"]`) : null;
+      if (!el && storyEl && p.frac !== undefined && !p.chunkId) {
+        const sr = sec.getBoundingClientRect(), er = storyEl.getBoundingClientRect();
+        const at = pages ? (er.left - sr.left) / Math.max(1, sr.width) : (er.top - sr.top) / Math.max(1, sr.height);
+        if (p.frac < at) { el = storyEl; p.story = true; }
+      }
       const r = (el ?? sec).getBoundingClientRect();
       if (pages) {
         const step = stepOf(host);
@@ -285,9 +297,21 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
         if (pages) host.scrollLeft += (r.left - hr.left) - a.pos; else host.scrollTop += (r.top - hr.top) - a.pos;
       }
     }
+    // Two-page spread: a chapter that would begin in the right-hand column gets a blank one before it.
+    if (pages && cols === 2) {
+      const gap = parseFloat(getComputedStyle(host.firstElementChild ?? host).columnGap) || 0;
+      const colStep = (host.clientWidth + gap) / 2;
+      const content = host.firstElementChild as HTMLElement | null;
+      const secs = Array.from(host.querySelectorAll<HTMLElement>("[data-seq]"));
+      if (content) {
+        const base = content.getBoundingClientRect().left;
+        const bad = secs.slice(1).find((s) => Math.round((s.getBoundingClientRect().left - base) / colStep) % 2 === 1 && !spacers.includes(Number(s.dataset.seq)));
+        if (bad) { setSpacers((cur) => [...cur, Number(bad.dataset.seq)]); return; }
+      }
+    }
     refresh();
     void check();
-  }, [range, nonce, text.size, text.family, text.width, text.mode, cols]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [range, nonce, text.size, text.family, text.width, text.mode, text.spread, cols, spacers]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pages: one column or two, by the room there is.
   useEffect(() => {
@@ -295,12 +319,12 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     const host = root.current?.querySelector<HTMLElement>(".pages-wrap");
     if (!host) return;
     const ro = new ResizeObserver(() => {
-      const next = host.clientWidth - 128 >= (2 * COLUMN_EM[text.width][1] + 4) * text.size ? 2 : 1;
+      const next = text.spread && host.clientWidth - 128 >= (2 * COLUMN_EM[text.width][1] + 4) * text.size ? 2 : 1;
       setCols((c) => { if (c !== next && viewRef.current) pending.current = { seq: viewRef.current.seq, frac: viewRef.current.frac }; return next; });
     });
     ro.observe(host);
     return () => ro.disconnect();
-  }, [pages, range, text.width, text.size]);
+  }, [pages, range, text.width, text.size, text.spread]);
 
   const turn = useCallback((dir: 1 | -1) => {
     const clip = hostOf(root.current, true);
@@ -325,6 +349,25 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [pages, turn]);
+
+  // The wheel or a trackpad turns the page: one flick, one page (the momentum that follows is ignored).
+  useEffect(() => {
+    if (!pages || !range) return;
+    const el = root.current?.querySelector<HTMLElement>(".pages-wrap");
+    if (!el) return;
+    let lock = 0;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (Math.abs(d) < 4) return;
+      const now = Date.now();
+      if (now < lock) { lock = Math.max(lock, now + WHEEL_QUIET_MS); return; }
+      lock = now + WHEEL_LOCK_MS;
+      turn(d > 0 ? 1 : -1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [pages, range !== null, turn]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const raf = useRef(0);
   const onScroll = () => {
@@ -421,7 +464,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   const content = (
     <div className={`reader-content reader-text ${text.family} ${text.width}${pages ? " paged" : ""}`} style={{ fontSize: text.size, ["--cols" as string]: pages ? cols : 1 }}
       onClick={onContentClick}>
-      {chapters.map((c) => <ChapterSection key={c.seq} chapter={c} />)}
+      {chapters.map((c) => <ChapterSection key={c.seq} chapter={c} pad={cols === 2 && pages && spacers.includes(c.seq)} />)}
     </div>
   );
   return (
@@ -474,7 +517,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
             <div className="reader-scroll" onScroll={onScroll} tabIndex={0} aria-label={READER.region}>{content}</div>
           ))}
           {here && here.number ? <PositionPrompt chapter={here} worlds={worlds} onMoved={onPositionChange} /> : null}
-          <div className="reader-status" aria-hidden="true">{statusText}</div>
+          <div className="reader-foot" aria-hidden="true"><span className="reader-status">{statusText}</span></div>
         </div>
       </div>
       <SelectionPopover pick={pick} onAsk={(p) => onAsk(selection(p))} onWhat={(p) => onWhat(selection(p))} onDismiss={dismiss} />
@@ -494,19 +537,38 @@ const Para = memo(function Para({ k, text, p, chunkId, brk, first }: { k: string
 });
 
 /** A chapter with its heading, as it sits in the continuous text. */
-const ChapterSection = memo(function ChapterSection({ chapter: c }: { chapter: ChapterText }) {
+const ChapterSection = memo(function ChapterSection({ chapter: c, pad = false }: { chapter: ChapterText; pad?: boolean }) {
   const paras = useMemo(() => c.paragraphs
     ? c.paragraphs.map((p, i) => ({ text: p.text, brk: p.scene_break, chunk: chunkOfParagraph(c, i) }))
     : c.blocks.map((b) => ({ text: b.text, brk: b.scene_break, chunk: b.chunk_id })), [c]);
+  // A chapter that opens with a copyright page: the front matter first, then the chapter (its label and title, the
+  // short line the story starts with) where the story begins.
+  const k = c.paragraphs && (c.story_start ?? 0) > 0 ? c.story_start! : 0;
+  const title = k > 0 ? paras[k].text : c.heading;
+  const head = (
+    <div className={k > 0 ? "chapter-head story-first" : "chapter-head"} {...(k > 0 ? { "data-p": k, "data-key": `${c.seq}:${k}` } : {})}>
+      {c.number ? <span className="eyebrow">{READER.chapterEyebrow(c.number)}</span> : null}
+      {title && <h2>{title}</h2>}
+      <span className="orn" aria-hidden="true">{"\u2766"}</span>
+    </div>
+  );
+  const row = (p: { text: string; brk: boolean; chunk?: string }, i: number) =>
+    <Para key={i} k={`${c.seq}:${i}`} p={i} text={p.text} chunkId={p.chunk} brk={p.brk} />;
   return (
-    <section className="chapter" data-seq={c.seq} data-number={c.number ?? undefined} aria-label={READER.chapterTitle(c.number, c.heading)}>
-      <div className="chapter-head">
-        {c.number ? <span className="eyebrow">{READER.chapterEyebrow(c.number)}</span> : null}
-        {c.heading && <h2>{c.heading}</h2>}
-        <span className="orn" aria-hidden="true">{"\u2766"}</span>
-      </div>
-      {paras.map((p, i) => <Para key={i} k={`${c.seq}:${i}`} p={i} text={p.text} chunkId={p.chunk} brk={p.brk} first={i === c.story_start && i > 0} />)}
-    </section>
+    <>
+      {pad && <div className="col-spacer" aria-hidden="true" />}
+      <section className="chapter" data-seq={c.seq} data-number={c.number ?? undefined} aria-label={READER.chapterTitle(c.number, c.heading)}>
+        {k > 0 ? (<>
+          <div className="chapter-head front"><span className="eyebrow">{READER.frontMatterEyebrow}</span></div>
+          {paras.slice(0, k).map(row)}
+          {head}
+          {paras.slice(k + 1).map((p, i) => row(p, k + 1 + i))}
+        </>) : (<>
+          {head}
+          {paras.map(row)}
+        </>)}
+      </section>
+    </>
   );
 });
 
@@ -529,6 +591,7 @@ function TextSettingsPanel({ text, onChange, onClose }: { text: TextSettings; on
         {modes.map((m) => <label key={m}><input type="radio" name="reader-mode" checked={text.mode === m} onChange={() => onChange({ mode: m })} />{READER[m]}</label>)}
       </fieldset>
       {text.mode === "pages" && <p className="aa-hint">{READER.pagesHint}</p>}
+      {text.mode === "pages" && <label className="aa-check"><input type="checkbox" checked={text.spread} onChange={(e) => onChange({ spread: e.target.checked })} />{READER.spread}</label>}
       <label>{READER.fontSize}
         <input type="range" min={SIZE_MIN} max={SIZE_MAX} step={1} value={text.size} aria-valuetext={`${text.size} px`}
           onChange={(e) => onChange({ size: Number(e.target.value) })} />

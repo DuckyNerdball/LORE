@@ -195,7 +195,7 @@ function ReadingApp({ me }: { me: Me | null }) {
           section={reading.run === ask.run ? reading.index : null} />
         {mode === "read" && <Reader books={books} worlds={worlds ?? []} target={readerTarget} onAsk={askAbout} onWhat={whatIsThis} onPositionChange={positionChanged} onChrome={setBarHidden} onBook={setReadBook} />}
       </div>
-      {mode === "read" && !chatOpen && <button className="chat-fab" type="button" aria-keyshortcuts="Control+\ Meta+\" onClick={() => { setChat(true); focusAsk(); }}>{READER.openChat}</button>}
+      {mode === "read" && !chatOpen && <button className="chat-fab" type="button" aria-label={READER.openChat} aria-keyshortcuts="Control+\ Meta+\" onClick={() => { setChat(true); focusAsk(); }}>{READER.openChatShort}</button>}
       </ReaderLinkContext.Provider>
       {quickOpen && <QuickSwitcher items={ask.history} onReplay={ask.replay} onAsk={(q) => ask.ask(q)} onClose={closeQuick} />}
     </div>

@@ -265,3 +265,60 @@ test("the spoiler pill names the book being read", () => {
   expect(bookLabel(b)).toContain("Scarlet");
   expect(bookLabel({ ...b, state: "finished" })).toContain("Finished");
 });
+
+describe("Pages: wheel, spread, front matter", () => {
+  beforeEach(() => {
+    localStorage.setItem(TEXT_KEY, JSON.stringify({ size: 18, family: "serif", width: "medium", mode: "pages" }));
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(5000);
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const clip = () => document.querySelector(".pages-clip") as HTMLElement;
+
+  it("one flick of the wheel turns one page, and trackpad momentum does not skip more", async () => {
+    let now = 10_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    open();
+    await screen.findByText("First block of 1.");
+    clip().scrollLeft = 0;
+    const wrap = document.querySelector(".pages-wrap") as HTMLElement;
+    fireEvent.wheel(wrap, { deltaY: 120 });
+    expect(clip().scrollLeft).toBe(1000);
+    for (const dt of [30, 60, 100, 140, 180, 220, 260]) { now += 40; fireEvent.wheel(wrap, { deltaY: 40 }); void dt; }
+    expect(clip().scrollLeft).toBe(1000);          // momentum ignored
+    now += 1000;
+    fireEvent.wheel(wrap, { deltaY: -120 });
+    expect(clip().scrollLeft).toBe(0);              // a new flick, the other way
+  });
+
+  it("the two-page spread is off by default and opt-in in Aa", async () => {
+    open();
+    await screen.findByText("First block of 1.");
+    await userEvent.click(screen.getByRole("button", { name: "Text settings" }));
+    const box = screen.getByRole("checkbox", { name: "Two-page spread (wide screens)" });
+    expect(box).not.toBeChecked();
+    expect(loadText().spread).toBe(false);
+    await userEvent.click(box);
+    expect(loadText().spread).toBe(true);
+  });
+
+  it("a chapter that opens with a copyright page shows front matter, then its chapter heading where the story starts", async () => {
+    chapter.mockImplementation((_b: string, s: number) => Promise.resolve({ ...text(s), story_start: 2, heading: "The Eye of the World",
+      paragraphs: [{ text: "All rights reserved.", scene_break: false }, { text: "A Tor Book", scene_break: false }, { text: "PROLOGUE", scene_break: false }, { text: "The palace shook.", scene_break: false }],
+      anchors: [{ chunk_id: `b1:${s}:0`, paragraph: 0, offset: 0 }] }));
+    open();
+    expect(await screen.findAllByText("Front matter")).not.toHaveLength(0);
+    const h = (await screen.findAllByRole("heading", { name: "PROLOGUE" }))[0];
+    expect(h.closest(".chapter-head")).toHaveClass("story-first");
+    expect(screen.queryByRole("heading", { name: "The Eye of the World" })).toBeNull();
+  });
+
+  it("a saved place on front matter moves to the story start", async () => {
+    chapters.mockResolvedValue({ ...toc, chapters: [{ seq: 2, number: 1, heading: "One" }], matter: [{ seq: 1, heading: "Copyright", matter: "front" }] });
+    localStorage.setItem("lore.reader.places", JSON.stringify({ b1: { seq: 1, scroll: 0.5 } }));
+    localStorage.setItem("lore.reader.book", "b1");
+    open();
+    await screen.findByText("First block of 2.");
+    expect(chapter.mock.calls[0]).toEqual(["b1", 2]);
+  });
+});

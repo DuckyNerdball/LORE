@@ -49,7 +49,7 @@ test("the mode switch swaps the graph view for the reader and is remembered", as
 test("the chat collapses with the button or Ctrl+\\, and stays that way", async () => {
   const { unmount } = render(<App />);
   expect(panes()).not.toHaveClass("chat-closed");
-  await userEvent.click(screen.getByRole("button", { name: "Chat" }));
+  await userEvent.click(screen.getAllByRole("button", { name: "Chat" })[0]);
   expect(panes()).toHaveClass("chat-closed");
   await userEvent.keyboard("{Control>}\\{/Control}");
   expect(panes()).not.toHaveClass("chat-closed");

@@ -28,30 +28,38 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
   const multi = isMulti();
   const [adding, setAdding] = useState(false);
   const [library, setLibrary] = useState(false);
+  // Narrow screens: the tools fold into a menu under the bar.
+  const [menu, setMenu] = useState(false);
   // The book the Library opens at (just uploaded): it is scrolled to and watched until its processing shows.
   const [focusBook, setFocusBook] = useState<string | null>(null);
   const [quota, setQuota] = useState<Quota | null>(null);
   useEffect(() => { api.quota().then((q) => { if (!isError(q)) setQuota(q); }); }, [refreshKey]);
   return (
-    <header>
+    <header className={menu ? "menu-open" : undefined}>
       {onToggleHistory && (
-        <button className="tbtn" type="button" aria-expanded={historyOpen} aria-controls="history-panel" title={HISTORY.toggleLabel(historyOpen)} onClick={onToggleHistory}>{HISTORY.open}</button>
+        <button className="tbtn hist-btn" type="button" aria-label={HISTORY.open} aria-expanded={historyOpen} aria-controls="history-panel" title={HISTORY.toggleLabel(historyOpen)} onClick={onToggleHistory}>
+          <span className="lbl">{HISTORY.open}</span><span className="ico" aria-hidden="true">{"\u2630"}</span>
+        </button>
       )}
       <span className="mark"><LoreMark />LORE<small>Reader</small></span>
       {mode && onMode && <ModeSwitch mode={mode} onChange={onMode} />}
       <span className="spacer" />
-      <div className="tools">
+      {onToggleChat && (
+        <button className="tbtn chat-m" type="button" aria-pressed={chatOpen} title={SHELL.chatToggleHint(Boolean(chatOpen))} onClick={onToggleChat}>{SHELL.chat}</button>
+      )}
+      <button className="tbtn menu-m" type="button" aria-label={SHELL.menu} aria-expanded={menu} aria-controls="top-tools" onClick={() => setMenu((o) => !o)}>{"\u22ef"}</button>
+      <div className="tools" id="top-tools" onClickCapture={(e) => { if ((e.target as HTMLElement).closest(".closes-menu")) setMenu(false); }}>
         <WorldSelector worlds={worlds} world={world} onChange={onWorldChange} />
         <ReadingProgress focusBook={readBook} world={world} worlds={worlds} refreshKey={libraryKey} onChange={onPositionChange} onLimited={onLimited} />
         <BooksDropdown books={books} hiddenBooks={hiddenBooks} onChange={onBooksChange} onOpenLibrary={() => setLibrary(true)} />
-        <button className="tbtn" type="button" onClick={() => { setFocusBook(null); setLibrary(true); }}>{LIBRARY.open}</button>
-        <button className="tbtn primary" type="button" onClick={() => setAdding(true)}>+ Add book</button>
+        <button className="tbtn closes-menu" type="button" onClick={() => { setFocusBook(null); setLibrary(true); }}>{LIBRARY.open}</button>
+        <button className="tbtn primary closes-menu" type="button" onClick={() => setAdding(true)}>+ Add book</button>
         {onToggleChat && (
-          <button className="tbtn" type="button" aria-pressed={chatOpen} aria-keyshortcuts="Control+\ Meta+\" title={SHELL.chatToggleHint(Boolean(chatOpen))}
+          <button className="tbtn chat-d" type="button" aria-pressed={chatOpen} aria-keyshortcuts="Control+\ Meta+\" title={SHELL.chatToggleHint(Boolean(chatOpen))}
             onClick={onToggleChat}>{SHELL.chat}</button>
         )}
         <QuotaChip quota={quota} showInternals={showInternals} />
-        <button id={SETTINGS_BUTTON_ID} className="tbtn icon" type="button" aria-label={SETTINGS.open} aria-haspopup="dialog"
+        <button id={SETTINGS_BUTTON_ID} className="tbtn icon closes-menu" type="button" aria-label={SETTINGS.open} aria-haspopup="dialog"
           onClick={() => openSettings()}>⚙</button>
         {multi && <AccountMenu me={me?.user ?? null} />}
       </div>

@@ -747,7 +747,7 @@ a.tbtn.primary{color:var(--panel)}
 .panes.read,.panes.read.chat-closed{grid-template-columns:1fr}
 .panes.read .chat-close{display:inline-flex}
 .panes.read .chat-bar:has(> .chat-close:only-child){display:flex}
-.chat-fab{position:fixed;right:20px;bottom:20px;z-index:25;border:1px solid var(--accent);background:var(--accent);color:var(--panel);border-radius:999px;padding:10px 18px;font-weight:600;font-size:14px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.chat-fab{position:fixed;right:16px;bottom:5px;z-index:25;border:1px solid var(--accent);background:var(--accent);color:var(--panel);border-radius:999px;padding:6px 14px;font-weight:600;font-size:13px;opacity:.92;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .chat-fab:hover{filter:brightness(1.08)}
 .app.reading{grid-template-rows:1fr;gap:0;position:relative;padding-block:0}
 .app.reading > header{position:fixed;top:0;left:0;right:0;z-index:28;background:var(--bg);padding:10px 16px;box-shadow:0 2px 10px rgba(0,0,0,.18);transition:transform .22s ease}
@@ -763,8 +763,11 @@ a.tbtn.primary{color:var(--panel)}
 .reader-progress span{display:block;height:100%;background:var(--accent);transition:width .2s}
 .reader-stage{flex:1;min-width:0;min-height:0;position:relative;display:flex;flex-direction:column}
 .reader-scroll{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;padding:40px clamp(20px,6vw,96px) 30vh;outline:none}
-.reader-status{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;font:12px var(--f-ui);color:var(--muted);pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 12px;white-space:nowrap}
-.reader-status:empty{display:none}
+.reader-foot{flex:none;height:44px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.reader-status{font:12px var(--f-ui);color:var(--muted);white-space:nowrap}
+.col-spacer{break-before:column;height:1px}
+.aa-check{flex-direction:row!important;align-items:center;gap:6px!important}
+.chapter-head.front{margin-bottom:1em}
 .reader-text{margin-inline:auto;line-height:1.75;color:var(--ink)}
 .reader-text.serif{font-family:var(--f-book)}
 .reader-text.sans{font-family:var(--f-ui)}
@@ -787,7 +790,7 @@ a.tbtn.primary{color:var(--panel)}
 .reader-toc h3{margin:12px 14px 4px;font:600 11px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .aa-hint{margin:0;font-size:12px;color:var(--muted)}
 /* Pages */
-.pages-wrap{position:relative;flex:1;min-height:0;display:flex;justify-content:center;padding:28px clamp(16px,4vw,64px) 34px}
+.pages-wrap{position:relative;flex:1;min-height:0;display:flex;justify-content:center;padding:24px clamp(16px,4vw,64px) 8px}
 .pages-clip{height:100%;width:100%;max-width:calc(var(--cols,1)*var(--colw) + (var(--cols,1) - 1)*4em);overflow:hidden;outline:none}
 .pages-clip .reader-content{height:100%;max-width:none;margin:0;column-count:var(--cols);column-gap:4em;column-fill:auto}
 .pages-clip .reader-content .chapter{padding:0;border:0;break-before:column}
@@ -803,13 +806,53 @@ a.tbtn.primary{color:var(--panel)}
 .position-prompt{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:5;max-width:min(94%,520px);margin:0;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 @media (max-width:900px){
   .app.reading{padding-inline:0}
-  .app.reading > header{padding:8px 12px;flex-wrap:nowrap;overflow-x:auto;gap:10px}
-  .app.reading > header .tools{flex-wrap:nowrap;flex:none}
+  .app.reading > header{padding:8px 12px;gap:8px}
   .app.reading > header .spacer,.app.reading > header .mark small{display:none}
-  .reader-status{left:16px;transform:none;bottom:14px}
+  .reader-foot{justify-content:flex-start;padding-left:16px}
   .app.reading:not(.bar-hidden) .pane.reader{padding-top:56px}
   .panes.read .pane.reader{height:calc(100vh - 8px)}
   .reader-scroll{padding:28px 18px 30vh}
   .pages-wrap{padding:20px 18px 30px}
   .page-zone{width:22%}
+}
+
+/* Phone: a compact bar with a menu, 44px targets, full-width sheets. Desktop is untouched. */
+.hist-btn .ico,.chat-m,.menu-m{display:none}
+@media (max-width:640px){
+  .app{padding-inline:10px}
+  header{flex-wrap:nowrap;gap:8px;padding-block:8px 0}
+  .hist-btn .lbl{display:none}
+  .hist-btn .ico{display:inline;font-size:18px}
+  header .mark{font-size:0}
+  header .mark-icon{margin-right:0}
+  header .mark small{display:none}
+  .chat-m,.menu-m{display:inline-flex}
+  .chat-d{display:none}
+  .tools{display:none}
+  header.menu-open .tools{display:flex;position:fixed;top:60px;left:10px;right:10px;z-index:50;flex-direction:column;align-items:stretch;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 12px 40px rgb(0 0 0 / .35);max-height:calc(100dvh - 76px);overflow-y:auto}
+  .tools > *,.tools .wsel select{max-width:none;width:100%}
+  .tools .tbtn,.tools .wsel select{justify-content:center}
+  .tools .menu:not(.pos-menu){position:static;width:auto;max-height:50vh;overflow:auto;box-shadow:none}
+  .mode-switch button{padding:6px 12px}
+  .legend{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .legend span,.legend .wlegend{flex:none}
+  .chat-bar{gap:8px}
+  /* 44px targets (inline citations and chips get an invisible larger hit area instead) */
+  button:not(.cite):not(.linkbtn):not(.sent):not(.page-zone):not(.sel-pop button),select,summary,
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]){min-height:44px}
+  .tbtn.icon,.tbtn.avatar{min-width:44px}
+  .cite{position:relative}
+  .cite::after{content:"";position:absolute;inset:-12px -4px}
+  .app.reading > header{overflow:visible}
+  .hist-btn,.menu-m,.chat-m{min-width:44px;justify-content:center}
+  .pane.graphpane{height:calc(100dvh - 84px)}
+  .reader-bar select{min-width:0;flex:1}
+  .app.reading:not(.bar-hidden) .pane.reader{padding-top:62px}
+}
+@media (max-width:640px){
+  /* Entity / edge / path cards become full-screen sheets over the graph. */
+  .side-card{position:fixed;inset:0;z-index:60;border-radius:0;border:0;padding:56px 16px 24px;overflow-y:auto;box-shadow:none}
+  .side-card .close{top:6px;right:6px;width:44px;height:44px;font-size:24px}
+  .side-card .btn{min-height:44px;padding:8px 14px}
+  .side-card .tabs{gap:6px}
 }
