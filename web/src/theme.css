@@ -372,10 +372,6 @@ details.evidence{margin-top:8px;border-top:1px solid var(--line);padding-top:6px
 .hist-confirm{display:flex;flex-direction:column;gap:6px}
 .hist-confirm p{margin:0;font-size:12px;color:var(--warn)}
 .tbtn.danger{border-color:var(--danger);color:var(--danger)}
-.hist-backdrop{position:fixed;inset:0;z-index:45;background:rgb(10 16 22 / .45);display:flex}
-@keyframes hist-in{from{transform:translateX(-24px);opacity:0}to{transform:none;opacity:1}}
-.hist.drawer{width:min(340px,88vw);height:100%;border-radius:0 12px 12px 0;box-shadow:0 10px 30px rgb(0 0 0 / .3);animation:hist-in .18s ease-out}
-@media (prefers-reduced-motion:reduce){.hist.drawer{animation:none}}
 
 .hist-deep{display:inline-flex;color:var(--accent)}
 .hist-deep svg{width:13px;height:13px}
@@ -761,8 +757,6 @@ a.tbtn.primary{color:var(--panel)}
 .reader-text.medium{max-width:38em}
 .reader-text.wide{max-width:50em}
 .reader-text .chapter{padding-bottom:3em}
-.reader-text .chapter + .chapter,.reader-text .chapter-head.story-first{border-top:1px solid var(--line);padding-top:4em}
-.reader-text .chapter-head.story-first{margin-top:3em}
 .chapter-head{text-align:center;margin:0 0 2.2em}
 .chapter-head .eyebrow{display:block;font:600 .7em var(--f-ui);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:.8em}
 .chapter-head h2{font:600 1.5em/1.25 var(--f-book);margin:0}
@@ -803,12 +797,10 @@ a.tbtn.primary{color:var(--panel)}
 }
 
 /* Phone: a compact bar with a menu, 44px targets, full-width sheets. Desktop is untouched. */
-.hist-btn .ico,.chat-m,.menu-m{display:none}
+.chat-m,.menu-m{display:none}
 @media (max-width:640px){
   .app{padding-inline:10px}
   header{flex-wrap:nowrap;gap:8px;padding:8px 10px;margin-inline:-10px}
-  .hist-btn .lbl{display:none}
-  .hist-btn .ico{display:inline;font-size:18px}
   header .mark{font-size:0}
   header .mark-icon{margin-right:0}
   header .mark small{display:none}
@@ -830,7 +822,7 @@ a.tbtn.primary{color:var(--panel)}
   .cite{position:relative}
   .cite::after{content:"";position:absolute;inset:-12px -4px}
   .app.reading > header{overflow:visible}
-  .hist-btn,.menu-m,.chat-m{min-width:44px;justify-content:center}
+  .menu-m,.chat-m{min-width:44px;justify-content:center}
   .pane.graphpane{height:calc(100dvh - 84px)}
   .reader-bar select{min-width:0;flex:1}
   .app.reading:not(.bar-hidden) .pane.reader{padding-top:62px}
@@ -870,7 +862,6 @@ a.tbtn.primary{color:var(--panel)}
   header{position:relative;z-index:40}
   .pane.chat{top:64px;left:0;width:auto;max-width:100vw;border-width:1px 0 0}
   .app.bar-hidden .pane.chat{top:0}
-  .hist.drawer{width:100vw;max-width:100vw;border-radius:0}
   .pane.chat,.pane.chat *{min-width:0}
   .pane.chat{overflow-x:hidden}
   .chat-bar,.ask-row,.ask-opts,.deep-row,.examples,.ask-box form{flex-wrap:wrap}
@@ -889,3 +880,10 @@ a.tbtn.primary{color:var(--panel)}
 @media (max-width:360px){header .mark{display:none}}
 /* In Read the top bar floats over the page: the docked chat starts below it, as the reader does. */
 @media (min-width:901px){.app.reading:not(.bar-hidden) .pane.chat{margin-top:60px}}
+
+/* Scroll: every chapter start (the heading block, wherever it falls in the file) is the same break: a screenful of
+   space, a rule, then the label and title. Only the very first thing in the window has nothing before it. */
+.reader-scroll .chapter-head:not(.front){margin-top:40vh;padding-top:2.5em;border-top:1px solid var(--line)}
+.reader-scroll .chapter:first-child > .chapter-head:first-child{margin-top:0;padding-top:0;border-top:0}
+.pane.chat .hist{flex:1;border:0;border-radius:0;background:transparent}
+.hist-head{gap:12px;justify-content:flex-start}

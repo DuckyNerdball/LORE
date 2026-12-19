@@ -311,6 +311,9 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
         if (bad) { setSpacers((cur) => [...cur, Number(bad.dataset.seq)]); return; }
       }
     }
+    // A spread always shows an even column and the one after it: a blank column added before a chapter above must not
+    // leave the view half a spread out.
+    if (pages && cols === 2) { const step = stepOf(host); host.scrollLeft = Math.round(host.scrollLeft / step) * step; }
     refresh();
     void check();
   }, [range, nonce, text.size, text.family, text.width, text.mode, text.spread, cols, spacers]);  // eslint-disable-line react-hooks/exhaustive-deps

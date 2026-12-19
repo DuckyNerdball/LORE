@@ -35,43 +35,41 @@ beforeEach(() => {
   localStorage.setItem("lore-world-v1", "1");
 });
 
-const openHistory = async () => { await userEvent.click(await screen.findByRole("button", { name: HISTORY.open })); await screen.findByRole("dialog", { name: HISTORY.title }); };
+const history = () => screen.queryByRole("region", { name: HISTORY.title });
+const openHistory = async () => { await userEvent.click(await screen.findByRole("button", { name: HISTORY.open })); await screen.findByRole("region", { name: HISTORY.title }); };
 
-test("history is closed at first and opens as an overlay drawer; the layout never changes", async () => {
+test("history is a view inside the chat panel, closed at first; the layout never changes", async () => {
   render(<App />);
   await screen.findByPlaceholderText(UI.askPlaceholder);
-  expect(screen.queryByRole("dialog", { name: HISTORY.title })).toBeNull();
+  expect(history()).toBeNull();
+  expect(screen.getAllByRole("button", { name: HISTORY.open })).toHaveLength(1);  // the chat panel's; the top bar has none
   const app = document.querySelector(".app")!, panes = document.querySelector(".panes")!;
   const before = [app.className, panes.className];
   await openHistory();
   expect([app.className, panes.className]).toEqual(before);
-  expect(panes.className).toBe("panes");
-  expect(document.querySelector(".hist-backdrop")!.parentElement).toBe(panes);
-  expect(screen.getByRole("button", { name: HISTORY.open })).toHaveAttribute("aria-expanded", "true");
+  expect(history()!.closest(".pane.chat")).not.toBeNull();
+  expect(screen.queryByPlaceholderText(UI.askPlaceholder)).toBeNull();
+  expect(screen.getByRole("button", { name: HISTORY.open })).toHaveAttribute("aria-pressed", "true");
   expect(localStorage.getItem("lore-history-open-v1")).toBeNull();
 });
 
-test("Escape closes the drawer and focus goes back to the History button", async () => {
+test("Back and Escape return to the conversation, with the ask box ready", async () => {
   render(<App />);
-  await screen.findByPlaceholderText(UI.askPlaceholder);
-  const button = screen.getByRole("button", { name: HISTORY.open });
-  button.focus();
-  await userEvent.click(button);
-  const drawer = await screen.findByRole("dialog", { name: HISTORY.title });
-  expect(within(drawer).getByRole("button", { name: "Who is Yan?" })).toBeInTheDocument();
+  await openHistory();
+  expect(within(history()!).getByRole("button", { name: "Who is Yan?" })).toBeInTheDocument();
+  await userEvent.click(within(history()!).getByRole("button", { name: new RegExp(HISTORY.back) }));
+  expect(history()).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: HISTORY.open }));
   await userEvent.keyboard("{Escape}");
-  expect(screen.queryByRole("dialog", { name: HISTORY.title })).toBeNull();
-  expect(button).toHaveFocus();
+  expect(history()).toBeNull();
+  await waitFor(() => expect(screen.getByPlaceholderText(UI.askPlaceholder)).toHaveFocus());
 });
 
-test("a click outside closes the drawer; picking an entry closes it too", async () => {
+test("picking an entry shows it in the chat", async () => {
   render(<App />);
   await openHistory();
-  await userEvent.click(document.querySelector(".hist-backdrop")!);
-  expect(screen.queryByRole("dialog", { name: HISTORY.title })).toBeNull();
-  await openHistory();
   await userEvent.click(screen.getByRole("button", { name: "Where is the marsh?" }));
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: HISTORY.title })).toBeNull());
+  await waitFor(() => expect(history()).toBeNull());
 });
 
 test("the header button that manages books reads Books", async () => {
@@ -137,8 +135,8 @@ test("New chat clears the answer, returns the graph to the library and focuses t
   expect(await screen.findByRole("group", { name: "Graph view" })).toBeInTheDocument();
   await openHistory(); // an answer: the This answer | Library toggle
   expect(screen.queryByText(UI.emptyIntro)).toBeNull();
-  // The drawer's own New chat (the thread bar has one too).
-  const drawer = screen.getByRole("dialog", { name: HISTORY.title });
+  // The history view's own New chat (the thread bar has one too).
+  const drawer = screen.getByRole("region", { name: HISTORY.title });
   await userEvent.click(within(drawer).getByRole("button", { name: HISTORY.newQuestion }));
   expect(await screen.findByText(UI.emptyIntro)).toBeInTheDocument();
   expect(screen.queryByRole("group", { name: "Graph view" })).toBeNull(); // nothing asked: the library alone

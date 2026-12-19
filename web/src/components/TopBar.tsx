@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, isError } from "../api";
-import { HISTORY, LIBRARY, SHELL } from "../messages";
+import { LIBRARY, SHELL } from "../messages";
 import { ModeSwitch } from "./ModeSwitch";
 import type { Mode } from "../readerStore";
 import type { Book, Quota, World } from "../types";
@@ -18,12 +18,12 @@ import { isMulti } from "../routing";
 import { openSettings } from "../settings";
 import type { Depth, Me } from "../types";
 
-export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refreshKey, worlds = [], world = "all", onWorldChange = () => {}, onLibraryChange, onPositionChange, onLimited, libraryKey = 0, historyOpen = false, onToggleHistory,
+export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refreshKey, worlds = [], world = "all", onWorldChange = () => {}, onLibraryChange, onPositionChange, onLimited, libraryKey = 0,
   depth, onDepth, onShowInternals, me = null, mode, onMode, chatOpen, onToggleChat, readBook = null }:
   { books: Book[]; hiddenBooks: Set<string>; onBooksChange: (s: Set<string>) => void; showInternals: boolean; refreshKey: number;
     worlds?: World[]; world?: string; onWorldChange?: (w: string) => void; onLibraryChange?: () => void; onPositionChange?: () => void;
     onLimited?: (limited: boolean) => void; libraryKey?: number;
-    historyOpen?: boolean; onToggleHistory?: () => void; depth?: Depth; onDepth?: (d: Depth) => void; onShowInternals?: (on: boolean) => void; me?: Me | null;
+    depth?: Depth; onDepth?: (d: Depth) => void; onShowInternals?: (on: boolean) => void; me?: Me | null;
     readBook?: string | null; mode?: Mode; onMode?: (m: Mode) => void; chatOpen?: boolean; onToggleChat?: () => void }) {
   const multi = isMulti();
   const [adding, setAdding] = useState(false);
@@ -36,11 +36,6 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
   useEffect(() => { api.quota().then((q) => { if (!isError(q)) setQuota(q); }); }, [refreshKey]);
   return (
     <header className={menu ? "menu-open" : undefined}>
-      {onToggleHistory && (
-        <button className="tbtn hist-btn" type="button" aria-label={HISTORY.open} aria-expanded={historyOpen} aria-controls="history-panel" title={HISTORY.toggleLabel(historyOpen)} onClick={onToggleHistory}>
-          <span className="lbl">{HISTORY.open}</span><span className="ico" aria-hidden="true">{"\u2630"}</span>
-        </button>
-      )}
       <span className="mark"><LoreMark />LORE<small>Reader</small></span>
       {mode && onMode && <ModeSwitch mode={mode} onChange={onMode} />}
       <span className="spacer" />

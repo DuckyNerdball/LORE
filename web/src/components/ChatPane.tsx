@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { useAsk } from "../useAsk";
 import { foldEvents, type AskState } from "../askReducer";
-import type { ThreadEntry } from "../history";
-import { CHAT, READER, SHELL, errorMessage, POSITION, PROCESSING, SETTINGS, UI } from "../messages";
+import type { HistoryItem, ThreadEntry } from "../history";
+import { CHAT, HISTORY, READER, SHELL, errorMessage, POSITION, PROCESSING, SETTINGS, UI } from "../messages";
 import { processingLine } from "../bookStatus";
 import { hrefFor } from "../settings";
 import type { ReadSelection } from "./Reader";
@@ -11,13 +11,14 @@ import { Prose } from "./Prose";
 import { HowPanel } from "./HowPanel";
 import { ReportAnswer } from "./ReportAnswer";
 import { AskBox } from "./AskBox";
+import { HistoryView } from "./HistoryView";
 import { Sections } from "./Sections";
 import { ShortAnswer } from "./ShortAnswer";
 import { StepList } from "./StepList";
 import { Snip } from "./Snip";
 import { Alternate } from "./Alternate";
 import { exampleQuestions } from "../examples";
-import type { AskEvent, LibraryBook, ProcessingBook, SearchResult, SubgraphData } from "../types";
+import type { AskEvent, LibraryBook, ProcessingBook, SearchResult, SubgraphData, World } from "../types";
 
 const NOT_FOUND = "not found: ";
 // The backend joins notes with "; " and names each missing part as "not found: <part>".
@@ -29,14 +30,18 @@ export const MAX_SHOWN = 20;
 
 export const contextOf = (s: ReadSelection) => ({ quote: s.quote, book_id: s.bookId, ...(s.chapter ? { chapter: s.chapter } : {}), ...(s.chunkId ? { chunk_id: s.chunkId } : {}) });
 
+/** What the chat panel's History view needs: the chats, and what to do with them. */
+export interface HistoryProps { items: HistoryItem[]; current: string | null; world: string; worlds: World[];
+  onReplay: (id: string) => void; onDelete: (id: string) => void; onClear: () => void; onNew: () => void }
+
 type AskApi = ReturnType<typeof useAsk>;
 type Hover = (chunks: string[]) => void;
 
 // `onSection`: the latest answer's section being read (a deep answer), for the graph. `limited`: the reading progress
 // holds something back, so the ask box offers "Show spoilers for this question". `pending`: books in scope still being
 // processed, for the ask box's note.
-export function ChatPane({ attached = null, onDetach, onClose, ask, limited = false, showInternals, resetsAt, onHoverChunks, overview, onSection, pending }:
-  { attached?: ReadSelection | null; onDetach?: () => void; onClose?: () => void;
+export function ChatPane({ attached = null, onDetach, onClose, ask, limited = false, showInternals, resetsAt, onHoverChunks, overview, onSection, pending, history }:
+  { history?: HistoryProps; attached?: ReadSelection | null; onDetach?: () => void; onClose?: () => void;
     ask: Pick<AskApi, "state" | "run" | "ask" | "retry" | "busy" | "depth" | "setDepth"> & Partial<Pick<AskApi, "thread" | "clear" | "stopAnswer" | "finishing">>;
     limited?: boolean; pending?: LibraryBook[];
     showInternals: boolean; resetsAt?: string; onHoverChunks: Hover; overview?: SubgraphData | null; onSection?: (index: number | null) => void }) {
@@ -46,15 +51,19 @@ export function ChatPane({ attached = null, onDetach, onClose, ask, limited = fa
   const examples = inChat ? [] : exampleQuestions(overview);
   // A follow-up starts at the top of the view, under the thread above it.
   const latest = useRef<HTMLDivElement>(null);
+  const [showHistory, setShowHistory] = useState(false);
   useEffect(() => { if (thread.length) latest.current?.scrollIntoView?.({ block: "start" }); }, [ask.run, thread.length]);
+  const back = () => { setShowHistory(false); setTimeout(() => document.getElementById("ask-input")?.focus(), 0); };
   return (
     <section className="pane chat" aria-label="Conversation">
-      {((inChat && ask.clear) || onClose) && (
-        <div className="chat-bar">
-          {onClose && <button className="tbtn chat-close" type="button" aria-label={SHELL.chatClose} onClick={onClose}>{SHELL.chatHide}</button>}
-          {inChat && ask.clear && <button className="tbtn" type="button" title={CHAT.newChatHint} onClick={ask.clear}>{CHAT.newChat}</button>}
-        </div>
-      )}
+      <div className="chat-bar">
+        {history && <button className="tbtn" type="button" aria-pressed={showHistory} onClick={() => setShowHistory((o) => !o)}>{HISTORY.open}</button>}
+        {inChat && ask.clear && <button className="tbtn" type="button" title={CHAT.newChatHint} onClick={ask.clear}>{CHAT.newChat}</button>}
+        {onClose && <button className="tbtn chat-close" type="button" aria-label={SHELL.chatClose} onClick={onClose}>{SHELL.chatHide}</button>}
+      </div>
+      {history && showHistory ? (
+        <HistoryView {...history} onReplay={(id) => { history.onReplay(id); back(); }} onNew={() => { history.onNew(); back(); }} onClose={back} />
+      ) : (<>
       <div className="thread" aria-live="polite">
         {!inChat && (
           <div className="empty">
@@ -85,6 +94,7 @@ export function ChatPane({ attached = null, onDetach, onClose, ask, limited = fa
         onAsk={(q, spoilers) => (attached ? (ask.ask(q, undefined, spoilers, contextOf(attached)), onDetach?.()) : spoilers ? ask.ask(q, undefined, true) : ask.ask(q))} busy={ask.busy} depth={ask.depth} onDepth={ask.setDepth}
         spoilerGuard={limited} onStop={ask.stopAnswer} finishing={ask.finishing} pending={pending}
         placeholder={attached ? READER.askAttachedPlaceholder : inChat ? CHAT.followupPlaceholder : UI.askPlaceholder} />
+      </>)}
     </section>
   );
 }

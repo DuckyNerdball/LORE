@@ -234,3 +234,18 @@ def test_matter_only_and_a_copyright_chapter_is_front_matter(tmp_path):
     body = TestClient(create_app(cfg), base_url="http://127.0.0.1:8766").get("/api/books/b1/chapters").json()
     assert [(c["seq"], c["number"]) for c in body["chapters"]] == [(2, 1), (3, 2)]
     assert [(m["seq"], m["matter"]) for m in body["matter"]] == [(1, "front")]
+
+
+def test_the_built_pages_are_revalidated_and_the_hashed_files_are_not(tmp_path, monkeypatch):
+    from lore.web import app as web_app
+
+    static = tmp_path / "static"
+    (static / "assets").mkdir(parents=True)
+    (static / "index.html").write_text("<html></html>")
+    (static / "assets" / "app-abc123.js").write_text("1")
+    monkeypatch.setattr(web_app, "STATIC", static)
+    cfg = LoreConfig(data_dir=tmp_path / "lib")
+    cfg.ensure_dirs()
+    client = TestClient(create_app(cfg), base_url="http://127.0.0.1:8766")
+    assert client.get("/index.html").headers["cache-control"] == "no-cache"
+    assert "cache-control" not in client.get("/assets/app-abc123.js").headers

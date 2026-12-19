@@ -198,7 +198,7 @@ test.each(["key_required", "key_invalid"])("local mode: an ask answered %s never
   await new Promise((r) => setTimeout(r, 50));
   expect(screen.queryByRole("heading", { name: PROVIDERS.connectTitle })).toBeNull();
   expect(screen.queryByRole("heading", { name: PROVIDERS.replaceTitle })).toBeNull();
-  expect(screen.getByTitle("Show history")).toBeInTheDocument();  // still the reading app
+  expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();  // still the reading app
 });
 
 test("changing the reading progress refetches the book list and the graph for that world, once", async () => {

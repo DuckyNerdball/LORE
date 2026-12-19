@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { HistoryItem } from "../history";
 import { HISTORY } from "../messages";
-import { HistorySidebar } from "./HistorySidebar";
+import { HistoryView } from "./HistoryView";
 
 const now = new Date(2026, 10, 3, 15, 30);
 const at = (days: number, h = 10, m = 42) => new Date(2026, 10, 3 - days, h, m).toISOString();
@@ -15,8 +15,8 @@ const items: HistoryItem[] = [
 ];
 const worlds = [{ id: 1, name: "Alpha Saga", books: [] }, { id: 2, name: "Beta Realm", books: [] }];
 const handlers = () => ({ onReplay: vi.fn(), onDelete: vi.fn(), onClear: vi.fn(), onNew: vi.fn(), onClose: vi.fn() });
-const show = (h = handlers(), extra: Partial<React.ComponentProps<typeof HistorySidebar>> = {}) => {
-  render(<HistorySidebar items={items} current="2" world="1" worlds={worlds} now={now} {...h} {...extra} />);
+const show = (h = handlers(), extra: Partial<React.ComponentProps<typeof HistoryView>> = {}) => {
+  render(<HistoryView items={items} current="2" world="1" worlds={worlds} now={now} {...h} {...extra} />);
   return h;
 };
 
@@ -82,7 +82,7 @@ test("Clear history asks first; Keep backs out and Clear clears", async () => {
 
 test("New question is a button; an empty history says what will appear and offers no clear or search", async () => {
   const h = handlers();
-  render(<HistorySidebar items={[]} current={null} now={now} {...h} />);
+  render(<HistoryView items={[]} current={null} now={now} {...h} />);
   expect(screen.getByText(HISTORY.empty)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: HISTORY.clear })).toBeNull();
   expect(screen.queryByRole("searchbox")).toBeNull();
@@ -102,25 +102,13 @@ test("a Ctrl K hint is shown", () => {
   expect(screen.getByText(/Ctrl K|\u2318K/)).toBeInTheDocument();
 });
 
-test("it is a modal dialog: focus starts inside, Tab wraps, Escape closes", async () => {
+test("Back and Escape both return to the conversation, and focus starts on Back", async () => {
   const h = handlers();
-  render(<><button>outside</button><HistorySidebar items={items} current={null} worlds={worlds} now={now} {...h} /></>);
-  const dialog = screen.getByRole("dialog", { name: HISTORY.title });
-  expect(dialog).toHaveAttribute("aria-modal", "true");
-  const close = within(dialog).getByRole("button", { name: HISTORY.close });
-  expect(close).toHaveFocus();
-  await userEvent.tab({ shift: true });
-  expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: HISTORY.clear }));
-  await userEvent.tab();
-  expect(close).toHaveFocus();
+  render(<HistoryView items={items} current={null} worlds={worlds} now={now} {...h} />);
+  const back = screen.getByRole("button", { name: new RegExp(HISTORY.back) });
+  expect(back).toHaveFocus();
+  await userEvent.click(back);
+  expect(h.onClose).toHaveBeenCalledTimes(1);
   await userEvent.keyboard("{Escape}");
-  expect(h.onClose).toHaveBeenCalled();
-});
-
-test("a click outside the drawer closes it; a click inside does not", async () => {
-  const h = show();
-  await userEvent.click(screen.getByRole("dialog", { name: HISTORY.title }));
-  expect(h.onClose).not.toHaveBeenCalled();
-  await userEvent.click(document.querySelector(".hist-backdrop")!);
-  expect(h.onClose).toHaveBeenCalled();
+  expect(h.onClose).toHaveBeenCalledTimes(2);
 });

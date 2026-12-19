@@ -541,8 +541,7 @@ export const EXPLORE = {
 
 // The history sidebar: earlier questions, grouped by when they were asked.
 export const HISTORY = {
-  title: "History", open: "History", close: "Close history",
-  toggleLabel: (open: boolean) => (open ? "Hide history" : "Show history"),
+  title: "History", open: "History", back: "Back to chat",
   newQuestion: "New chat", newQuestionHint: "Start a new conversation: clear the answer, show the library and focus the ask box.",
   search: "Search history", searchPlaceholder: "Search questions\u2026",
   groups: { today: "Today", yesterday: "Yesterday", week: "This week", earlier: "Earlier" },

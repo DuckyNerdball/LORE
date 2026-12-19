@@ -4,7 +4,6 @@ import { isNarrow } from "./narrow";
 import { ChatPane } from "./components/ChatPane";
 import { KeyOnboarding } from "./components/KeyOnboarding";
 import { GraphPane } from "./components/GraphPane";
-import { HistorySidebar } from "./components/HistorySidebar";
 import { QuickSwitcher } from "./components/QuickSwitcher";
 import { Reader, type ReadSelection } from "./components/Reader";
 import { contextOf } from "./components/ChatPane";
@@ -75,15 +74,12 @@ function ReadingApp({ me }: { me: Me | null }) {
   const positionChanged = useCallback(() => setPositionVersion((v) => v + 1), []);
   // Whether the reading progress holds anything back: the ask box then offers to show spoilers for one question.
   const [limited, setLimited] = useState(false);
-  // History is a drawer over the page at every width (never a column); Ctrl/Cmd+K opens the quick switcher.
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Ctrl/Cmd+K opens the quick switcher; the chat panel has the History view.
   const [quickOpen, setQuickOpen] = useState(false);
-  const toggleHistory = useCallback(() => setDrawerOpen((o) => !o), []);
-  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const closeQuick = useCallback(() => setQuickOpen(false), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setDrawerOpen(false); setQuickOpen((o) => !o); }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setQuickOpen((o) => !o); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -152,11 +148,9 @@ function ReadingApp({ me }: { me: Me | null }) {
     setRefreshKey((k) => k + 1);
     api.quota().then((q) => { if (!isError(q)) setResetsAt(q.resets_at); });
   }, [ask.state.status]);
-  const replay = useCallback((id: string) => { ask.replay(id); setDrawerOpen(false); }, [ask.replay]);
-  // A fresh start: no answer (so the graph returns to the library), and the ask box ready to type in.
+    // A fresh start: no answer (so the graph returns to the library), and the ask box ready to type in.
   const newQuestion = useCallback(() => {
     ask.clear();
-    setDrawerOpen(false);
     setTimeout(() => document.getElementById("ask-input")?.focus(), 0);
   }, [ask.clear]);
   // Books in this world (any world, under all worlds) still being processed: the ask box says so before a question.
@@ -178,7 +172,7 @@ function ReadingApp({ me }: { me: Me | null }) {
         worlds={worlds ?? []} world={world} onWorldChange={switchWorld} onLibraryChange={() => setLibraryVersion((v) => v + 1)} onPositionChange={positionChanged}
         libraryKey={libraryVersion} onLimited={setLimited}
         mode={mode} onMode={chooseMode} chatOpen={chatOpen} onToggleChat={toggleChat}
-        historyOpen={drawerOpen} onToggleHistory={toggleHistory} depth={ask.depth} onDepth={ask.setDepth} onShowInternals={chooseInternals} me={me} />
+        depth={ask.depth} onDepth={ask.setDepth} onShowInternals={chooseInternals} me={me} />
       {ask.importable > 0 && (
         <div className="import-offer" role="status">
           <span>{HISTORY.importOffer(ask.importable)}</span>
@@ -188,11 +182,7 @@ function ReadingApp({ me }: { me: Me | null }) {
       )}
       <ReaderLinkContext.Provider value={openInReader}>
       <div className={`panes${mode === "read" ? " read" : ""}${chatOpen ? "" : " chat-closed"}`}>
-        {drawerOpen && (
-          <HistorySidebar items={ask.history} current={ask.current} world={world} worlds={worlds ?? []} onReplay={replay} onDelete={ask.remove}
-            onClear={ask.clearHistory} onNew={newQuestion} onClose={closeDrawer} />
-        )}
-        <ChatPane attached={attached} onDetach={() => setAttached(null)} onClose={() => setChat(false)} ask={ask} limited={limited} pending={pending} showInternals={showInternals} resetsAt={resetsAt} onHoverChunks={setHoverChunks} overview={overview}
+        <ChatPane history={{ items: ask.history, current: ask.current, world, worlds: worlds ?? [], onReplay: ask.replay, onDelete: ask.remove, onClear: ask.clearHistory, onNew: newQuestion }} attached={attached} onDetach={() => setAttached(null)} onClose={() => setChat(false)} ask={ask} limited={limited} pending={pending} showInternals={showInternals} resetsAt={resetsAt} onHoverChunks={setHoverChunks} overview={overview}
           onSection={(index) => setReading((r) => (r.run === ask.run && r.index === index ? r : { run: ask.run, index }))} />
         <GraphPane key={ask.run} state={ask.state} hiddenBooks={hiddenBooks} hoverChunks={hoverChunks} noBooks={noBooks} books={books} overview={overview} world={world} positionVersion={positionVersion} onAsk={ask.ask}
           section={reading.run === ask.run ? reading.index : null} />

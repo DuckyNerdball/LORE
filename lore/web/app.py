@@ -85,6 +85,17 @@ if TYPE_CHECKING:
     from lore.auth.settings import AuthSettings
 
 STATIC = Path(__file__).parent / "static"
+
+
+class _Static(StaticFiles):
+    """The built web app: its pages are revalidated on every load (the scripts and styles they name are
+    hashed, so a new build is picked up at once); the hashed files themselves may be cached."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if path.endswith(".html") or path in ("", "."):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 MCP_PORT = 8765
 MAX_QUESTION_CHARS = 2000
 # `lore ui` (local mode, auto_resume): how often it looks for a paused book
@@ -1908,7 +1919,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
         return JSONResponse({"ok": ok}, status_code=200 if ok else 503,
                             headers={"Cache-Control": "no-store"})
 
-    api.mount("/", StaticFiles(directory=STATIC, html=True, check_dir=False),
+    api.mount("/", _Static(directory=STATIC, html=True, check_dir=False),
               name="static")
     # Every request gets an id, on its log lines and in X-Request-Id; /api/ask
     # keys its trace by it. Request bodies are capped (lore.web.limits).
