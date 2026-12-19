@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Reader } from "./Reader";
 import { ModeSwitch } from "./ModeSwitch";
 import { OpenInReader, ReaderLinkContext } from "../readerLink";
-import { loadPlace, loadText, TEXT_KEY } from "../readerStore";
+import { DEFAULT_TEXT, loadPlace, loadText, saveText, TEXT_KEY } from "../readerStore";
 
 const chapters = vi.fn();
 const chapter = vi.fn();
@@ -291,7 +291,16 @@ describe("Pages: wheel, spread, front matter", () => {
     expect(clip().scrollLeft).toBe(0);              // a new flick, the other way
   });
 
-  it("the two-page spread is off by default and opt-in in Aa", async () => {
+  // A pane `width` px wide: the resize observer reports it at once.
+  const paneOf = (width: number) => {
+    class Observer { constructor(private cb: () => void) {} observe() { this.cb(); } disconnect() {} }
+    vi.stubGlobal("ResizeObserver", Observer);
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => width });
+  };
+  afterEach(() => { vi.unstubAllGlobals(); delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth; });
+
+  it("the two-page spread is off by default and opt-in in Aa, where two columns fit", async () => {
+    paneOf(1600);
     open();
     await screen.findByText("First block of 1.");
     await userEvent.click(screen.getByRole("button", { name: "Text settings" }));
@@ -300,6 +309,17 @@ describe("Pages: wheel, spread, front matter", () => {
     expect(loadText().spread).toBe(false);
     await userEvent.click(box);
     expect(loadText().spread).toBe(true);
+  });
+
+  it("on a narrow pane there is no spread option, and a saved one is not used", async () => {
+    paneOf(700);
+    saveText({ ...DEFAULT_TEXT, mode: "pages", spread: true });
+    open();
+    await screen.findByText("First block of 1.");
+    await userEvent.click(screen.getByRole("button", { name: "Text settings" }));
+    expect(screen.queryByRole("checkbox", { name: "Two-page spread (wide screens)" })).toBeNull();
+    expect(document.querySelector(".reader-content")).toHaveStyle({ "--cols": "1" });
+    expect(loadText().spread).toBe(true);  // remembered for the wide screen
   });
 
   it("a chapter that opens with a copyright page shows front matter, then its chapter heading where the story starts", async () => {

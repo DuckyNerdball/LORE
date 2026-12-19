@@ -98,6 +98,17 @@ function useChapters(bookId: string | null, order: Entry[], before: () => void, 
 }
 
 const hostOf = (root: HTMLElement | null, pages: boolean) => root?.querySelector<HTMLElement>(pages ? ".pages-clip" : ".reader-scroll") ?? null;
+/** The first paragraph (anything with a data-key) still on screen, and where its edge sits in the host. */
+function firstVisible(host: HTMLElement, pages: boolean): { el: HTMLElement; pos: number } | null {
+  const hr = host.getBoundingClientRect();
+  for (const el of host.querySelectorAll<HTMLElement>("[data-key]")) {
+    const r = el.getBoundingClientRect();
+    if (pages ? r.right > hr.left + 2 : r.bottom > hr.top + 2) return { el, pos: pages ? r.left - hr.left : r.top - hr.top };
+  }
+  return null;
+}
+// A two-page spread needs this much room (the pane's width less its padding) for two columns of the chosen width.
+const fitsSpread = (width: number, w: Width, size: number) => width - 128 >= (2 * COLUMN_EM[w][1] + 4) * size;
 const stepOf = (clip: HTMLElement) => clip.clientWidth + (parseFloat(getComputedStyle(clip.firstElementChild ?? clip).columnGap) || 0);
 
 /** Read mode: the book as one continuous text. Scroll (the default) or Pages (columns, turned by key, tap or swipe); the
@@ -117,6 +128,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   const [view, setView] = useState<View | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const [cols, setCols] = useState(1);
+  const [canSpread, setCanSpread] = useState(false);
   const [nonce, setNonce] = useState(0);
   // Two-page spread: chapters (by seq) that get a blank column before them so they begin on a new spread.
   const [spacers, setSpacers] = useState<number[]>([]);
@@ -133,13 +145,12 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
 
   const capture = useCallback(() => {
     const host = hostOf(root.current, pages);
-    if (!host) return;
-    const hr = host.getBoundingClientRect();
-    for (const el of host.querySelectorAll<HTMLElement>("[data-key]")) {
-      const r = el.getBoundingClientRect();
-      if (pages ? r.right > hr.left + 2 : r.bottom > hr.top + 2) { anchor.current = { key: el.dataset.key!, pos: pages ? r.left - hr.left : r.top - hr.top }; return; }
-    }
+    const first = host && firstVisible(host, pages);
+    if (host && first) anchor.current = { key: first.el.dataset.key!, pos: first.pos };
   }, [pages]);
+  // The paragraph at the top of the view (the left of it, in Pages) and the clip's size when it was last seen: what a
+  // resize puts back on screen, on the page that holds it.
+  const resting = useRef<{ key: string; w: number; h: number } | null>(null);
   const canDrop = useCallback((lo: boolean, seq: number) => {
     const host = hostOf(root.current, pages);
     const sec = host?.querySelector<HTMLElement>(`[data-seq="${seq}"]`);
@@ -229,6 +240,10 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     const v = measure();
     if (!v) return;
     setView((cur) => (cur && cur.seq === v.seq && cur.page === v.page && Math.abs(cur.frac - v.frac) < 0.01 ? cur : v));
+    const host = hostOf(root.current, pages), first = host && firstVisible(host, pages);
+    // A scroll the browser made while the size changed is not where the reader was.
+    if (host && first && (!resting.current || (resting.current.w === host.clientWidth && resting.current.h === host.clientHeight)))
+      resting.current = { key: first.el.dataset.key!, w: host.clientWidth, h: host.clientHeight };
     clearTimeout(save.current);
     save.current = setTimeout(() => { if (bookId) savePlace(bookId, { seq: v.seq, scroll: v.frac }); }, 250);
   }, [measure, bookId]);
@@ -311,9 +326,9 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
         if (bad) { setSpacers((cur) => [...cur, Number(bad.dataset.seq)]); return; }
       }
     }
-    // A spread always shows an even column and the one after it: a blank column added before a chapter above must not
-    // leave the view half a spread out.
-    if (pages && cols === 2) { const step = stepOf(host); host.scrollLeft = Math.round(host.scrollLeft / step) * step; }
+    // The view always starts on a whole page (a spread: on an even column): never a fraction of one, however the
+    // columns moved (a resize, a blank column added above, a font arriving).
+    if (pages) { const step = stepOf(host); host.scrollLeft = Math.floor((host.scrollLeft + 2) / step) * step; }
     refresh();
     void check();
   }, [range, nonce, text.size, text.family, text.width, text.mode, text.spread, cols, spacers]);  // eslint-disable-line react-hooks/exhaustive-deps
@@ -323,11 +338,21 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     if (!pages || !root.current || typeof ResizeObserver === "undefined") return;
     const host = root.current?.querySelector<HTMLElement>(".pages-wrap");
     if (!host) return;
+    const clip = host.querySelector<HTMLElement>(".pages-clip");
+    let size = "";
     const ro = new ResizeObserver(() => {
-      const next = text.spread && host.clientWidth - 128 >= (2 * COLUMN_EM[text.width][1] + 4) * text.size ? 2 : 1;
-      setCols((c) => { if (c !== next && viewRef.current) pending.current = { seq: viewRef.current.seq, frac: viewRef.current.frac }; return next; });
+      const fits = fitsSpread(host.clientWidth, text.width, text.size);
+      setCanSpread(fits);
+      setCols(text.spread && fits ? 2 : 1);
+      // Whatever changed the room (a window, the phone turned, the chat sheet), the paragraph the reader was at is put
+      // back on the page that now holds it.
+      const now = `${clip?.clientWidth}x${clip?.clientHeight}`;
+      if (now !== size && size !== "" && resting.current) { anchor.current = { key: resting.current.key, pos: 0 }; setNonce((n) => n + 1); }
+      size = now;
     });
     ro.observe(host);
+    // Text set in a font that arrives late flows differently: lay it out again from the same paragraph.
+    void document.fonts?.ready.then(() => { if (resting.current) { anchor.current = { key: resting.current.key, pos: 0 }; setNonce((n) => n + 1); } });
     return () => ro.disconnect();
   }, [pages, range, text.width, text.size, text.spread]);
 
@@ -457,18 +482,23 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   const [charsPerPage, setCharsPerPage] = useState(1500);
   const calibrated = useRef<{ key: string; value: number } | null>(null);
   const pageKey = useRef("");
+  const estimated = useRef(1500);
   useEffect(() => {
     const host = hostOf(root.current, pages);
     if (!host || !range) return;
     const gap = pages ? parseFloat(getComputedStyle(host.firstElementChild ?? host).columnGap) || 0 : 0;
     const w = pages ? (host.clientWidth - gap * (cols - 1)) / cols : (host.querySelector<HTMLElement>(".reader-content")?.clientWidth ?? host.clientWidth);
     pageKey.current = [text.mode, text.size, text.family, text.width, cols, Math.round(w), host.clientHeight].join("|");
-    setCharsPerPage(calibrated.current?.key === pageKey.current ? calibrated.current.value : estimateCharsPerPage(w, host.clientHeight, text.size));
+    estimated.current = estimateCharsPerPage(w, host.clientHeight, text.size);
+    setCharsPerPage(calibrated.current?.key === pageKey.current ? calibrated.current.value : estimated.current);
   }, [pages, range !== null, text.size, text.family, text.width, cols, nonce]);  // eslint-disable-line react-hooks/exhaustive-deps
   const entry = order?.find((e) => e.seq === view?.seq);
   useEffect(() => {
     if (!pages || !view?.pages || view.pages < 3 || !entry?.chars || calibrated.current?.key === pageKey.current) return;
-    calibrated.current = { key: pageKey.current, value: Math.max(200, Math.round(entry.chars / view.pages)) };
+    // A chapter whose pages came out far from the estimate (a short one, a page of verse) says little about the rest.
+    const measured = entry.chars / view.pages;
+    if (entry.chars < 5000 || measured < estimated.current / 2 || measured > estimated.current * 2) return;
+    calibrated.current = { key: pageKey.current, value: Math.round(measured) };
     setCharsPerPage(calibrated.current.value);
   }, [pages, view?.seq, view?.pages]);  // eslint-disable-line react-hooks/exhaustive-deps
   const sync = useKosync(bookId, view ? { seq: view.seq, frac: view.frac } : null);
@@ -509,7 +539,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
         <span className="spacer" />
         <div className="aa-wrap">
           <button className="tbtn" type="button" aria-haspopup="dialog" aria-expanded={showText} aria-label={READER.textSettingsLabel} onClick={() => setShowText((o) => !o)}>{READER.textSettings}</button>
-          {showText && <TextSettingsPanel text={text} onChange={change} onClose={() => setShowText(false)} />}
+          {showText && <TextSettingsPanel text={text} canSpread={canSpread} onChange={change} onClose={() => setShowText(false)} />}
         </div>
       </div>
       <div className="reader-progress" role="progressbar" aria-label={READER.progressLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(overall)}>
@@ -615,7 +645,7 @@ function chunkOfParagraph(c: ChapterText, i: number): string | undefined {
   return found ?? c.anchors?.[0]?.chunk_id;
 }
 
-function TextSettingsPanel({ text, onChange, onClose }: { text: TextSettings; onChange: (p: Partial<TextSettings>) => void; onClose: () => void }) {
+function TextSettingsPanel({ text, canSpread, onChange, onClose }: { text: TextSettings; canSpread: boolean; onChange: (p: Partial<TextSettings>) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.querySelector<HTMLElement>("input,button")?.focus(); }, []);
   const families: FontFamily[] = ["serif", "sans"];
@@ -627,7 +657,7 @@ function TextSettingsPanel({ text, onChange, onClose }: { text: TextSettings; on
         {modes.map((m) => <label key={m}><input type="radio" name="reader-mode" checked={text.mode === m} onChange={() => onChange({ mode: m })} />{READER[m]}</label>)}
       </fieldset>
       {text.mode === "pages" && <p className="aa-hint">{READER.pagesHint}</p>}
-      {text.mode === "pages" && <label className="aa-check"><input type="checkbox" checked={text.spread} onChange={(e) => onChange({ spread: e.target.checked })} />{READER.spread}</label>}
+      {text.mode === "pages" && canSpread && <label className="aa-check"><input type="checkbox" checked={text.spread} onChange={(e) => onChange({ spread: e.target.checked })} />{READER.spread}</label>}
       <label>{READER.fontSize}
         <input type="range" min={SIZE_MIN} max={SIZE_MAX} step={1} value={text.size} aria-valuetext={`${text.size} px`}
           onChange={(e) => onChange({ size: Number(e.target.value) })} />
