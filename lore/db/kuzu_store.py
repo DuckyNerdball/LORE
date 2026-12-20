@@ -80,6 +80,17 @@ class KuzuStore:
     def execute(self, cypher: str, params: dict | None = None) -> kuzu.QueryResult:
         return self._conn.execute(cypher, parameters=params or {})
 
+    def entity_counts(self) -> dict[str, int]:
+        """Entities per book id, in one query. A book with none has no entry;
+        an entity seen in several books counts in each (UNWIND skips a NULL `books`)."""
+        return {row[0]: int(row[1]) for row in self.execute(
+            "MATCH (e:Entity) UNWIND e.books AS book RETURN book, count(e)")}
+
+    def relation_counts(self) -> dict[str, int]:
+        """Relations (REL edges) per book id, in one query; none, no entry."""
+        return {row[0]: int(row[1]) for row in self.execute(
+            "MATCH ()-[r:REL]->() RETURN r.book_id, count(r)")}
+
     def table_names(self) -> set[str]:
         result = self._conn.execute("CALL show_tables() RETURN name")
         return {row[0] for row in result}

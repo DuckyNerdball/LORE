@@ -165,3 +165,11 @@ test("the ask box warns of a book still being processed", () => {
     "Les Misérables is still being processed, so questions about it will work once it’s ready (969/1,051).");
   expect(screen.getByRole("button", { name: UI.ask })).toBeInTheDocument();
 });
+
+test("an empty answer with a reason says why in one sentence, naming the score and the cut-off", () => {
+  const empty = (empty_reason: object) => (single as AskEvent[]).map((e) => e.type === "answer"
+    ? { ...e, result: { ...e.result, mode: "empty", claims: [], prose: [], answer_style: "claims", empty_reason } } : e) as AskEvent[];
+  render(<ChatPane ask={askWith(empty({ kind: "below_floor", best: 0.58, floor: 0.62, embed_model: "nomic-embed-text-v1" }))} showInternals onHoverChunks={() => {}} />);
+  expect(screen.getByText(/scored above LORE.s relevance cut-off \(best 0\.58, cut-off 0\.62\)\. Run `lore diagnose/)).toBeInTheDocument();
+  expect(screen.queryByText(UI.refusal)).toBeNull();
+});

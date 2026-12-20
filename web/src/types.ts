@@ -48,7 +48,12 @@ export interface SearchResult { answer: string; mode: string; template: string |
   // Present only when books in the question's scope are still being processed (not searchable yet).
   processing?: ProcessingBook[];
   // Present only when the question named a book whose title is also a name in the story: the other reading.
-  alternate?: AlternateReading }
+  alternate?: AlternateReading;
+  // Present only on an empty answer: why (lore/query/models.py EmptyReason).
+  empty_reason?: EmptyReason }
+// `kind`: below_floor | no_passages | no_entities | not_linked | reading_position | no_claims; the rest are its facts.
+export interface EmptyReason { kind: string; best?: number | null; floor?: number | null; embed_model?: string | null;
+  model?: string | null; passages?: number | null }
 // `label`: "<how it was answered> · <the other way>"; `question`: the other way, worded to route there.
 export interface AlternateReading { label: string; question: string }
 // A book in scope that can't be searched yet (lore/query/models.py ProcessingBook): its job's stage and state

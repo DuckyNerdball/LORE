@@ -103,14 +103,9 @@ def library(config: LoreConfig, world: int | str | None = None,
     note = None
     try:
         with open_graph(config) as kuzu:
-            # One query, not one per book: the entity count per book id.
-            # Verified against Kuzu: UNWIND skips entities whose `books` is
-            # NULL, and a book with no entities simply has no row, hence
-            # the .get(..., 0).
-            for row in kuzu.execute(
-                "MATCH (e:Entity) UNWIND e.books AS book RETURN book, count(e)"
-            ):
-                counts[row[0]] = int(row[1])
+            # One query, not one per book; a book with no entities has no
+            # entry, hence the .get(..., 0) below.
+            counts = kuzu.entity_counts()
     except StoresMissing as exc:  # StoresUnavailable included
         counts = None
         note = f"the graph is unavailable, so entity counts are null: {exc}"
@@ -1212,6 +1207,8 @@ async def lore_search(config: LoreConfig, query: str,
                 del out["coverage"]  # present only on an answer with prose (write.answer_coverage)
             if out.get("alternate") is None:
                 del out["alternate"]  # present only when a title doubles as a name
+            if out.get("empty_reason") is None:
+                del out["empty_reason"]  # present only on an empty answer (why it is)
             if answer.standalone:  # present only when a follow-up was rewritten
                 out["standalone"] = answer.standalone
             return out

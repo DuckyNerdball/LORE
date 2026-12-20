@@ -241,6 +241,37 @@ class Alternate:
     question: str
 
 
+# Why an answer is empty (EmptyReason.kind).
+BELOW_FLOOR = "below_floor"          # no passage scored over the relevance floor
+NO_PASSAGES = "no_passages"          # no passages or vectors stored in scope
+NO_ENTITIES = "no_entities"          # the graph has no entities in scope to start from
+NOT_LINKED = "not_linked"            # near passages, but none tied to an entity of the graph
+READING_POSITION = "reading_position"  # the reading position excludes everything near
+NO_CLAIMS = "no_claims"              # passages were found; the model's answer kept no claim
+
+
+@dataclass(frozen=True)
+class EmptyReason:
+    """Why an empty answer is empty, with the facts that say so. `best` and
+    `floor` (BELOW_FLOOR) are the nearest passage's cosine and the relevance
+    floor in force; `embed_model` names the embedding model; `model` the
+    model that wrote nothing (NO_CLAIMS); `passages` how many it was given."""
+
+    kind: str
+    best: float | None = None
+    floor: float | None = None
+    embed_model: str | None = None
+    model: str | None = None
+    passages: int | None = None
+
+    def summary(self) -> str:
+        """One line of the facts, for the server log. Never a key or an address."""
+        facts = {"best": self.best, "floor": self.floor, "embed_model": self.embed_model,
+                 "model": self.model, "passages": self.passages}
+        return " ".join([self.kind] + [f"{k}={round(v, 3) if isinstance(v, float) else v}"
+                                       for k, v in facts.items() if v is not None])
+
+
 @dataclass(frozen=True)
 class Answer:
     """`mode` keeps the spec's four outcomes distinct and testable.
@@ -319,3 +350,5 @@ class Answer:
     # name: the other reading (the book or the namesake), one click away.
     # None otherwise.
     alternate: Alternate | None = None
+    # Set on an answer that came back empty: why (see EmptyReason). None otherwise.
+    empty_reason: EmptyReason | None = None

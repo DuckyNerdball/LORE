@@ -474,6 +474,14 @@
      "subject_id": "o_zed"
     }
    ],
+   "empty_reason": {
+    "best": null,
+    "embed_model": null,
+    "floor": null,
+    "kind": "no_claims",
+    "model": "writer",
+    "passages": 6
+   },
    "gaps": [],
    "mode": "graph",
    "model": "writer",
@@ -1173,6 +1181,14 @@
      "subject_id": "h_mira"
     }
    ],
+   "empty_reason": {
+    "best": null,
+    "embed_model": null,
+    "floor": null,
+    "kind": "no_claims",
+    "model": "writer",
+    "passages": 5
+   },
    "gaps": [],
    "mode": "graph",
    "model": "writer",
@@ -1908,6 +1924,14 @@
      "subject_id": "h_ren"
     }
    ],
+   "empty_reason": {
+    "best": null,
+    "embed_model": null,
+    "floor": null,
+    "kind": "no_claims",
+    "model": "writer",
+    "passages": 5
+   },
    "gaps": [],
    "mode": "graph",
    "model": "writer",
@@ -2444,6 +2468,14 @@
      "subject_id": "h_mira"
     }
    ],
+   "empty_reason": {
+    "best": null,
+    "embed_model": null,
+    "floor": null,
+    "kind": "no_claims",
+    "model": "writer",
+    "passages": 5
+   },
    "gaps": [],
    "mode": "graph",
    "model": "writer",

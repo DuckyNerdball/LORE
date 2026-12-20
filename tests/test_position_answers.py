@@ -263,6 +263,7 @@ async def test_an_answer_past_the_position_says_the_reader_has_not_reached_it(co
     position(config, chapter=2)
     answer, calls = await ask(config)
     assert answer.mode == "empty" and answer.ahead
+    assert answer.empty_reason.kind == "reading_position"
     assert answer.text == agent_module.AHEAD and "Show spoilers" in answer.text
     assert answer.position_note
     assert not calls["synthesize"]  # still no model saw anything past the position
@@ -273,6 +274,7 @@ async def test_an_answer_nowhere_in_the_books_keeps_the_plain_refusal(config, mo
     position(config, chapter=2)
     answer, _ = await ask(config)
     assert answer.mode == "empty" and not answer.ahead
+    assert answer.empty_reason.kind == "below_floor"
     assert answer.text != agent_module.AHEAD
 
 
