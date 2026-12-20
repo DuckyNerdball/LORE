@@ -249,3 +249,28 @@ def test_the_built_pages_are_revalidated_and_the_hashed_files_are_not(tmp_path, 
     client = TestClient(create_app(cfg), base_url="http://127.0.0.1:8766")
     assert client.get("/index.html").headers["cache-control"] == "no-cache"
     assert "cache-control" not in client.get("/assets/app-abc123.js").headers
+
+
+_TOC = ["VOLUME ONE", "Chapter 1. Marseilles—The Arrival", "Chapter 2. Father and Son", "Chapter 3. The Catalans",
+        "Chapter 4. Conspiracy", "Chapter 5. The Marriage Feast"]
+
+
+def test_a_table_of_contents_is_front_matter():
+    from lore.web.reader import matter_only, toc_run
+    assert toc_run(_TOC) == len(_TOC)
+    assert matter_only(_TOC)                                              # a section of nothing but the list
+    assert matter_only(["CONTENTS", "I. A Storm", "II. A Calm", "III. A Wreck", "IV. A Rescue"])
+    assert not matter_only(["Chapter 1", "Chapter 2"])                    # two lines are a heading, not a list
+    prose = "He walked on through the long grey morning, thinking of nothing at all. " * 12
+    assert not matter_only([*_TOC, prose])                               # a list followed by real prose is a chapter
+    # the book's own headings count even without "Chapter N"
+    assert matter_only(["The Storm", "The Calm", "The Wreck", "The Rescue"], frozenset({"the storm", "the calm", "the wreck", "the rescue"}))
+    assert not matter_only(["The Storm", "The Calm", "The Wreck", "The Rescue"])
+
+
+def test_story_start_skips_a_table_of_contents_in_the_first_chapter():
+    from lore.web.reader import story_start
+    prose = "On the 24th of February, 1815, the look-out at Notre-Dame signalled the three-master. " * 5
+    paras = [(t, False) for t in [*_TOC, "CHAPTER 1", "Marseilles—The Arrival", prose, prose]]
+    assert story_start(paras) == len(_TOC)                                # the chapter label above the first prose
+    assert story_start([(t, False) for t in [*_TOC[:3], "A heading", prose]]) == 0   # too short a list to be contents
