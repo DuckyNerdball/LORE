@@ -463,10 +463,54 @@ docker compose exec lore lore diagnose "who is vin"
 # a second user's library: lore diagnose --user them@example.com "who is vin"
 ```
 
-It prints the settings in effect, each book's stored vectors, the reading
-position, and the nearest passages to your question with the relevance floor,
-then one verdict per world: no chunks, all below the floor, removed by the
-reading position, or OK. The usual causes:
+An empty answer also says why on its own. The web app shows one sentence
+(for example "Nothing in your books scored above LORE's relevance cut-off (best
+0.58, cut-off 0.62)"), and the server log has one `empty answer:` WARNING line
+with the same facts (`docker compose logs lore | grep "empty answer"`). The
+reasons are `below_floor` (nothing scored over the cut-off), `no_passages` (no
+passages or vectors stored for the books in scope), `no_entities` (the graph is
+empty), `not_linked` (passages found, none tied to a graph entity),
+`reading_position` (everything near the question is past your reading
+position) and `no_claims` (passages were found, but the model kept no claim
+from them: check `LORE_LLM_MODEL`).
+
+`lore diagnose` prints the settings in effect, each book's counts (chunks,
+vectors, entities, relations, beats), an embedding probe, the relevance floor,
+the nearest passages to your question and, last, one verdict line naming the
+most likely cause:
+- **No books to search.** The library holds no passages yet: add a book, or
+  wait for processing.
+- **The embedding server failed.** Check `LORE_EMBED_BASE_URL`,
+  `LORE_EMBED_MODEL` and that the server runs.
+- **Passages not embedded.** A book has chunks without matching vectors; press
+  Continue on it in the Library.
+- **The embeddings do not separate meaning.** A query-prefixed probe scored a
+  related passage no clearer than an unrelated one. Use a `nomic-embed-text`
+  model and make sure the server keeps the `search_query:` and
+  `search_document:` prefixes.
+- **The extraction model produced almost nothing.** A book has passages but
+  (almost) no entities, so the graph has nowhere to start. Check
+  `LORE_LLM_MODEL`: a heavily quantized model may not follow the output
+  format. Process the book again with a stronger one.
+- **The question scores below the relevance floor.** Nothing stored is near
+  it: rephrase, or ask about a book in this library.
+- **The reading position hides the answer.** Tick "Show spoilers for this
+  question", or move the position.
+- **No cause found in the library.** Retrieval works; the answering model wrote
+  nothing from the passages (see `no_claims` above).
+
+The relevance floor is measured for your library and embedding model rather
+than fixed: LORE embeds a few questions no book is about (bread dough, linked
+lists, tomato fertiliser, nonsense), takes the best score each gets against
+your passages, and sets the floor a small margin above the highest. It is kept
+in the library and measured again when the embedding model changes or a book
+is added. `lore diagnose` shows it beside the old fixed 0.62 (which stays the
+fallback when a library is too small to measure). Embedding models score on
+different scales (Ollama's `nomic-embed-text` v1.5 puts related passages near
+0.8, the v1 GGUF used with llama.cpp near 0.67), which is why a single fixed
+floor emptied every answer on the latter.
+
+Other usual causes:
 - **Your `.env` settings never reached the containers** (the embedding or model
   address shows as unset, or `embeddings: Ollama at http://ollama:11434` when
   you set `LORE_EMBED_BASE_URL`). Releases before this one did not pass
@@ -481,6 +525,12 @@ reading position, or OK. The usual causes:
   you now use.
 - **A reading position hides what the question is about.** Turn it off for the
   world in the Library panel.
+
+**Which image has this?** `lore diagnose` and the empty-answer reasons are on
+the `:edge` image, which tracks `main`. The `:latest` image is the last
+release and may not have them yet; to try a fix before the next release, set
+`LORE_VERSION=edge` in `.env` and run `docker compose pull && docker compose
+up -d`.
 
 **Test connection fails for a local model.**
 - "Couldn't reach a server": is `llama-server` running with `--host 0.0.0.0`?
