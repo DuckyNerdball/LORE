@@ -377,6 +377,22 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
             """,
         ],
     ),
+    # The calibrated relevance floor (2026-12-20, lore/query/floor.py), kept per
+    # embedding model; `signature` changes when a book is added or removed.
+    (
+        21,
+        [
+            """
+            CREATE TABLE relevance_floor (
+                embed_model   TEXT PRIMARY KEY,
+                signature     TEXT NOT NULL,
+                floor         REAL NOT NULL,
+                probes        TEXT NOT NULL,
+                calibrated_at TEXT NOT NULL DEFAULT (datetime('now'))
+            )
+            """,
+        ],
+    ),
 ]
 
 
