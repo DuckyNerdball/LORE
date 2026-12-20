@@ -143,6 +143,18 @@ class AlternateOut(BaseModel):
     question: str
 
 
+class EmptyReasonOut(BaseModel):
+    """Why an answer is empty (lore.query.models.EmptyReason): `kind` is below_floor,
+    no_passages, no_entities, not_linked, reading_position or no_claims; the rest are
+    the facts that say so (None when they do not apply)."""
+    kind: str
+    best: float | None = None
+    floor: float | None = None
+    embed_model: str | None = None
+    model: str | None = None
+    passages: int | None = None
+
+
 class SearchResult(BaseModel):
     answer: str
     mode: str
@@ -186,6 +198,8 @@ class SearchResult(BaseModel):
     # other reading (the book, or its namesake), to ask with one click.
     # lore_search leaves it out otherwise.
     alternate: AlternateOut | None = None
+    # Why the answer is empty, when it is; lore_search leaves it out otherwise.
+    empty_reason: EmptyReasonOut | None = None
 
 
 class ChunkHit(BaseModel):
@@ -346,6 +360,8 @@ def to_search_result(answer: Answer, titles: dict[str, str]) -> SearchResult:
         coverage=answer_coverage(answer),
         alternate=(AlternateOut(label=answer.alternate.label, question=answer.alternate.question)
                    if answer.alternate is not None else None),
+        empty_reason=(EmptyReasonOut(**dataclasses.asdict(answer.empty_reason))
+                      if answer.empty_reason is not None else None),
     )
 
 
