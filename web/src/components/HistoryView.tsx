@@ -20,14 +20,11 @@ export function HistoryView({ items, current, world = "all", worlds = [], now, o
   // A badge only for an entry from a different world than the one selected now.
   const worldName = (w?: string) => (!w || w === world ? null : w === "all" ? HISTORY.allWorlds : worlds.find((x) => String(x.id) === w)?.name ?? null);
   useEffect(() => { if (items.length === 0) setConfirming(false); }, [items.length]);
-  useEffect(() => { root.current?.querySelector<HTMLElement>(".hist-back")?.focus(); }, []);
+  // Focus starts inside the panel, so Escape (which returns to the chat) works from the first key.
+  useEffect(() => { (root.current?.querySelector<HTMLElement>(".hist-search") ?? root.current)?.focus(); }, []);
   const onKeyDown = (e: React.KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
   return (
-    <section ref={root} id="history-panel" className="hist" aria-label={HISTORY.title} onKeyDown={onKeyDown}>
-      <div className="hist-head">
-        <button className="tbtn hist-back" type="button" onClick={onClose}>{"\u2190 "}{HISTORY.back}</button>
-        <h2>{HISTORY.title}</h2>
-      </div>
+    <section ref={root} id="history-panel" className="hist" tabIndex={-1} aria-label={HISTORY.title} onKeyDown={onKeyDown}>
       <div className="hist-hint" title={HISTORY.quickHintLabel(mac)}><span>{QUICK.title}</span><kbd className="kbd" aria-label={HISTORY.quickHintLabel(mac)}>{HISTORY.quickHint(mac)}</kbd></div>
       {items.length > 0 && (
         <input type="search" className="hist-search" aria-label={HISTORY.search} placeholder={HISTORY.searchPlaceholder} autoComplete="off"

@@ -17,12 +17,12 @@ import { isMulti } from "../routing";
 import type { Depth } from "../types";
 
 export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refreshKey, worlds = [], world = "all", onWorldChange = () => {}, onLibraryChange, onPositionChange, onLimited, libraryKey = 0,
-  depth, onDepth, onShowInternals, mode, onMode, chatOpen, onToggleChat, readBook = null, nav }:
+  depth, onDepth, onShowInternals, mode, onMode, chatOpen, onToggleChat, readBook = null, nav, onSlot }:
   { books: Book[]; hiddenBooks: Set<string>; onBooksChange: (s: Set<string>) => void; showInternals: boolean; refreshKey: number;
     worlds?: World[]; world?: string; onWorldChange?: (w: string) => void; onLibraryChange?: () => void; onPositionChange?: () => void;
     onLimited?: (limited: boolean) => void; libraryKey?: number;
     depth?: Depth; onDepth?: (d: Depth) => void; onShowInternals?: (on: boolean) => void;
-    readBook?: string | null; nav: NavState; mode?: Mode; onMode?: (m: Mode) => void; chatOpen?: boolean; onToggleChat?: () => void }) {
+    readBook?: string | null; nav: NavState; onSlot?: (el: HTMLElement | null) => void; mode?: Mode; onMode?: (m: Mode) => void; chatOpen?: boolean; onToggleChat?: () => void }) {
   const multi = isMulti();
   const [adding, setAdding] = useState(false);
   const [library, setLibrary] = useState(false);
@@ -36,6 +36,7 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
       <button className="tbtn icon" type="button" id={SETTINGS_BUTTON_ID} aria-label={nav.open ? SHELL.navClose : SHELL.navOpen} aria-expanded={nav.open}
         onClick={() => nav.setOpen(!nav.open)}><Icon name="menu" /></button>
       <span className="mark"><LoreMark /><span className="word">LORE</span></span>
+      {mode === "read" && <span className="bar-slot" ref={onSlot} />}
       <span className="spacer" />
       <ScopeMenu books={books} hiddenBooks={hiddenBooks} onBooksChange={onBooksChange} worlds={worlds} world={world} onWorldChange={onWorldChange}
         focusBook={readBook} refreshKey={libraryKey} onPositionChange={onPositionChange} onLimited={onLimited} />

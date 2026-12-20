@@ -1,3 +1,5 @@
+import { Icon } from "./icons";
+import { createPortal } from "react-dom";
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, isError } from "../api";
 import { READER } from "../messages";
@@ -116,10 +118,10 @@ const stepOf = (clip: HTMLElement) => clip.clientWidth + (parseFloat(getComputed
  *  next chapter flows in as the reader nears the end of this one. Contents and the book picker only jump. The place is
  *  remembered per book. Reading is never limited (it is the reader's own book): the gentle prompt offers to move the
  *  spoiler limit when the chapter in view is past it, and never moves it by itself. */
-export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionChange, onChrome, onBook, chromeHidden = false }:
+export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionChange, onChrome, onBook, chromeHidden = false, barSlot = null }:
   { books: Book[]; worlds?: World[]; target: ReaderTarget | null;
     onAsk: (s: ReadSelection) => void; onWhat: (s: ReadSelection) => void; onPositionChange?: () => void;
-    onChrome?: (hidden: boolean) => void; onBook?: (bookId: string | null) => void; chromeHidden?: boolean }) {
+    onChrome?: (hidden: boolean) => void; onBook?: (bookId: string | null) => void; chromeHidden?: boolean; barSlot?: HTMLElement | null }) {
   const readable = books.filter((b) => b.status === "graphed");
   const [bookId, setBookId] = useState<string | null>(() => target?.bookId ?? loadLastBook());
   const [order, setOrder] = useState<Entry[] | null>(null);
@@ -363,7 +365,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     const max = clip.scrollWidth - clip.clientWidth;
     clip.scrollLeft = Math.max(0, Math.min(max, clip.scrollLeft + dir * stepOf(clip)));
     setPick(null);
-    onChrome?.(dir > 0 || clip.scrollLeft > 4);
+    onChrome?.(true);
     refresh();
     void check();
   }, [refresh, check, onChrome]);
@@ -407,7 +409,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
       const host = hostOf(root.current, pages);
       if (host && !pages) {
         const d = host.scrollTop - lastTop.current;
-        if (host.scrollTop < 40 || d < -HIDE_AFTER) { onChrome?.(false); lastTop.current = host.scrollTop; }
+        if (d < -HIDE_AFTER) { onChrome?.(false); lastTop.current = host.scrollTop; }
         else if (d > HIDE_AFTER) { onChrome?.(true); lastTop.current = host.scrollTop; }
       }
       setPick((p) => (p && pickSource.current === "click" ? null : p));
@@ -416,7 +418,6 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     });
   };
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
-  useEffect(() => { if (!pages) onChrome?.(false); }, [pages]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // A touch screen turns pages by swipe (the page follows the finger) and by tapping the left or right third; a tap in the
   // middle shows or hides the bars. The animation is a setting, on by default for touch.
@@ -532,22 +533,25 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
       {chapters.map((c) => <ChapterSection key={c.seq} chapter={c} pad={cols === 2 && pages && spacers.includes(c.seq)} />)}
     </div>
   );
-  return (
-    <section className={`pane reader${pages ? " paged" : ""}`} aria-label={READER.region} ref={root}>
-      <div className="reader-bar">
-        <button className="tbtn" type="button" aria-expanded={showContents} aria-controls={`${uid}-toc`} aria-label={READER.contents} onClick={() => setShowContents((o) => !o)}><span className="lbl">{READER.contents}</span><span className="ico" aria-hidden="true">{"\u2261"}</span></button>
-        {readable.length > 1 && (
-          <select aria-label={READER.bookLabel} value={bookId ?? ""} onChange={(e) => { pending.current = null; setBookId(e.target.value); }}>
-            {readable.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
-          </select>
-        )}
-        <span className="reader-title">{readable.length > 1 ? "" : readable.find((b) => b.id === bookId)?.title}</span>
-        <span className="spacer" />
-        <div className="aa-wrap">
-          <button className="tbtn" type="button" aria-haspopup="dialog" aria-expanded={showText} aria-label={READER.textSettingsLabel} onClick={() => setShowText((o) => !o)}>{READER.textSettings}</button>
-          {showText && <TextSettingsPanel text={text} canSpread={canSpread} onChange={change} onClose={() => setShowText(false)} />}
-        </div>
+  // The reader's controls live in the app bar, in the slot it gives (one bar, not two).
+  const controls = (
+    <>
+      <button className="tbtn" type="button" aria-expanded={showContents} aria-controls={`${uid}-toc`} aria-label={READER.contents} onClick={() => setShowContents((o) => !o)}><span className="lbl">{READER.contents}</span><span className="ico" aria-hidden="true"><Icon name="contents" size={20} /></span></button>
+      {readable.length > 1 && (
+        <select aria-label={READER.bookLabel} value={bookId ?? ""} onChange={(e) => { pending.current = null; setBookId(e.target.value); }}>
+          {readable.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
+        </select>
+      )}
+      <span className="reader-title">{readable.length > 1 ? "" : readable.find((b) => b.id === bookId)?.title}</span>
+      <div className="aa-wrap">
+        <button className="tbtn" type="button" aria-haspopup="dialog" aria-expanded={showText} aria-label={READER.textSettingsLabel} onClick={() => setShowText((o) => !o)}>{READER.textSettings}</button>
+        {showText && <TextSettingsPanel text={text} canSpread={canSpread} onChange={change} onClose={() => setShowText(false)} />}
       </div>
+    </>
+  );
+  return (
+    <section className={`pane reader${pages ? " paged" : ""}`} aria-label={READER.region} ref={root} onClick={(e) => { if (!coarsePointer() && e.currentTarget.contains(e.target as Node)) onChrome?.(true); }}>
+      {barSlot && createPortal(controls, barSlot)}
       <div className="reader-body">
         {showContents && (
           <nav id={`${uid}-toc`} className="reader-toc" aria-label={READER.contents}>

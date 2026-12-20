@@ -31,8 +31,11 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 
-const open = (props: Partial<React.ComponentProps<typeof Reader>> = {}) =>
-  render(<Reader books={books} worlds={worlds} target={null} onAsk={vi.fn()} onWhat={vi.fn()} {...props} />);
+// The reader's controls are portaled into the app bar's slot.
+const open = (props: Partial<React.ComponentProps<typeof Reader>> = {}) => {
+  const slot = document.body.appendChild(document.createElement("div"));
+  return render(<Reader books={books} worlds={worlds} target={null} onAsk={vi.fn()} onWhat={vi.fn()} barSlot={slot} {...props} />);
+};
 
 describe("Reader", () => {
   it("flows from one chapter into the next with inline chapter headings", async () => {

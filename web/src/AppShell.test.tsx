@@ -122,3 +122,14 @@ test("on a phone the chat starts closed whatever the desktop saved, and what it 
   expect(panes()).not.toHaveClass("chat-closed");
   expect(localStorage.getItem("lore.chatOpen")).toBe("1");  // the desktop choice stays
 });
+
+test("opening the navigation overlays the page: nothing about the content's layout changes", async () => {
+  render(<App />);
+  const app = document.querySelector(".app") as HTMLElement;
+  const before = [app.className, panes().className, panes().getAttribute("style")];
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
+  expect([app.className, panes().className, panes().getAttribute("style")]).toEqual(before);
+  expect(document.querySelector(".nav-backdrop")).not.toBeNull();
+  expect(app.contains(document.querySelector(".nav"))).toBe(true);   // beside the page in the DOM, over it in the CSS (position: fixed)
+});

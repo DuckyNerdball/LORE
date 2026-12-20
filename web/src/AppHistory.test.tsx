@@ -58,7 +58,7 @@ test("Back and Escape return to the conversation, with the ask box ready", async
   render(<App />);
   await openHistory();
   expect(within(history()!).getByRole("button", { name: "Who is Yan?" })).toBeInTheDocument();
-  await userEvent.click(within(history()!).getByRole("button", { name: new RegExp(HISTORY.back) }));
+  await userEvent.click(screen.getByRole("button", { name: HISTORY.back }));
   expect(history()).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: HISTORY.open }));
   await userEvent.keyboard("{Escape}");
@@ -159,4 +159,22 @@ test("deleting an entry removes it from the list and from storage; Clear history
   expect(screen.queryByRole("button", { name: "Where is the marsh?" })).toBeNull();
   expect(screen.getByText(HISTORY.empty)).toBeInTheDocument();
   await waitFor(() => expect(JSON.parse(localStorage.getItem("lore-history-v1")!)).toEqual([]));
+});
+
+test("the chat header: a title and spaced icon buttons with names; History turns the title to History and adds a back arrow", async () => {
+  render(<App />);
+  await screen.findByPlaceholderText(UI.askPlaceholder);
+  const bar = document.querySelector(".chat-bar") as HTMLElement;
+  expect(within(bar).getByRole("heading", { name: "Chat" })).toBeInTheDocument();
+  const hist = within(bar).getByRole("button", { name: HISTORY.open });
+  expect(hist).toHaveAttribute("title", HISTORY.open);
+  expect(hist).toHaveAttribute("aria-pressed", "false");
+  expect(within(bar).getByRole("button", { name: "Close chat" })).toHaveAttribute("title", "Close chat");
+  expect(within(bar).queryByRole("button", { name: HISTORY.back })).toBeNull();
+  await userEvent.click(hist);
+  expect(within(bar).getByRole("heading", { name: HISTORY.title })).toBeInTheDocument();
+  expect(hist).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(within(bar).getByRole("button", { name: HISTORY.back }));
+  expect(within(bar).getByRole("heading", { name: "Chat" })).toBeInTheDocument();
+  expect(hist).toHaveAttribute("aria-pressed", "false");
 });

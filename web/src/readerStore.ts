@@ -10,7 +10,6 @@ export interface TextSettings { size: number; family: FontFamily; width: Width; 
 export interface BookPlace { seq: number; scroll: number; at?: number }
 
 export const MODE_KEY = "lore.mode";
-export const NAV_KEY = "lore.nav";
 export const CHAT_KEY = "lore.chatOpen";
 export const CHAT_READ_KEY = "lore.chatOpen.read";
 export const TEXT_KEY = "lore.reader.text";
@@ -25,10 +24,6 @@ const set = (key: string, value: string) => { try { localStorage.setItem(key, va
 
 export const loadMode = (): Mode => (get(MODE_KEY) === "read" ? "read" : "explore");
 export const saveMode = (m: Mode) => set(MODE_KEY, m);
-
-/** The side navigation, remembered per view (Explore, Read); closed until it is opened. */
-export const loadNavOpen = (mode: Mode): boolean => get(`${NAV_KEY}.${mode}`) === "1";
-export const saveNavOpen = (mode: Mode, open: boolean) => set(`${NAV_KEY}.${mode}`, open ? "1" : "0");
 
 /** The chat panel: the saved choice, else open on a wide screen and closed on a narrow one (where it is an overlay). */
 export function loadChatOpen(wide: boolean): boolean {

@@ -12,6 +12,7 @@ import { HowPanel } from "./HowPanel";
 import { ReportAnswer } from "./ReportAnswer";
 import { AskBox } from "./AskBox";
 import { HistoryView } from "./HistoryView";
+import { Icon } from "./icons";
 import { Sections } from "./Sections";
 import { ShortAnswer } from "./ShortAnswer";
 import { StepList } from "./StepList";
@@ -57,10 +58,12 @@ export function ChatPane({ attached = null, onDetach, onClose, ask, limited = fa
   return (
     <section className="pane chat" aria-label="Conversation">
       <div className="chat-bar">
-        {history && <button className="tbtn" type="button" aria-pressed={showHistory} onClick={() => setShowHistory((o) => !o)}>{HISTORY.open}</button>}
-        {(inChat || showHistory) && ask.clear && <button className="tbtn" type="button" title={CHAT.newChatHint}
-          onClick={() => { if (showHistory && history) { history.onNew(); back(); } else ask.clear?.(); }}>{CHAT.newChat}</button>}
-        {onClose && <button className="tbtn chat-close" type="button" aria-label={SHELL.chatClose} onClick={onClose}>{SHELL.chatHide}</button>}
+        {showHistory && <button className="tbtn icon" type="button" aria-label={HISTORY.back} title={HISTORY.back} onClick={back}><Icon name="back" /></button>}
+        <h2 className="chat-title">{showHistory ? HISTORY.title : SHELL.chat}</h2>
+        {history && <button className="tbtn icon" type="button" aria-label={HISTORY.open} title={HISTORY.open} aria-pressed={showHistory} onClick={() => setShowHistory((o) => !o)}><Icon name="history" /></button>}
+        {(inChat || showHistory) && ask.clear && <button className="tbtn icon" type="button" aria-label={CHAT.newChat} title={CHAT.newChatHint}
+          onClick={() => { if (showHistory && history) { history.onNew(); back(); } else ask.clear?.(); }}><Icon name="compose" /></button>}
+        {onClose && <button className="tbtn icon" type="button" aria-label={SHELL.chatClose} title={SHELL.chatClose} onClick={onClose}><Icon name="close" /></button>}
       </div>
       {history && showHistory ? (
         <HistoryView {...history} onReplay={(id) => { history.onReplay(id); back(); }} onClose={back} />

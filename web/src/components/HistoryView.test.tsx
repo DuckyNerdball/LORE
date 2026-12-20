@@ -100,13 +100,9 @@ test("a Ctrl K hint is shown", () => {
   expect(screen.getByText(/Ctrl K|\u2318K/)).toBeInTheDocument();
 });
 
-test("Back and Escape both return to the conversation, and focus starts on Back", async () => {
+test("Escape returns to the conversation", async () => {
   const h = handlers();
   render(<HistoryView items={items} current={null} worlds={worlds} now={now} {...h} />);
-  const back = screen.getByRole("button", { name: new RegExp(HISTORY.back) });
-  expect(back).toHaveFocus();
-  await userEvent.click(back);
+  await userEvent.keyboard("{Escape}");   // focus starts in the panel
   expect(h.onClose).toHaveBeenCalledTimes(1);
-  await userEvent.keyboard("{Escape}");
-  expect(h.onClose).toHaveBeenCalledTimes(2);
 });

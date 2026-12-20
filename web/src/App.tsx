@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, authApi, isError, keyApi, onKeyProblem } from "./api";
 import { isNarrow } from "./narrow";
+import { useChrome } from "./useChrome";
 import { useNav } from "./useNav";
 import { ChatPane } from "./components/ChatPane";
 import { KeyOnboarding } from "./components/KeyOnboarding";
@@ -89,12 +90,13 @@ function ReadingApp() {
   const [exploreChat, setExploreChat] = useState(() => !isNarrow() && loadChatOpen(typeof window === "undefined" || window.innerWidth > 900));
   const [readChat, setReadChat] = useState(() => !isNarrow() && loadReadChat());
   const chatOpen = mode === "read" ? readChat : exploreChat;
-  const [barHidden, setBarHidden] = useState(false);
-  const nav = useNav(mode);
+  const { hidden: barHidden, setHidden: setBarHidden, reset: hideBar } = useChrome(mode === "read");
+  const nav = useNav();
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const [readBook, setReadBook] = useState<string | null>(null);
   const [readerTarget, setReaderTarget] = useState<ReaderTarget | null>(null);
   const [attached, setAttached] = useState<ReadSelection | null>(null);
-  const chooseMode = useCallback((m: Mode) => { setMode(m); saveMode(m); setBarHidden(false); }, []);
+  const chooseMode = useCallback((m: Mode) => { setMode(m); saveMode(m); hideBar(); }, [hideBar]);
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const setChat = useCallback((open: boolean) => {
@@ -166,13 +168,13 @@ function ReadingApp() {
   const graphed = books.filter((b) => b.status === "graphed");
   const noBooks = graphed.length > 0 && graphed.every((b) => hiddenBooks.has(b.id));
   return (
-    <div className={`app${nav.open && nav.docked ? " nav-docked" : ""}${mode === "read" ? " reading" : ""}${mode === "read" && barHidden ? " bar-hidden" : ""}`}>
+    <div className={`app${mode === "read" ? " reading" : ""}${mode === "read" && barHidden ? " bar-hidden" : ""}`}>
       {mode === "read" && <div className="bar-hover" onMouseEnter={() => setBarHidden(false)} />}
       <TopBar readBook={mode === "read" ? readBook : null} books={books} hiddenBooks={hiddenBooks} onBooksChange={setHiddenBooks} showInternals={showInternals} refreshKey={refreshKey}
         worlds={worlds ?? []} world={world} onWorldChange={switchWorld} onLibraryChange={() => setLibraryVersion((v) => v + 1)} onPositionChange={positionChanged}
         libraryKey={libraryVersion} onLimited={setLimited}
         mode={mode} onMode={chooseMode} chatOpen={chatOpen} onToggleChat={toggleChat}
-        depth={ask.depth} onDepth={ask.setDepth} onShowInternals={chooseInternals} nav={nav} />
+        depth={ask.depth} onDepth={ask.setDepth} onShowInternals={chooseInternals} nav={nav} onSlot={setBarSlot} />
       {ask.importable > 0 && (
         <div className="import-offer" role="status">
           <span>{HISTORY.importOffer(ask.importable)}</span>
@@ -186,7 +188,7 @@ function ReadingApp() {
           onSection={(index) => setReading((r) => (r.run === ask.run && r.index === index ? r : { run: ask.run, index }))} />
         <GraphPane key={ask.run} state={ask.state} hiddenBooks={hiddenBooks} hoverChunks={hoverChunks} noBooks={noBooks} books={books} overview={overview} world={world} positionVersion={positionVersion} onAsk={ask.ask}
           section={reading.run === ask.run ? reading.index : null} />
-        {mode === "read" && <Reader books={books} worlds={worlds ?? []} target={readerTarget} onAsk={askAbout} onWhat={whatIsThis} onPositionChange={positionChanged} onChrome={setBarHidden} chromeHidden={barHidden} onBook={setReadBook} />}
+        {mode === "read" && <Reader books={books} worlds={worlds ?? []} target={readerTarget} onAsk={askAbout} onWhat={whatIsThis} onPositionChange={positionChanged} onChrome={setBarHidden} chromeHidden={barHidden} barSlot={barSlot} onBook={setReadBook} />}
       </div>
       {mode === "read" && !chatOpen && <button className="chat-fab" type="button" aria-label={READER.openChat} aria-keyshortcuts="Control+\ Meta+\" onClick={() => { setChat(true); focusAsk(); }}>{READER.openChatShort}</button>}
       </ReaderLinkContext.Provider>

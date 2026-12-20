@@ -124,7 +124,11 @@ header .pop:has(.scope-btn){min-width:0;flex:0 1 auto}
 .turn-toggle .caret{flex:none;font-size:10px}
 .turn-preview{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .show-earlier{align-self:center}
-.chat-bar{display:flex;justify-content:flex-end;padding:8px 16px 0}
+.chat-bar{display:flex;align-items:center;gap:6px;padding:8px 12px 0 16px}
+.chat-title{margin:0;font:600 15px var(--f-ui);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-bar .tbtn.icon{width:40px;height:40px;padding:0;justify-content:center;border-color:transparent;background:none;color:var(--muted)}
+.chat-bar .tbtn.icon:hover{color:var(--ink);background:var(--sunk)}
+.chat-bar .tbtn.icon[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
 .steps{list-style:none;margin:0;padding:10px 12px;background:var(--sunk);border-radius:8px;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .steps li{display:flex;gap:8px;align-items:baseline;color:var(--muted)}
 .steps li .dot{width:14px;flex:none;text-align:center;font-size:11px}
@@ -365,7 +369,6 @@ details.evidence{margin-top:8px;border-top:1px solid var(--line);padding-top:6px
 
 /* history: always a drawer over the page, never a layout column */
 .hist{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px;padding:12px;overflow:hidden}
-.hist-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .hist h2{margin:0;font:600 11px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .btn-new{border:1px solid var(--accent);background:var(--accent);color:var(--panel);border-radius:8px;padding:7px 12px;font-weight:600;font-size:13px;cursor:pointer}
 .btn-new:hover{filter:brightness(1.08)}
@@ -671,25 +674,26 @@ a.tbtn.primary{color:var(--panel)}
 .classics-item .tbtn{flex:none}
 
 /* App shell: Explore | Read, and the collapsible chat panel. */
-/* The navigation (components/Nav.tsx): docked beside the content on a wide screen, a drawer over the page elsewhere. */
-:root{--nav-w:220px}
-.nav{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:10px;background:var(--bg);position:fixed;top:0;bottom:0;left:0;overflow-y:auto}
-.nav.docked{z-index:45;width:var(--nav-w);box-shadow:2px 0 10px rgba(0,0,0,.18)}
-.nav.overlay{z-index:70;width:min(300px,86vw);box-shadow:6px 0 40px rgb(0 0 0 / .35)}
+/* The navigation (components/Nav.tsx): a drawer that slides over the page, on every screen; the page never moves. */
+.nav{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:10px;background:var(--bg);position:fixed;z-index:70;top:0;bottom:0;left:0;width:min(300px,86vw);overflow-y:auto;box-shadow:6px 0 40px rgb(0 0 0 / .35);animation:nav-in .2s ease-out}
 .nav .grow{flex:1}
 .nav-close{align-self:flex-end;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:8px;padding:6px;display:flex}
 .nav-close:hover{color:var(--ink);background:var(--sunk)}
-.nav-item{border:0;background:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;font:inherit;min-height:44px;gap:12px;padding:0 12px;border-radius:10px;font-size:15px;text-align:left;justify-content:flex-start}
+.nav-item{border:0;background:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:flex-start;font:inherit;min-height:44px;gap:12px;padding:0 12px;border-radius:10px;font-size:15px;text-align:left}
 .nav-item:hover{color:var(--ink)}
 .nav-item.on{background:var(--accent);color:var(--panel)}
 .nav-item:focus-visible,.nav-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .nav .quota{padding:8px 12px}
-.nav-backdrop{position:fixed;inset:0;z-index:65;background:rgb(0 0 0 / .4)}
-.app.nav-docked{padding-left:calc(var(--nav-w) + 16px)}
-.app.nav-docked > header{margin-left:calc(-1*(var(--nav-w) + 16px));padding-left:calc(var(--nav-w) + 16px)}
+.nav-backdrop{position:fixed;inset:0;z-index:65;background:rgb(0 0 0 / .4);animation:fade-in .2s ease-out}
+@keyframes nav-in{from{transform:translateX(-100%)}}
+@keyframes fade-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.nav,.nav-backdrop,.pane.chat,header{animation:none;transition:none}}
 .tbtn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .panes.chat-closed{grid-template-columns:1fr}
-.panes.chat-closed .pane.chat{display:none}
+/* The chat slides in from, and out to, the right edge; shut, it waits there out of sight and out of reach. */
+.panes{overflow-x:clip}
+.pane.chat{transition:transform .2s ease-out}
+.panes.chat-closed .pane.chat{position:fixed;top:0;bottom:0;right:0;width:min(440px,100%);z-index:30;transform:translateX(110%);visibility:hidden;pointer-events:none;transition:transform .2s ease-in,visibility 0s .2s}
 .panes.read .pane.graphpane{display:none}
 .pane.chat{order:2}
 .panes:not(.read) .pane.reader{display:none}
@@ -700,9 +704,8 @@ a.tbtn.primary{color:var(--panel)}
 /* Read mode */
 .pane.reader{position:relative}
 .panes.read .pane.reader{height:100vh;height:100dvh}
-.reader-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;flex-wrap:wrap}
-.reader-bar select{max-width:260px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 8px;font-size:13px;color:inherit}
-.reader-title{font:600 14px var(--f-book);color:var(--muted)}
+.reader-title{font:600 14px var(--f-book);color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ico,.fit-icon{display:none}
 .reader-body{flex:1;min-height:0;display:flex}
 .reader-toc{flex:none;width:240px;overflow-y:auto;border-right:1px solid var(--line);padding:8px 0}
 .reader-toc ol{list-style:none;margin:0;padding:0}
@@ -741,18 +744,18 @@ a.tbtn.primary{color:var(--panel)}
 .chat-fab{position:fixed;right:16px;bottom:5px;z-index:25;border:1px solid var(--accent);background:var(--accent);color:var(--panel);border-radius:999px;padding:6px 14px;font-weight:600;font-size:13px;opacity:.92;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .chat-fab:hover{filter:brightness(1.08)}
 .app.reading{grid-template-rows:1fr;gap:0;position:relative;padding-block:0}
-.app.reading > header{position:fixed;top:0;left:0;right:0;margin-inline:0;z-index:40;transition:transform .22s ease}
+.app.reading > header{position:fixed;top:0;left:0;right:0;margin-inline:0;z-index:40;transition:transform .15s ease}
 .app.reading.bar-hidden > header{transform:translateY(-110%)}
 .app.reading .panes{padding-top:0}
-.app.reading.nav-docked > header{margin-left:0}
-/* The bars float over the page and never take room from it: it is always the whole window, so showing or hiding them
-   (turning a page hides them) changes nothing about where the text sits. */
-.app.reading .reader-bar{position:absolute;top:60px;left:0;right:0;z-index:30;transition:opacity .2s,transform .2s}
-.app.reading.bar-hidden .reader-bar{opacity:0;transform:translateY(-12px);pointer-events:none}
-.app.reading:not(.bar-hidden) .reader-toc{padding-top:116px}
+/* One slim bar, hidden while reading: it floats over the page and never takes room from it, so showing or hiding it
+   changes nothing about where the text sits. The reader's own controls are portaled into .bar-slot. */
+.app.reading > header{padding-block:5px}
+.app.reading .mark{display:none}
+.bar-slot{display:contents}
+.bar-slot select{max-width:260px;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 8px;font-size:13px;color:inherit;text-overflow:ellipsis}
+.app.reading .reader-toc{position:absolute;z-index:20;top:0;bottom:0;left:0;background:var(--panel);padding-top:64px;box-shadow:6px 0 24px rgba(0,0,0,.2)}
 .bar-hover{position:fixed;top:0;left:0;right:0;height:10px;z-index:27}
 .pane.reader{border:0;background:transparent;border-radius:0}
-.reader-bar{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.18)}
 .reader-stage{flex:1;min-width:0;min-height:0;position:relative;display:flex;flex-direction:column}
 .reader-scroll{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;padding:40px clamp(20px,6vw,96px) 30vh;outline:none}
 .reader-foot{flex:none;height:44px;display:flex;align-items:center;justify-content:center;pointer-events:none}
@@ -807,7 +810,6 @@ a.tbtn.primary{color:var(--panel)}
   .app.reading{padding-inline:0}
   .reader-foot{justify-content:flex-start;padding-left:16px}
   .reader-scroll{padding:28px 18px 30vh}
-  .app.reading .reader-bar{left:10px;right:10px}
   .pages-wrap{padding:28px 18px 0}
   .page-zone{width:22%}
 }
@@ -824,7 +826,6 @@ a.tbtn.primary{color:var(--panel)}
   .menu.scope-menu{position:fixed;top:64px;left:10px;right:10px;bottom:auto;width:auto;max-height:calc(100dvh - 76px);box-shadow:0 12px 40px rgb(0 0 0 / .35)}
     .legend{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .legend span,.legend .wlegend{flex:none}
-  .chat-bar{gap:8px}
   /* 44px targets (inline citations and chips get an invisible larger hit area instead) */
   button:not(.cite):not(.linkbtn):not(.sent):not(.page-zone):not(.sel-pop button),select,summary,
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]){min-height:44px}
@@ -833,7 +834,6 @@ a.tbtn.primary{color:var(--panel)}
   .app.reading > header{overflow:visible}
   header .tbtn.icon,header .tbtn[aria-pressed]{min-width:44px;justify-content:center}
   .pane.graphpane{height:calc(100dvh - 84px)}
-  .reader-bar select{min-width:0;flex:1}
 }
 @media (max-width:640px){
   /* Entity / edge / path cards become full-screen sheets over the graph. */
@@ -843,7 +843,6 @@ a.tbtn.primary{color:var(--panel)}
   .side-card .tabs{gap:6px}
 }
 
-.reader-bar .ico,.fit-icon{display:none}
 @media (max-width:640px){
   /* Graph: fills the screen, a one-line header, the fit button beside Filters. */
   .pane.graphpane{height:calc(100dvh - 76px);min-height:0}
@@ -854,16 +853,15 @@ a.tbtn.primary{color:var(--panel)}
   .gtools .esearch{flex:1;min-width:0}
   .gtools .fit-icon{display:inline-flex;align-items:center;justify-content:center;min-width:44px;font-size:20px;padding:0}
   .gcanvas{touch-action:none}
-  /* Read: one row, Contents as an icon, the book select shrinking. */
-  .reader-bar{flex-wrap:nowrap;gap:6px;padding:6px 8px}
-  .reader-bar .lbl{display:none}
-  .reader-bar .ico{display:inline;font-size:20px}
-  .reader-bar .tbtn{min-width:44px;justify-content:center;padding-inline:8px}
-  .reader-bar select{flex:1 1 0;min-width:0;max-width:none;text-overflow:ellipsis}
-  .reader-bar .reader-title{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .reader-bar .spacer{display:none}
+  /* Read, one bar: Contents as an icon, the book's title or select taking what is left, the scope as its icon. */
+  .app.reading > header{gap:6px;padding:4px 8px}
+  .app.reading > header .spacer{display:none}
+  .bar-slot .ico{display:inline-flex}
+  .bar-slot select,.bar-slot .reader-title{flex:1 1 0;min-width:0;max-width:none}
+  .reader-title:empty{display:none}
+  .app.reading .scope-text{display:none}
+  .app.reading .scope-btn > .icon{display:inline}
 }
-@media (max-width:640px){.reader-bar .reader-title:empty{display:none}}
 
 @media (max-width:640px){
   /* The chat is a full-screen sheet under the app bar; the bar (Explore/Read, Chat, menu) stays reachable. */
@@ -879,7 +877,7 @@ a.tbtn.primary{color:var(--panel)}
 
 @media (max-width:640px){
   /* Nothing may make the page wider than the screen: flex and grid children may shrink below their content. */
-  .app,.panes,.pane,.gbar,.gtools,.gwrap,.legend,.reader-bar,header{min-width:0;max-width:100%}
+  .app,.panes,.pane,.gbar,.gtools,.gwrap,.legend,header{min-width:0;max-width:100%}
   .panes > *{min-width:0}
   .gbar .legend{min-width:0;max-width:100%;overflow-x:auto}
   html,body{overflow-x:hidden}
@@ -889,11 +887,10 @@ a.tbtn.primary{color:var(--panel)}
 @media (max-width:340px){.scope-text .s-mid{display:none}.scope-text .s-short{display:inline}}
 @media (min-width:641px) and (max-width:900px){.scope-text .s-full{display:none}.scope-text .s-mid{display:inline}}
 /* In Read the top bar floats over the page: the docked chat starts below it, as the reader does. */
-@media (min-width:901px){.app.reading:not(.bar-hidden) .pane.chat{margin-top:60px}}
+@media (min-width:901px){.app.reading:not(.bar-hidden) .pane.chat{margin-top:54px}}
 
 /* Scroll: every chapter start (the heading block, wherever it falls in the file) is the same break: a screenful of
    space, a rule, then the label and title. Only the very first thing in the window has nothing before it. */
 .reader-scroll .chapter-head:not(.front){margin-top:40vh;padding-top:2.5em;border-top:1px solid var(--line)}
 .reader-scroll .chapter:first-child > .chapter-head:first-child{margin-top:0;padding-top:0;border-top:0}
 .pane.chat .hist{flex:1;border:0;border-radius:0;background:transparent}
-.hist-head{gap:12px;justify-content:flex-start}
