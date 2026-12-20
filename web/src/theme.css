@@ -879,7 +879,7 @@ a.tbtn.primary{color:var(--panel)}
   .gbar .legend{min-width:0;max-width:100%;overflow-x:auto}
   html,body{overflow-x:hidden}
 }
-@media (max-width:640px){.mode-switch{flex:none}}
+@media (max-width:640px){.mode-switch{flex:none}.import-offer{top:68px;bottom:auto;left:10px;right:10px;max-width:none}}
 @media (max-width:360px){header .mark{display:none}}
 /* In Read the top bar floats over the page: the docked chat starts below it, as the reader does. */
 @media (min-width:901px){.app.reading:not(.bar-hidden) .pane.chat{margin-top:60px}}

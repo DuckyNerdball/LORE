@@ -26,6 +26,13 @@ const RingedNode = createNodeBorderProgram({
 });
 
 // A colour token at a lower opacity, for sigma (which takes rgba); a colour it can't read is returned as is.
+/** True when the points spread clearly wider than tall. */
+function isLandscape(points: ({ x: number; y: number } | undefined)[]): boolean {
+  const xs = points.filter((p) => p).map((p) => p!.x), ys = points.filter((p) => p).map((p) => p!.y);
+  if (xs.length < 2) return false;
+  return Math.max(...xs) - Math.min(...xs) > 1.2 * (Math.max(...ys) - Math.min(...ys));
+}
+
 export function withAlpha(color: string, alpha: number): string {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
   if (!m) return color;
@@ -165,9 +172,12 @@ export function GraphCanvas({ view, positions, onNodeClick, onEdgeClick, pinned 
     // shows two or more worlds; with one world they are noise.
     const manyWorlds = new Set(v.nodes.map((n) => n.world?.id).filter((w) => w != null)).size > 1;
     const sizes = nodeSizes(v);
+    // A phone pane is portrait: a landscape layout is turned a quarter so the fitted graph fills its width.
+    const turn = narrow && isLandscape(v.nodes.map((n) => pos.get(n.id)));
     for (const raw of v.nodes) {
       const n = manyWorlds ? raw : { ...raw, world: undefined };
-      const at = pos.get(n.id) ?? { x: 500, y: 350 };
+      const spot = pos.get(n.id) ?? { x: 500, y: 350 };
+      const at = turn ? { x: -spot.y, y: spot.x } : spot;
       const dim = n.state === "dim";
       const seed = n.seedPart !== null;
       const color = dim ? p.faint : p.v(KIND_VAR[n.kind] ?? "--k-other");

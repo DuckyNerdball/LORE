@@ -58,11 +58,12 @@ export function ChatPane({ attached = null, onDetach, onClose, ask, limited = fa
     <section className="pane chat" aria-label="Conversation">
       <div className="chat-bar">
         {history && <button className="tbtn" type="button" aria-pressed={showHistory} onClick={() => setShowHistory((o) => !o)}>{HISTORY.open}</button>}
-        {inChat && ask.clear && <button className="tbtn" type="button" title={CHAT.newChatHint} onClick={ask.clear}>{CHAT.newChat}</button>}
+        {(inChat || showHistory) && ask.clear && <button className="tbtn" type="button" title={CHAT.newChatHint}
+          onClick={() => { if (showHistory && history) { history.onNew(); back(); } else ask.clear?.(); }}>{CHAT.newChat}</button>}
         {onClose && <button className="tbtn chat-close" type="button" aria-label={SHELL.chatClose} onClick={onClose}>{SHELL.chatHide}</button>}
       </div>
       {history && showHistory ? (
-        <HistoryView {...history} onReplay={(id) => { history.onReplay(id); back(); }} onNew={() => { history.onNew(); back(); }} onClose={back} />
+        <HistoryView {...history} onReplay={(id) => { history.onReplay(id); back(); }} onClose={back} />
       ) : (<>
       <div className="thread" aria-live="polite">
         {!inChat && (

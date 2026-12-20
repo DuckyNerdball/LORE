@@ -48,6 +48,11 @@ export function loadText(): TextSettings {
     };
   } catch { return DEFAULT_TEXT; }
 }
+// How much of the ideal page (pageCount's estimate) real text fills; measured in Pages, then used by Scroll too.
+const FILL_KEY = "lore.reader.fill";
+export const FILL_DEFAULT = 0.6;
+export const loadFill = (): number => { const v = Number(get(FILL_KEY)); return v >= 0.3 && v <= 1.2 ? v : FILL_DEFAULT; };
+export const saveFill = (fill: number) => set(FILL_KEY, String(fill));
 export const saveText = (t: TextSettings) => set(TEXT_KEY, JSON.stringify(t));
 
 const places = (): Record<string, BookPlace> => {

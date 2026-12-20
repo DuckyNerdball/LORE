@@ -8,9 +8,9 @@ export const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/
 
 /** Earlier questions, grouped by day, searchable: the view the chat panel shows in place of the conversation.
  *  Back (or Escape) returns to the conversation. */
-export function HistoryView({ items, current, world = "all", worlds = [], now, onReplay, onDelete, onClear, onNew, onClose }:
+export function HistoryView({ items, current, world = "all", worlds = [], now, onReplay, onDelete, onClear, onClose }:
   { items: HistoryItem[]; current: string | null; world?: string; worlds?: World[]; now?: Date;
-    onReplay: (id: string) => void; onDelete: (id: string) => void; onClear: () => void; onNew: () => void; onClose: () => void }) {
+    onReplay: (id: string) => void; onDelete: (id: string) => void; onClear: () => void; onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState(false);
   const root = useRef<HTMLElement>(null);
@@ -28,7 +28,6 @@ export function HistoryView({ items, current, world = "all", worlds = [], now, o
         <button className="tbtn hist-back" type="button" onClick={onClose}>{"\u2190 "}{HISTORY.back}</button>
         <h2>{HISTORY.title}</h2>
       </div>
-      <button className="btn-new" type="button" title={HISTORY.newQuestionHint} onClick={onNew}>{HISTORY.newQuestion}</button>
       <div className="hist-hint" title={HISTORY.quickHintLabel(mac)}><span>{QUICK.title}</span><kbd className="kbd" aria-label={HISTORY.quickHintLabel(mac)}>{HISTORY.quickHint(mac)}</kbd></div>
       {items.length > 0 && (
         <input type="search" className="hist-search" aria-label={HISTORY.search} placeholder={HISTORY.searchPlaceholder} autoComplete="off"

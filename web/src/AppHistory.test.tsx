@@ -135,9 +135,9 @@ test("New chat clears the answer, returns the graph to the library and focuses t
   expect(await screen.findByRole("group", { name: "Graph view" })).toBeInTheDocument();
   await openHistory(); // an answer: the This answer | Library toggle
   expect(screen.queryByText(UI.emptyIntro)).toBeNull();
-  // The history view's own New chat (the thread bar has one too).
-  const drawer = screen.getByRole("region", { name: HISTORY.title });
-  await userEvent.click(within(drawer).getByRole("button", { name: HISTORY.newQuestion }));
+  // The chat header's New chat, with History open, is the one way to start afresh from there.
+  expect(screen.getAllByRole("button", { name: HISTORY.newQuestion })).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: HISTORY.newQuestion }));
   expect(await screen.findByText(UI.emptyIntro)).toBeInTheDocument();
   expect(screen.queryByRole("group", { name: "Graph view" })).toBeNull(); // nothing asked: the library alone
   expect(screen.getByText(UI.overviewStage)).toBeInTheDocument();

@@ -14,7 +14,7 @@ const items: HistoryItem[] = [
   { id: "3", question: "Old question", askedAt: at(20), events: [] }, // saved before worlds: no world
 ];
 const worlds = [{ id: 1, name: "Alpha Saga", books: [] }, { id: 2, name: "Beta Realm", books: [] }];
-const handlers = () => ({ onReplay: vi.fn(), onDelete: vi.fn(), onClear: vi.fn(), onNew: vi.fn(), onClose: vi.fn() });
+const handlers = () => ({ onReplay: vi.fn(), onDelete: vi.fn(), onClear: vi.fn(), onClose: vi.fn() });
 const show = (h = handlers(), extra: Partial<React.ComponentProps<typeof HistoryView>> = {}) => {
   render(<HistoryView items={items} current="2" world="1" worlds={worlds} now={now} {...h} {...extra} />);
   return h;
@@ -80,14 +80,12 @@ test("Clear history asks first; Keep backs out and Clear clears", async () => {
   expect(h.onClear).toHaveBeenCalledTimes(1);
 });
 
-test("New question is a button; an empty history says what will appear and offers no clear or search", async () => {
+test("an empty history says what will appear and offers no clear or search", () => {
   const h = handlers();
   render(<HistoryView items={[]} current={null} now={now} {...h} />);
   expect(screen.getByText(HISTORY.empty)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: HISTORY.clear })).toBeNull();
   expect(screen.queryByRole("searchbox")).toBeNull();
-  await userEvent.click(screen.getByRole("button", { name: HISTORY.newQuestion }));
-  expect(h.onNew).toHaveBeenCalled();
 });
 
 test("the world badge shows only when the entry's world differs from the selected one", () => {

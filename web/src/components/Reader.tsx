@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, isError } from "../api";
 import { READER } from "../messages";
-import { DEFAULT_TEXT, loadLastBook, loadPlace, loadText, savePlace, saveText, SIZE_MAX, SIZE_MIN, type FontFamily, type ReadMode, type TextSettings, type Width } from "../readerStore";
+import { DEFAULT_TEXT, loadFill, loadLastBook, loadPlace, loadText, saveFill, savePlace, saveText, SIZE_MAX, SIZE_MIN, type FontFamily, type ReadMode, type TextSettings, type Width } from "../readerStore";
 import type { ReaderTarget } from "../readerLink";
 import { bookPage, estimateCharsPerPage, pageAtFraction } from "../pageCount";
 import { splitSentences } from "../sentences";
@@ -478,26 +478,27 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     bookTitle: readable.find((b) => b.id === bookId)?.title });
 
   // Page numbers are estimated from the book's character counts and what a page holds at this text size and screen;
-  // fixed for a given size and screen (in Pages, from the first chapter really laid out in pages).
+  // fixed for a given size and screen; Pages measures how full its pages are and Scroll reuses that.
   const [charsPerPage, setCharsPerPage] = useState(1500);
   const calibrated = useRef<{ key: string; value: number } | null>(null);
   const pageKey = useRef("");
-  const estimated = useRef(1500);
+  const ideal = useRef(1500);
   useEffect(() => {
     const host = hostOf(root.current, pages);
     if (!host || !range) return;
     const gap = pages ? parseFloat(getComputedStyle(host.firstElementChild ?? host).columnGap) || 0 : 0;
     const w = pages ? (host.clientWidth - gap * (cols - 1)) / cols : (host.querySelector<HTMLElement>(".reader-content")?.clientWidth ?? host.clientWidth);
     pageKey.current = [text.mode, text.size, text.family, text.width, cols, Math.round(w), host.clientHeight].join("|");
-    estimated.current = estimateCharsPerPage(w, host.clientHeight, text.size);
-    setCharsPerPage(calibrated.current?.key === pageKey.current ? calibrated.current.value : estimated.current);
+    ideal.current = estimateCharsPerPage(w, host.clientHeight, text.size);
+    setCharsPerPage(calibrated.current?.key === pageKey.current ? calibrated.current.value : Math.round(ideal.current * loadFill()));
   }, [pages, range !== null, text.size, text.family, text.width, cols, nonce]);  // eslint-disable-line react-hooks/exhaustive-deps
   const entry = order?.find((e) => e.seq === view?.seq);
   useEffect(() => {
     if (!pages || !view?.pages || view.pages < 3 || !entry?.chars || calibrated.current?.key === pageKey.current) return;
     // A chapter whose pages came out far from the estimate (a short one, a page of verse) says little about the rest.
     const measured = entry.chars / view.pages;
-    if (entry.chars < 5000 || measured < estimated.current / 2 || measured > estimated.current * 2) return;
+    if (entry.chars < 5000 || measured < ideal.current / 4 || measured > ideal.current * 1.2) return;
+    saveFill(measured / ideal.current);  // Scroll counts pages the same way
     calibrated.current = { key: pageKey.current, value: Math.round(measured) };
     setCharsPerPage(calibrated.current.value);
   }, [pages, view?.seq, view?.pages]);  // eslint-disable-line react-hooks/exhaustive-deps
