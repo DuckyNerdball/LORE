@@ -8,6 +8,7 @@ const PATHS = {
   scope: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></>,
   explore: <><circle cx="6" cy="17" r="2.2" /><circle cx="12" cy="6" r="2.2" /><circle cx="18" cy="16" r="2.2" /><path d="M7.2 15.2 10.8 7.9M13.9 7.4l3 6.8M8.2 17.4l7.6-1" /></>,
   read: <><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v13c-3-1-6-1-8 1-2-2-5-2-8-1z" /><path d="M12 6v13" /></>,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   out: <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />,
 };

@@ -178,7 +178,6 @@ describe("Pages", () => {
     expect(clip().scrollLeft).toBe(1000);
     touch("pointerdown", 100, 100, 200); touch("pointermove", 200, 100, 240); touch("pointerup", 300, 100, 280);   // and back
     expect(clip().scrollLeft).toBe(0);
-    expect(await screen.findByRole("progressbar", { name: "Progress through the book" })).toBeInTheDocument();
   });
 
   it("a short, slow swipe turns nothing; a tap on the right or left third turns, a tap in the middle does not", async () => {

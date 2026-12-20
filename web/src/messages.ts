@@ -1579,7 +1579,7 @@ export const READER = {
   statusPageHint: "Estimated for this text size",
   syncPrompt: (page: number, device: string | null) => `Continue from page ${page}${device ? ` (synced from ${device})` : " (synced)"}?`,
   syncContinue: "Continue",
-  progressLabel: "Progress through the book", prevPage: "Previous page", nextPage: "Next page", openChat: "Ask about the book", openChatShort: "Ask", pagesHint: "Turn pages with the arrow keys, Space, a click on either edge, or a swipe.", lineWidth: "Line width", narrow: "Narrow", medium: "Medium", wide: "Wide",
+  prevPage: "Previous page", nextPage: "Next page", openChat: "Ask about the book", openChatShort: "Ask", pagesHint: "Turn pages with the arrow keys, Space, a click on either edge, or a swipe.", lineWidth: "Line width", narrow: "Narrow", medium: "Medium", wide: "Wide",
   prev: "\u2039 Previous", next: "Next \u203a", prevLabel: "Previous chapter", nextLabel: "Next chapter",
   chapterTitle: (n: number | null, heading: string | null) => (n ? `Chapter ${n}${heading ? ` \u00b7 ${heading}` : ""}` : heading ?? "Front or back matter"),
   chapterItem: (n: number, heading: string | null) => (heading ? `${n} \u00b7 ${heading}` : `Chapter ${n}`),

@@ -40,6 +40,7 @@ const select = (el: HTMLElement) => act(() => { document.getSelection()!.selectA
 test("the mode switch swaps the graph view for the reader and is remembered", async () => {
   const { unmount } = render(<App />);
   expect(panes()).not.toHaveClass("read");
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
   await userEvent.click(screen.getByRole("button", { name: "Read" }));
   expect(panes()).toHaveClass("read");
   expect(await screen.findByText("The game is afoot.")).toBeInTheDocument();

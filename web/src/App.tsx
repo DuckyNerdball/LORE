@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, authApi, isError, keyApi, onKeyProblem } from "./api";
-import { isNarrow, useNarrow } from "./narrow";
+import { isNarrow } from "./narrow";
+import { useNav } from "./useNav";
 import { ChatPane } from "./components/ChatPane";
 import { KeyOnboarding } from "./components/KeyOnboarding";
 import { GraphPane } from "./components/GraphPane";
@@ -89,6 +90,7 @@ function ReadingApp() {
   const [readChat, setReadChat] = useState(() => !isNarrow() && loadReadChat());
   const chatOpen = mode === "read" ? readChat : exploreChat;
   const [barHidden, setBarHidden] = useState(false);
+  const nav = useNav(mode);
   const [readBook, setReadBook] = useState<string | null>(null);
   const [readerTarget, setReaderTarget] = useState<ReaderTarget | null>(null);
   const [attached, setAttached] = useState<ReadSelection | null>(null);
@@ -161,18 +163,16 @@ function ReadingApp() {
     setAttached(null);
     ask.ask(READER.whatIsQuestion(s.quote.length > 160 ? `${s.quote.slice(0, 157)}\u2026` : s.quote), undefined, undefined, contextOf(s));
   }, [ask.ask, setChat]);
-  // Navigation is a slim rail on a wide screen, except inside the reader; elsewhere it is a drawer.
-  const rail = !useNarrow() && mode !== "read";
   const graphed = books.filter((b) => b.status === "graphed");
   const noBooks = graphed.length > 0 && graphed.every((b) => hiddenBooks.has(b.id));
   return (
-    <div className={`app${rail ? " railed" : ""}${mode === "read" ? " reading" : ""}${mode === "read" && barHidden ? " bar-hidden" : ""}`}>
+    <div className={`app${nav.open && nav.docked ? " nav-docked" : ""}${mode === "read" ? " reading" : ""}${mode === "read" && barHidden ? " bar-hidden" : ""}`}>
       {mode === "read" && <div className="bar-hover" onMouseEnter={() => setBarHidden(false)} />}
       <TopBar readBook={mode === "read" ? readBook : null} books={books} hiddenBooks={hiddenBooks} onBooksChange={setHiddenBooks} showInternals={showInternals} refreshKey={refreshKey}
         worlds={worlds ?? []} world={world} onWorldChange={switchWorld} onLibraryChange={() => setLibraryVersion((v) => v + 1)} onPositionChange={positionChanged}
         libraryKey={libraryVersion} onLimited={setLimited}
         mode={mode} onMode={chooseMode} chatOpen={chatOpen} onToggleChat={toggleChat}
-        depth={ask.depth} onDepth={ask.setDepth} onShowInternals={chooseInternals} rail={rail} />
+        depth={ask.depth} onDepth={ask.setDepth} onShowInternals={chooseInternals} nav={nav} />
       {ask.importable > 0 && (
         <div className="import-offer" role="status">
           <span>{HISTORY.importOffer(ask.importable)}</span>

@@ -5,6 +5,7 @@ import { SETTINGS_BUTTON_ID } from "./SettingsDialog";
 import type { Mode } from "../readerStore";
 import type { Book, Quota, World } from "../types";
 import { AddBookDialog } from "./AddBookDialog";
+import type { NavState } from "../useNav";
 import { Nav } from "./Nav";
 import { Icon } from "./icons";
 import { LibraryPanel } from "./LibraryPanel";
@@ -16,17 +17,15 @@ import { isMulti } from "../routing";
 import type { Depth } from "../types";
 
 export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refreshKey, worlds = [], world = "all", onWorldChange = () => {}, onLibraryChange, onPositionChange, onLimited, libraryKey = 0,
-  depth, onDepth, onShowInternals, mode, onMode, chatOpen, onToggleChat, readBook = null, rail = true }:
+  depth, onDepth, onShowInternals, mode, onMode, chatOpen, onToggleChat, readBook = null, nav }:
   { books: Book[]; hiddenBooks: Set<string>; onBooksChange: (s: Set<string>) => void; showInternals: boolean; refreshKey: number;
     worlds?: World[]; world?: string; onWorldChange?: (w: string) => void; onLibraryChange?: () => void; onPositionChange?: () => void;
     onLimited?: (limited: boolean) => void; libraryKey?: number;
     depth?: Depth; onDepth?: (d: Depth) => void; onShowInternals?: (on: boolean) => void;
-    readBook?: string | null; rail?: boolean; mode?: Mode; onMode?: (m: Mode) => void; chatOpen?: boolean; onToggleChat?: () => void }) {
+    readBook?: string | null; nav: NavState; mode?: Mode; onMode?: (m: Mode) => void; chatOpen?: boolean; onToggleChat?: () => void }) {
   const multi = isMulti();
   const [adding, setAdding] = useState(false);
   const [library, setLibrary] = useState(false);
-  // Without the rail (a phone, or the reader) the navigation is a drawer the menu button opens.
-  const [drawer, setDrawer] = useState(false);
   // The book the Library opens at (just uploaded): it is scrolled to and watched until its processing shows.
   const [focusBook, setFocusBook] = useState<string | null>(null);
   const [quota, setQuota] = useState<Quota | null>(null);
@@ -34,10 +33,8 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
   return (
     <>
     <header>
-      {!rail && (
-        <button className="tbtn icon" type="button" id={SETTINGS_BUTTON_ID} aria-label={SHELL.navOpen} aria-haspopup="dialog" aria-expanded={drawer}
-          onClick={() => setDrawer(true)}><Icon name="menu" /></button>
-      )}
+      <button className="tbtn icon" type="button" id={SETTINGS_BUTTON_ID} aria-label={nav.open ? SHELL.navClose : SHELL.navOpen} aria-expanded={nav.open}
+        onClick={() => nav.setOpen(!nav.open)}><Icon name="menu" /></button>
       <span className="mark"><LoreMark /><span className="word">LORE</span></span>
       <span className="spacer" />
       <ScopeMenu books={books} hiddenBooks={hiddenBooks} onBooksChange={onBooksChange} worlds={worlds} world={world} onWorldChange={onWorldChange}
@@ -55,7 +52,7 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
         onUploaded={() => onLibraryChange?.()}
         onOpenBook={(id) => { setAdding(false); setFocusBook(id); setLibrary(true); }} />
     </header>
-    <Nav variant={rail ? "rail" : "drawer"} open={drawer} onClose={() => setDrawer(false)} mode={mode} onMode={onMode} multi={multi}
+    <Nav nav={nav} mode={mode} onMode={onMode} multi={multi}
       onLibrary={() => { setFocusBook(null); setLibrary(true); }} onAdd={() => setAdding(true)}>
       <QuotaChip quota={quota} showInternals={showInternals} />
     </Nav>

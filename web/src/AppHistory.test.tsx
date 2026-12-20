@@ -73,9 +73,10 @@ test("picking an entry shows it in the chat", async () => {
   await waitFor(() => expect(history()).toBeNull());
 });
 
-test("the rail's button that manages books reads Library", async () => {
+test("the navigation's button that manages books reads Library", async () => {
   render(<App />);
   await screen.findByPlaceholderText(UI.askPlaceholder);
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
   expect(screen.getByRole("button", { name: /^Library$/ })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^Books$/ })).toBeNull();
 });

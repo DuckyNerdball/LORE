@@ -514,8 +514,6 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   useEffect(() => {
     if (sync.remote?.auto && order) { go({ seq: sync.remote.place.seq, frac: sync.remote.place.frac }); sync.accept(); }
   }, [sync.remote, order]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const index = order && view ? order.findIndex((e) => e.seq === view.seq) : -1;
-  const overall = order && order.length && index >= 0 ? ((index + (view?.frac ?? 0)) / order.length) * 100 : 0;
   const here = view && entry ? { book_id: bookId ?? "", seq: entry.seq, number: entry.number } : null;
   const groups = useMemo(() => ({ front: (order ?? []).filter((e) => e.kind === "front"), story: (order ?? []).filter((e) => e.kind === "story"),
     back: (order ?? []).filter((e) => e.kind === "back") }), [order]);
@@ -549,9 +547,6 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
           <button className="tbtn" type="button" aria-haspopup="dialog" aria-expanded={showText} aria-label={READER.textSettingsLabel} onClick={() => setShowText((o) => !o)}>{READER.textSettings}</button>
           {showText && <TextSettingsPanel text={text} canSpread={canSpread} onChange={change} onClose={() => setShowText(false)} />}
         </div>
-      </div>
-      <div className="reader-progress" role="progressbar" aria-label={READER.progressLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(overall)}>
-        <span style={{ width: `${overall}%` }} />
       </div>
       <div className="reader-body">
         {showContents && (

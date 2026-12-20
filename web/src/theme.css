@@ -671,21 +671,22 @@ a.tbtn.primary{color:var(--panel)}
 .classics-item .tbtn{flex:none}
 
 /* App shell: Explore | Read, and the collapsible chat panel. */
-/* The navigation: a rail of icons on a wide screen, a drawer from the left elsewhere (components/Nav.tsx). */
-.nav{display:flex;flex-direction:column;background:var(--bg)}
+/* The navigation (components/Nav.tsx): docked beside the content on a wide screen, a drawer over the page elsewhere. */
+:root{--nav-w:220px}
+.nav{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:10px;background:var(--bg);position:fixed;top:0;bottom:0;left:0;overflow-y:auto}
+.nav.docked{z-index:45;width:var(--nav-w);box-shadow:2px 0 10px rgba(0,0,0,.18)}
+.nav.overlay{z-index:70;width:min(300px,86vw);box-shadow:6px 0 40px rgb(0 0 0 / .35)}
 .nav .grow{flex:1}
-.nav-item{border:0;background:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;font:inherit}
+.nav-close{align-self:flex-end;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:8px;padding:6px;display:flex}
+.nav-close:hover{color:var(--ink);background:var(--sunk)}
+.nav-item{border:0;background:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;font:inherit;min-height:44px;gap:12px;padding:0 12px;border-radius:10px;font-size:15px;text-align:left;justify-content:flex-start}
 .nav-item:hover{color:var(--ink)}
 .nav-item.on{background:var(--accent);color:var(--panel)}
-.nav-item:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.nav.rail{position:fixed;z-index:45;left:0;top:0;bottom:0;width:64px;box-shadow:2px 0 10px rgba(0,0,0,.18);align-items:center;gap:6px;padding:10px 0}
-.rail .nav-item{width:54px;padding:7px 0;border-radius:10px;flex-direction:column;gap:3px;font-size:10px}
-.nav.drawer{position:fixed;z-index:70;left:0;top:0;bottom:0;width:min(300px,86vw);padding:12px 10px;gap:4px;overflow-y:auto;box-shadow:6px 0 40px rgb(0 0 0 / .35)}
-.drawer .nav-item{min-height:44px;gap:12px;padding:0 12px;border-radius:10px;font-size:15px}
-.drawer .quota{padding:8px 12px}
+.nav-item:focus-visible,.nav-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nav .quota{padding:8px 12px}
 .nav-backdrop{position:fixed;inset:0;z-index:65;background:rgb(0 0 0 / .4)}
-.app.railed{padding-left:80px}
-.app.railed > header{margin-left:-80px;padding-left:80px}
+.app.nav-docked{padding-left:calc(var(--nav-w) + 16px)}
+.app.nav-docked > header{margin-left:calc(-1*(var(--nav-w) + 16px));padding-left:calc(var(--nav-w) + 16px)}
 .tbtn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .panes.chat-closed{grid-template-columns:1fr}
 .panes.chat-closed .pane.chat{display:none}
@@ -694,12 +695,12 @@ a.tbtn.primary{color:var(--panel)}
 .panes:not(.read) .pane.reader{display:none}
 @media (max-width:900px){
   .pane.chat{position:fixed;inset-block:0;right:0;width:min(100%,440px);z-index:30;min-height:0;border-radius:0;box-shadow:-8px 0 24px rgba(0,0,0,.35)}
-  .panes.read .pane.reader{height:calc(100vh - 90px)}
 }
 
 /* Read mode */
 .pane.reader{position:relative}
-.reader-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.panes.read .pane.reader{height:100vh;height:100dvh}
+.reader-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;flex-wrap:wrap}
 .reader-bar select{max-width:260px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 8px;font-size:13px;color:inherit}
 .reader-title{font:600 14px var(--f-book);color:var(--muted)}
 .reader-body{flex:1;min-height:0;display:flex}
@@ -743,16 +744,15 @@ a.tbtn.primary{color:var(--panel)}
 .app.reading > header{position:fixed;top:0;left:0;right:0;margin-inline:0;z-index:40;transition:transform .22s ease}
 .app.reading.bar-hidden > header{transform:translateY(-110%)}
 .app.reading .panes{padding-top:0}
-/* In Pages the page's size must not depend on the bars (turning a page hides them): its room is kept either way. */
-.app.reading:not(.bar-hidden) .pane.reader,.app.reading .pane.reader.paged{padding-top:60px}
-.app.reading.bar-hidden .pane.reader:not(.paged) .reader-bar{display:none}
-.app.reading.bar-hidden .pane.reader.paged .reader-bar{visibility:hidden}
-.app.reading.bar-hidden .pane.reader:not(.paged) .reader-progress{margin-top:0}
+.app.reading.nav-docked > header{margin-left:0}
+/* The bars float over the page and never take room from it: it is always the whole window, so showing or hiding them
+   (turning a page hides them) changes nothing about where the text sits. */
+.app.reading .reader-bar{position:absolute;top:60px;left:0;right:0;z-index:30;transition:opacity .2s,transform .2s}
+.app.reading.bar-hidden .reader-bar{opacity:0;transform:translateY(-12px);pointer-events:none}
+.app.reading:not(.bar-hidden) .reader-toc{padding-top:116px}
 .bar-hover{position:fixed;top:0;left:0;right:0;height:10px;z-index:27}
 .pane.reader{border:0;background:transparent;border-radius:0}
-.reader-bar{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-top:4px}
-.reader-progress{height:3px;background:var(--line);margin:6px 0 0;border-radius:2px;overflow:hidden}
-.reader-progress span{display:block;height:100%;background:var(--accent);transition:width .2s}
+.reader-bar{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.18)}
 .reader-stage{flex:1;min-width:0;min-height:0;position:relative;display:flex;flex-direction:column}
 .reader-scroll{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;padding:40px clamp(20px,6vw,96px) 30vh;outline:none}
 .reader-foot{flex:none;height:44px;display:flex;align-items:center;justify-content:center;pointer-events:none}
@@ -781,7 +781,7 @@ a.tbtn.primary{color:var(--panel)}
 .reader-toc h3{margin:12px 14px 4px;font:600 11px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .aa-hint{margin:0;font-size:12px;color:var(--muted)}
 /* Pages */
-.pages-wrap{position:relative;flex:1;min-height:0;display:flex;justify-content:center;padding:24px 16px 8px}
+.pages-wrap{position:relative;flex:1;min-height:0;display:flex;justify-content:center;padding:36px 16px 0}
 @media (min-width:640px){.pages-wrap{padding-inline:32px}}
 @media (min-width:1000px){.pages-wrap{padding-inline:48px}}
 @media (min-width:1300px){.pages-wrap{padding-inline:64px}}
@@ -806,10 +806,9 @@ a.tbtn.primary{color:var(--panel)}
 @media (max-width:900px){
   .app.reading{padding-inline:0}
   .reader-foot{justify-content:flex-start;padding-left:16px}
-  .app.reading:not(.bar-hidden) .pane.reader,.app.reading .pane.reader.paged{padding-top:56px}
-  .panes.read .pane.reader{height:calc(100vh - 8px)}
   .reader-scroll{padding:28px 18px 30vh}
-  .pages-wrap{padding:20px 18px 30px}
+  .app.reading .reader-bar{left:10px;right:10px}
+  .pages-wrap{padding:28px 18px 0}
   .page-zone{width:22%}
 }
 
@@ -835,7 +834,6 @@ a.tbtn.primary{color:var(--panel)}
   header .tbtn.icon,header .tbtn[aria-pressed]{min-width:44px;justify-content:center}
   .pane.graphpane{height:calc(100dvh - 84px)}
   .reader-bar select{min-width:0;flex:1}
-  .app.reading:not(.bar-hidden) .pane.reader,.app.reading .pane.reader.paged{padding-top:62px}
 }
 @media (max-width:640px){
   /* Entity / edge / path cards become full-screen sheets over the graph. */

@@ -55,7 +55,8 @@ def chapter_list(conn: sqlite3.Connection, book_id: str,
         row = conn.execute("SELECT file_path FROM books WHERE id = ?", (book_id,)).fetchone()
         path = stored_file(inbox_dir, row[0] if row else None)
         chapters = _chapters_of(path) if path else {}
-        while story and chapters.get(story[0]["seq"]) and matter_only([t for t, _ in chapters[story[0]["seq"]]]):
+        titles = frozenset(c["heading"].casefold() for c in story if c["heading"])
+        while story and chapters.get(story[0]["seq"]) and matter_only([t for t, _ in chapters[story[0]["seq"]]], titles):
             first = story.pop(0)
             matter.append({"seq": first["seq"], "heading": first["heading"], "matter": "front"})
         story = [{**c, "number": i} for i, c in enumerate(story, start=1)]
@@ -77,27 +78,57 @@ _LONG = 300       # a paragraph this long is prose, not a title page or a notice
 _HEADING = 2      # the short lines kept just above the first prose: a chapter label and its title
 
 
-def matter_only(paragraphs: list[str]) -> bool:
-    """A chapter of nothing but a copyright page, a title page or a notice:
+_TITLE = re.compile(r"^(?:(?:chapter|part|book|volume|letter|canto|section)\s+[\divxlc]+\b|[\divxlc]+[.)]\s+\S)", re.I)
+_TOC_LINE = 90    # a contents line is short
+_TOC_MIN = 4      # fewer lines than this is a heading, not a list
+
+
+def _is_toc_line(text: str, headings: frozenset[str]) -> bool:
+    return len(text) < _TOC_LINE and (bool(_TITLE.match(text)) or text.casefold() in headings)
+
+
+def toc_run(paragraphs: list[str], headings: frozenset[str] = frozenset()) -> int:
+    """How many opening paragraphs are a table of contents: a run of short lines, most of which are chapter titles
+    ("Chapter 12. The Pardon", "IV. A Storm") or the book's own chapter headings (`headings`, case-folded). A label
+    line ("CONTENTS", "VOLUME ONE") may stand in the run. 0 when there is no such run."""
+    end, hits, lines = 0, 0, 0
+    for i, text in enumerate(paragraphs):
+        if len(text) >= _TOC_LINE:
+            break
+        lines += 1
+        if _is_toc_line(text, headings):
+            hits += 1
+            end = i + 1
+    return end if hits >= _TOC_MIN and hits * 10 >= lines * 6 else 0
+
+
+def matter_only(paragraphs: list[str], headings: frozenset[str] = frozenset()) -> bool:
+    """A chapter of nothing but a copyright page, a title page, a notice or a table of contents:
     some paragraph is a notice (copyright, ISBN, all rights reserved...) and
-    the little prose there is amounts to under two paragraphs of narrative."""
+    the little prose there is amounts to under two paragraphs of narrative; or the whole
+    chapter is a list of chapter titles."""
+    prose = sum(len(t) for t in paragraphs if len(t) >= _LONG and not _notice(t))
+    if toc_run(paragraphs, headings) >= len(paragraphs) - 1 and prose == 0:
+        return True
     if not any(_notice(t) for t in paragraphs):
         return False
-    prose = sum(len(t) for t in paragraphs if len(t) >= _LONG and not _notice(t))
     return prose < 2 * _LONG
 
 
-def story_start(paragraphs: list[tuple[str, bool]]) -> int:
-    """Where the story begins in a chapter that opens with a copyright page (an
-    ebook whose first section holds its front matter): the paragraph of the
-    chapter label above the first prose. 0 when the chapter does not open that
-    way (no notice before its first prose), so no real text is ever skipped."""
-    first = next((i for i, (t, _) in enumerate(paragraphs) if len(t) >= _LONG and not _notice(t)), None)
-    if first is None or not any(_notice(t) for t, _ in paragraphs[:first]):
+def story_start(paragraphs: list[tuple[str, bool]], headings: frozenset[str] = frozenset()) -> int:
+    """Where the story begins in a chapter that opens with front matter (an ebook whose first section holds
+    a copyright page, or a table of contents, before chapter 1): the paragraph of the chapter label above the first
+    prose. 0 when the chapter does not open that way (no notice or contents list before its first prose), so no
+    real text is ever skipped."""
+    texts = [t for t, _ in paragraphs]
+    first = next((i for i, t in enumerate(texts) if len(t) >= _LONG and not _notice(t)), None)
+    if first is None:
         return 0
     start = first
-    while start > 0 and first - start < _HEADING and len(paragraphs[start - 1][0]) < 60 and not _notice(paragraphs[start - 1][0]):
+    while start > 0 and first - start < _HEADING and len(texts[start - 1]) < 60 and not _notice(texts[start - 1]):
         start -= 1
+    if not (any(_notice(t) for t in texts[:first]) or toc_run(texts[:start], headings)):
+        return 0
     return start
 
 

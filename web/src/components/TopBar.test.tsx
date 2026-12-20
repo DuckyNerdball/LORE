@@ -1,7 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TopBar } from "./TopBar";
 import { applyTheme } from "../theme";
+import { useNav } from "../useNav";
+import type { Mode } from "../readerStore";
 
 vi.mock("../api", () => ({
   api: { quota: () => Promise.resolve({ error: { code: "x", message: "x" } }), mcp: () => Promise.resolve({ error: { code: "x", message: "x" } }),
@@ -17,9 +19,10 @@ const worlds = [
   { id: 1, name: "Alpha Saga", books: [{ id: "a1", title: "Alpha One", series: "Alpha Saga", series_index: 1 }] },
   { id: 2, name: "Beta Realm", books: [] },
 ];
+const openNav = { open: true, docked: true, setOpen: () => {}, carryTo: () => {} };
 const bar = (extra = {}) => render(<TopBar books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} showInternals={false} refreshKey={0}
-  worlds={worlds} world="all" onWorldChange={() => {}} {...extra} />);
-beforeEach(() => applyTheme("system"));
+  worlds={worlds} world="all" onWorldChange={() => {}} nav={openNav} {...extra} />);
+beforeEach(() => { applyTheme("system"); localStorage.clear(); });
 
 test("add dialog: zone focused on open, keyboard opens picker, Escape returns focus", async () => {
   bar();
@@ -62,7 +65,7 @@ test("local mode has no Sign out; multi-user mode's navigation has Settings and 
   local.unmount();
   document.head.innerHTML = '<meta name="lore-multi" content="1">';
   try {
-    render(<TopBar books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} showInternals={false} refreshKey={0} />);
+    render(<TopBar books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} showInternals={false} refreshKey={0} nav={openNav} />);
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
@@ -72,27 +75,75 @@ test("local mode has no Sign out; multi-user mode's navigation has Settings and 
   }
 });
 
-test("the rail names Explore, Read, Library, Add book and Settings, marks the current view and changes it", async () => {
+test("the navigation names Explore, Read, Library, Add book and Settings, marks the current view and changes it", async () => {
   const onMode = vi.fn();
   bar({ mode: "explore", onMode });
   const nav = screen.getByRole("navigation", { name: "Main" });
-  expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["Explore", "Read", "Library", "Add book", "Settings"]);
+  expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["", "Explore", "Read", "Library", "Add book", "Settings"]);
   expect(within(nav).getByRole("button", { name: "Explore" })).toHaveAttribute("aria-current", "page");
-  expect(screen.queryByRole("button", { name: "Menu" })).toBeNull();  // no drawer button next to a rail
   await userEvent.click(within(nav).getByRole("button", { name: "Read" }));
   expect(onMode).toHaveBeenCalledWith("read");
 });
 
-test("without the rail the same navigation is a drawer: opened by the menu button, closed by choosing, Escape or a tap outside", async () => {
+// The app's own state for the navigation: the hook, with the view as a prop.
+const Shell = ({ mode, onMode = () => {} }: { mode: Mode; onMode?: (m: Mode) => void }) => {
+  const nav = useNav(mode);
+  return <TopBar books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} showInternals={false} refreshKey={0} nav={nav} mode={mode} onMode={onMode} />;
+};
+const screenIs = (wide: boolean) => vi.stubGlobal("matchMedia", (q: string) => ({ matches: wide && q.includes("901"), addEventListener() {}, removeEventListener() {} }));
+afterEach(() => vi.unstubAllGlobals());
+
+test("on a wide screen the menu button opens and closes the docked navigation, and so does its own close button", async () => {
+  screenIs(true);
+  render(<Shell mode="explore" />);
+  expect(screen.queryByRole("navigation")).toBeNull();                       // closed to begin with, in Explore too
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  expect(screen.getByRole("navigation", { name: "Main" })).toHaveClass("docked");
+  expect(document.querySelector(".nav-backdrop")).toBeNull();                  // docked: no backdrop, the page stays usable
+  await userEvent.click(screen.getByRole("button", { name: "Close menu", expanded: true }));
+  expect(screen.queryByRole("navigation")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Close menu" }));
+  expect(screen.queryByRole("navigation")).toBeNull();
+});
+
+test("the docked navigation is remembered for each view separately, and stays open when a view is chosen from it", async () => {
+  screenIs(true);
   const onMode = vi.fn();
-  const { container } = bar({ mode: "read", onMode, rail: false });
+  const { rerender } = render(<Shell mode="explore" onMode={onMode} />);
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Read" }));
+  expect(onMode).toHaveBeenCalledWith("read");
+  rerender(<Shell mode="read" onMode={onMode} />);
+  expect(screen.getByRole("navigation")).toBeInTheDocument();                  // not taken away from someone using it
+  await userEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Close menu" }));
+  expect(screen.queryByRole("navigation")).toBeNull();
+  rerender(<Shell mode="explore" onMode={onMode} />);
+  expect(screen.getByRole("navigation")).toBeInTheDocument();                  // Explore's own choice is untouched
+  expect([localStorage.getItem("lore.nav.explore"), localStorage.getItem("lore.nav.read")]).toEqual(["1", "0"]);
+  cleanup();
+  render(<Shell mode="read" />);                                                // a new visit: the same choices
+  expect(screen.queryByRole("navigation")).toBeNull();
+  cleanup();
+  render(<Shell mode="explore" />);
+  expect(screen.getByRole("navigation")).toBeInTheDocument();
+});
+
+test("on a phone the same navigation is a drawer: closed at first, closed by choosing, its close button, Escape or a tap outside", async () => {
+  screenIs(false);
+  localStorage.setItem("lore.nav.read", "1");                                   // the wide-screen choice does not open it
+  const onMode = vi.fn();
+  const { container } = render(<Shell mode="read" onMode={onMode} />);
   expect(screen.queryByRole("navigation")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Menu" }));
   const nav = screen.getByRole("navigation", { name: "Main" });
-  expect(nav).toHaveClass("drawer");
+  expect(nav).toHaveClass("overlay");
   expect(within(nav).getByRole("button", { name: "Read" })).toHaveAttribute("aria-current", "page");
   await userEvent.click(within(nav).getByRole("button", { name: "Explore" }));
   expect(onMode).toHaveBeenCalledWith("explore");
+  expect(screen.queryByRole("navigation")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Close menu" }));
   expect(screen.queryByRole("navigation")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Menu" }));
   await userEvent.keyboard("{Escape}");
