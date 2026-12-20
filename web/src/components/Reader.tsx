@@ -3,6 +3,7 @@ import { api, isError } from "../api";
 import { READER } from "../messages";
 import { DEFAULT_TEXT, loadFill, loadLastBook, loadPlace, loadText, saveFill, savePlace, saveText, SIZE_MAX, SIZE_MIN, type FontFamily, type ReadMode, type TextSettings, type Width } from "../readerStore";
 import type { ReaderTarget } from "../readerLink";
+import { coarsePointer, usePageTurn } from "../usePageTurn";
 import { bookPage, estimateCharsPerPage, pageAtFraction } from "../pageCount";
 import { splitSentences } from "../sentences";
 import { useKosync } from "../useKosync";
@@ -115,10 +116,10 @@ const stepOf = (clip: HTMLElement) => clip.clientWidth + (parseFloat(getComputed
  *  next chapter flows in as the reader nears the end of this one. Contents and the book picker only jump. The place is
  *  remembered per book. Reading is never limited (it is the reader's own book): the gentle prompt offers to move the
  *  spoiler limit when the chapter in view is past it, and never moves it by itself. */
-export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionChange, onChrome, onBook }:
+export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionChange, onChrome, onBook, chromeHidden = false }:
   { books: Book[]; worlds?: World[]; target: ReaderTarget | null;
     onAsk: (s: ReadSelection) => void; onWhat: (s: ReadSelection) => void; onPositionChange?: () => void;
-    onChrome?: (hidden: boolean) => void; onBook?: (bookId: string | null) => void }) {
+    onChrome?: (hidden: boolean) => void; onBook?: (bookId: string | null) => void; chromeHidden?: boolean }) {
   const readable = books.filter((b) => b.status === "graphed");
   const [bookId, setBookId] = useState<string | null>(() => target?.bookId ?? loadLastBook());
   const [order, setOrder] = useState<Entry[] | null>(null);
@@ -417,8 +418,14 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
   useEffect(() => { if (!pages) onChrome?.(false); }, [pages]);  // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A swipe turns the page.
-  const touch = useRef<{ x: number; y: number } | null>(null);
+  // A touch screen turns pages by swipe (the page follows the finger) and by tapping the left or right third; a tap in the
+  // middle shows or hides the bars. The animation is a setting, on by default for touch.
+  usePageTurn(root, pages && !!range && readable.length > 0, {
+    turn, animate: text.turnAnim ?? coarsePointer(),
+    can: (dir) => { const c = hostOf(root.current, true); return !!c && (dir > 0 ? c.scrollLeft + 2 < c.scrollWidth - c.clientWidth : c.scrollLeft > 2); },
+    step: stepOf,
+    onMiddle: () => { if (pick) dismiss(); else onChrome?.(!chromeHidden); },
+  });
 
   // A selection, or a click on a sentence, picks a passage.
   const pickOf = useCallback((first: { left: number; top: number; right: number }, last: { bottom: number }, quote: string, from: Element | null): Pick => {
@@ -528,7 +535,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     </div>
   );
   return (
-    <section className="pane reader" aria-label={READER.region} ref={root}>
+    <section className={`pane reader${pages ? " paged" : ""}`} aria-label={READER.region} ref={root}>
       <div className="reader-bar">
         <button className="tbtn" type="button" aria-expanded={showContents} aria-controls={`${uid}-toc`} aria-label={READER.contents} onClick={() => setShowContents((o) => !o)}><span className="lbl">{READER.contents}</span><span className="ico" aria-hidden="true">{"\u2261"}</span></button>
         {readable.length > 1 && (
@@ -562,14 +569,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
           )}
           {range && (pages ? (
             <div className="pages-wrap" style={{ fontSize: text.size, ["--cols" as string]: cols, ["--colw" as string]: `${COLUMN_EM[text.width][cols - 1]}em` }}>
-              <div className="pages-clip" onScroll={onScroll} tabIndex={0} aria-label={READER.region}
-                onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
-                onTouchEnd={(e) => {
-                  const s = touch.current; touch.current = null;
-                  if (!s) return;
-                  const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
-                  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dx < 0 ? 1 : -1);
-                }}>{content}</div>
+              <div className="pages-clip" onScroll={onScroll} tabIndex={0} aria-label={READER.region}>{content}</div>
               <button className="page-zone left" type="button" tabIndex={-1} aria-label={READER.prevPage} onClick={() => turn(-1)} />
               <button className="page-zone right" type="button" tabIndex={-1} aria-label={READER.nextPage} onClick={() => turn(1)} />
             </div>
@@ -603,6 +603,16 @@ const Para = memo(function Para({ k, text, p, chunkId, brk, first }: { k: string
   );
 });
 
+const LABEL = /^(?:chapter|part|book|volume|letter|section)\s+[\divxlc]+\.?$/i;
+/** The heading of a chapter that starts mid-section, from the short lines at its story start: a line that is only
+ *  "Chapter N" takes the title line below it (which then leaves the body); a title line stands on its own. */
+export function headingAt(paras: { text: string }[], k: number, fallback: string | null): { title: string | null; skip: number } {
+  const here = paras[k].text.trim();
+  if (!LABEL.test(here)) return { title: here, skip: 0 };
+  const next = paras[k + 1]?.text.trim();
+  return next && next.length < 80 ? { title: next, skip: 1 } : { title: fallback, skip: 0 };
+}
+
 /** A chapter with its heading, as it sits in the continuous text. */
 const ChapterSection = memo(function ChapterSection({ chapter: c, pad = false }: { chapter: ChapterText; pad?: boolean }) {
   const paras = useMemo(() => c.paragraphs
@@ -611,7 +621,7 @@ const ChapterSection = memo(function ChapterSection({ chapter: c, pad = false }:
   // A chapter that opens with a copyright page: the front matter first, then the chapter (its label and title, the
   // short line the story starts with) where the story begins.
   const k = c.paragraphs && (c.story_start ?? 0) > 0 ? c.story_start! : 0;
-  const title = k > 0 ? paras[k].text : c.heading;
+  const { title, skip } = k > 0 ? headingAt(paras, k, c.heading) : { title: c.heading, skip: 0 };
   const head = (
     <div className={k > 0 ? "chapter-head story-first" : "chapter-head"} {...(k > 0 ? { "data-p": k, "data-key": `${c.seq}:${k}` } : {})}>
       {c.number ? <span className="eyebrow">{READER.chapterEyebrow(c.number)}</span> : null}
@@ -629,7 +639,7 @@ const ChapterSection = memo(function ChapterSection({ chapter: c, pad = false }:
           <div className="chapter-head front"><span className="eyebrow">{READER.frontMatterEyebrow}</span></div>
           {paras.slice(0, k).map(row)}
           {head}
-          {paras.slice(k + 1).map((p, i) => row(p, k + 1 + i))}
+          {paras.slice(k + 1 + skip).map((p, i) => row(p, k + 1 + skip + i))}
         </>) : (<>
           {head}
           {paras.map(row)}
@@ -658,6 +668,7 @@ function TextSettingsPanel({ text, canSpread, onChange, onClose }: { text: TextS
         {modes.map((m) => <label key={m}><input type="radio" name="reader-mode" checked={text.mode === m} onChange={() => onChange({ mode: m })} />{READER[m]}</label>)}
       </fieldset>
       {text.mode === "pages" && <p className="aa-hint">{READER.pagesHint}</p>}
+      {text.mode === "pages" && <label className="aa-check"><input type="checkbox" checked={text.turnAnim ?? coarsePointer()} onChange={(e) => onChange({ turnAnim: e.target.checked })} />{READER.turnAnim}</label>}
       {text.mode === "pages" && canSpread && <label className="aa-check"><input type="checkbox" checked={text.spread} onChange={(e) => onChange({ spread: e.target.checked })} />{READER.spread}</label>}
       <label>{READER.fontSize}
         <input type="range" min={SIZE_MIN} max={SIZE_MAX} step={1} value={text.size} aria-valuetext={`${text.size} px`}

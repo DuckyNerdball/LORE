@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { scopeMenu, worldSelect } from "./testUtils";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { ONBOARD, PROVIDERS } from "./messages";
@@ -97,7 +98,7 @@ test("the overview is fetched once and offers example questions in the empty cha
 test("the world selector is remembered, refetches the graph and the books, and asks go to that world", async () => {
   overview.mockClear(); library.mockClear();
   const { unmount } = render(<App />);
-  const select = await screen.findByRole("combobox", { name: "World" });
+  const select = await worldSelect();
   await waitFor(() => expect(overview).toHaveBeenCalledWith("all"));
   await userEvent.selectOptions(select, "Beta Realm");
   await waitFor(() => expect(overview).toHaveBeenLastCalledWith("2"));
@@ -109,7 +110,7 @@ test("the world selector is remembered, refetches the graph and the books, and a
   // A new visit starts in the remembered world, without first fetching the others.
   overview.mockClear();
   render(<App />);
-  expect(await screen.findByRole("combobox", { name: "World" })).toHaveValue("2");
+  expect(await worldSelect()).toHaveValue("2");
   await waitFor(() => expect(overview).toHaveBeenCalled());
   expect(overview.mock.calls.map((c) => c[0])).toEqual(["2"]);
 });
@@ -118,7 +119,7 @@ test("a remembered world that no longer exists falls back to all worlds", async 
   localStorage.setItem("lore-world-v1", "9");
   overview.mockClear();
   render(<App />);
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "World" })).toHaveValue("all"));
+  await waitFor(async () => expect(await worldSelect()).toHaveValue("all"));
   await waitFor(() => expect(overview).toHaveBeenLastCalledWith("all"));
 });
 
@@ -130,10 +131,10 @@ test("replaying a question asked in another world switches the selector to it", 
       sub_questions: [], claims: [], passages: [], edges: [], seeds: [] } }] };
   localStorage.setItem("lore-history-v1", JSON.stringify([item]));
   render(<App />);
-  expect(await screen.findByRole("combobox", { name: "World" })).toHaveValue("1");
+  expect(await worldSelect()).toHaveValue("1");
   await userEvent.click(screen.getByRole("button", { name: "History" })); // the mocked narrow screen keeps history in a drawer
   await userEvent.click(screen.getByRole("button", { name: "Who is Yan?" }));
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "World" })).toHaveValue("2"));
+  await waitFor(async () => expect(await worldSelect()).toHaveValue("2"));
   expect(localStorage.getItem("lore-world-v1")).toBe("2");
   await waitFor(() => expect(overview).toHaveBeenLastCalledWith("2"));
 });
@@ -213,16 +214,16 @@ test("changing the reading progress refetches the book list and the graph for th
   overview.mockClear(); library.mockClear();
   render(<App />);
   await waitFor(() => expect(overview).toHaveBeenCalledWith("1"));
-  expect(await screen.findByRole("button", { name: "Reading progress: Ch. 2 · Hollow Gate" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /Ch\. 2$/ })).toBeInTheDocument();
   const before = { overview: overview.mock.calls.length, library: library.mock.calls.length };
-  fireEvent.click(screen.getByRole("button", { name: /Reading progress/ }));
+  await scopeMenu();
   fireEvent.change(await screen.findByRole("combobox", { name: /Chapter you have reached in Hollow Gate/ }), { target: { value: "5" } });
   await waitFor(() => expect(overview.mock.calls.length).toBe(before.overview + 1));
   expect(library.mock.calls.length).toBe(before.library + 1);
   expect(setPosition).toHaveBeenCalledTimes(1);
   expect(setPosition).toHaveBeenCalledWith("1", { change: { book_id: "b1", state: "reading", chapter: 5 } });
   expect(overview).toHaveBeenLastCalledWith("1");
-  expect(await screen.findByRole("button", { name: "Reading progress: Ch. 5 · Hollow Gate" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /Ch\. 5$/ })).toBeInTheDocument();
 });
 
 test("browser-only chats are offered for import in a banner; Import posts them and the banner goes", async () => {

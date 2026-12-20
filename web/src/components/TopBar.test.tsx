@@ -56,33 +56,63 @@ test("⚙ opens the Settings popup, whose Appearance tab sets the theme; Escape 
   expect(screen.getByRole("button", { name: "Settings" })).toHaveFocus();
 });
 
-test("local mode has no account menu; multi-user mode's has Settings and Sign out", async () => {
+test("local mode has no Sign out; multi-user mode's navigation has Settings and Sign out", async () => {
   const local = bar();
-  expect(screen.queryByRole("button", { name: "Account menu" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
   local.unmount();
   document.head.innerHTML = '<meta name="lore-multi" content="1">';
   try {
     render(<TopBar books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} showInternals={false} refreshKey={0} />);
-    await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    const menu = screen.getByRole("menu", { name: "Account menu" });
-    expect(within(menu).getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Settings", "Sign out"]);
-    await userEvent.click(within(menu).getByRole("menuitem", { name: "Settings" }));
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
-    expect(window.location.hash).toBe("#settings/account");
   } finally {
     document.head.innerHTML = "";
     history.replaceState(null, "", window.location.pathname);
   }
 });
 
-test("the add button uses a plain plus sign", () => {
-  bar();
-  expect(screen.getByRole("button", { name: /Add book/ }).textContent).toBe("+ Add book");
+test("the rail names Explore, Read, Library, Add book and Settings, marks the current view and changes it", async () => {
+  const onMode = vi.fn();
+  bar({ mode: "explore", onMode });
+  const nav = screen.getByRole("navigation", { name: "Main" });
+  expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["Explore", "Read", "Library", "Add book", "Settings"]);
+  expect(within(nav).getByRole("button", { name: "Explore" })).toHaveAttribute("aria-current", "page");
+  expect(screen.queryByRole("button", { name: "Menu" })).toBeNull();  // no drawer button next to a rail
+  await userEvent.click(within(nav).getByRole("button", { name: "Read" }));
+  expect(onMode).toHaveBeenCalledWith("read");
 });
 
-test("the world selector lists each world and All worlds, labelled, and reports a choice", async () => {
+test("without the rail the same navigation is a drawer: opened by the menu button, closed by choosing, Escape or a tap outside", async () => {
+  const onMode = vi.fn();
+  const { container } = bar({ mode: "read", onMode, rail: false });
+  expect(screen.queryByRole("navigation")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  const nav = screen.getByRole("navigation", { name: "Main" });
+  expect(nav).toHaveClass("drawer");
+  expect(within(nav).getByRole("button", { name: "Read" })).toHaveAttribute("aria-current", "page");
+  await userEvent.click(within(nav).getByRole("button", { name: "Explore" }));
+  expect(onMode).toHaveBeenCalledWith("explore");
+  expect(screen.queryByRole("navigation")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("navigation")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.pointer({ keys: "[MouseLeft]", target: container.ownerDocument.querySelector(".nav-backdrop") as Element });
+  expect(screen.queryByRole("navigation")).toBeNull();
+});
+
+test("every icon in the bar has an explicit size", async () => {
+  const { container } = bar({ mode: "explore", onMode: () => {}, onToggleChat: () => {} });
+  const svgs = Array.from(container.querySelectorAll("svg"));
+  expect(svgs.length).toBeGreaterThan(5);
+  for (const s of svgs) { expect(s).toHaveAttribute("width"); expect(s).toHaveAttribute("height"); }
+});
+
+test("the world selector sits in the scope chip's popover: it lists each world and All worlds and reports a choice", async () => {
   const onWorldChange = vi.fn();
   bar({ onWorldChange, world: "2" });
+  await userEvent.click(screen.getByRole("button", { name: /World, books and spoiler limit/ }));
   const select = screen.getByRole("combobox", { name: "World" });
   expect(select).toHaveValue("2");
   expect(Array.from((select as HTMLSelectElement).options).map((o) => [o.value, o.textContent])).toEqual(

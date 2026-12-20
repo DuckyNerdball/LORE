@@ -40,7 +40,7 @@ const select = (el: HTMLElement) => act(() => { document.getSelection()!.selectA
 test("the mode switch swaps the graph view for the reader and is remembered", async () => {
   const { unmount } = render(<App />);
   expect(panes()).not.toHaveClass("read");
-  await userEvent.click(screen.getByRole("radio", { name: "Read" }));
+  await userEvent.click(screen.getByRole("button", { name: "Read" }));
   expect(panes()).toHaveClass("read");
   expect(await screen.findByText("The game is afoot.")).toBeInTheDocument();
   expect(localStorage.getItem("lore.mode")).toBe("read");
@@ -74,7 +74,8 @@ test("in Read the chat starts collapsed, a floating button brings it back, and E
   await userEvent.keyboard("{Escape}");
   expect(panes()).toHaveClass("chat-closed");
   // Explore keeps its own choice
-  await userEvent.click(screen.getByRole("radio", { name: "Explore" }));
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));   // in Read the navigation is a drawer
+  await userEvent.click(screen.getByRole("button", { name: "Explore" }));
   expect(panes()).not.toHaveClass("chat-closed");
 });
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, authApi, isError, keyApi, onKeyProblem } from "./api";
-import { isNarrow } from "./narrow";
+import { isNarrow, useNarrow } from "./narrow";
 import { ChatPane } from "./components/ChatPane";
 import { KeyOnboarding } from "./components/KeyOnboarding";
 import { GraphPane } from "./components/GraphPane";
@@ -14,7 +14,7 @@ import { HISTORY, READER } from "./messages";
 import { isMulti } from "./routing";
 import { applyMotion, loadInternals, loadMotion, saveInternals } from "./settings";
 import { applyTheme, loadTheme } from "./theme";
-import type { Book, Me, SubgraphData, World } from "./types";
+import type { Book, SubgraphData, World } from "./types";
 import { useAsk } from "./useAsk";
 import { unprocessedBooks, useBookStatus } from "./bookStatus";
 import { loadWorld, resolveWorld, saveWorld } from "./worlds";
@@ -26,9 +26,7 @@ type KeyState = "checking" | "ok" | "missing" | "invalid";
 export default function App() {
   const [keyState, setKeyState] = useState<KeyState>(() => (isMulti() ? "checking" : "ok"));
   // Multi-user: ask who we are once, so a lost or stale CSRF cookie is re-issued before the first POST (saving a key too).
-  // The answer also names the account menu's owner.
-  const [me, setMe] = useState<Me | null>(null);
-  useEffect(() => { if (isMulti()) authApi.me().then((r) => { if (r && !isError(r) && r.user) setMe(r); }); }, []);
+  useEffect(() => { if (isMulti()) void authApi.me(); }, []);
   useEffect(() => {
     if (!isMulti()) return;
     keyApi.get().then((k) => {
@@ -42,10 +40,10 @@ export default function App() {
   if (keyState === "checking") return <div className="app" aria-busy="true" />;
   if (keyState === "missing" || keyState === "invalid")
     return <KeyOnboarding reason={keyState} onDone={() => setKeyState("ok")} />;
-  return <ReadingApp me={me} />;
+  return <ReadingApp />;
 }
 
-function ReadingApp({ me }: { me: Me | null }) {
+function ReadingApp() {
   // The remembered world choice; the list of worlds (null while loading) can still overrule it.
   const [stored, setStored] = useState<string | null>(() => loadWorld());
   const [worlds, setWorlds] = useState<World[] | null>(null);
@@ -163,16 +161,18 @@ function ReadingApp({ me }: { me: Me | null }) {
     setAttached(null);
     ask.ask(READER.whatIsQuestion(s.quote.length > 160 ? `${s.quote.slice(0, 157)}\u2026` : s.quote), undefined, undefined, contextOf(s));
   }, [ask.ask, setChat]);
+  // Navigation is a slim rail on a wide screen, except inside the reader; elsewhere it is a drawer.
+  const rail = !useNarrow() && mode !== "read";
   const graphed = books.filter((b) => b.status === "graphed");
   const noBooks = graphed.length > 0 && graphed.every((b) => hiddenBooks.has(b.id));
   return (
-    <div className={`app${mode === "read" ? " reading" : ""}${mode === "read" && barHidden ? " bar-hidden" : ""}`}>
+    <div className={`app${rail ? " railed" : ""}${mode === "read" ? " reading" : ""}${mode === "read" && barHidden ? " bar-hidden" : ""}`}>
       {mode === "read" && <div className="bar-hover" onMouseEnter={() => setBarHidden(false)} />}
       <TopBar readBook={mode === "read" ? readBook : null} books={books} hiddenBooks={hiddenBooks} onBooksChange={setHiddenBooks} showInternals={showInternals} refreshKey={refreshKey}
         worlds={worlds ?? []} world={world} onWorldChange={switchWorld} onLibraryChange={() => setLibraryVersion((v) => v + 1)} onPositionChange={positionChanged}
         libraryKey={libraryVersion} onLimited={setLimited}
         mode={mode} onMode={chooseMode} chatOpen={chatOpen} onToggleChat={toggleChat}
-        depth={ask.depth} onDepth={ask.setDepth} onShowInternals={chooseInternals} me={me} />
+        depth={ask.depth} onDepth={ask.setDepth} onShowInternals={chooseInternals} rail={rail} />
       {ask.importable > 0 && (
         <div className="import-offer" role="status">
           <span>{HISTORY.importOffer(ask.importable)}</span>
@@ -186,7 +186,7 @@ function ReadingApp({ me }: { me: Me | null }) {
           onSection={(index) => setReading((r) => (r.run === ask.run && r.index === index ? r : { run: ask.run, index }))} />
         <GraphPane key={ask.run} state={ask.state} hiddenBooks={hiddenBooks} hoverChunks={hoverChunks} noBooks={noBooks} books={books} overview={overview} world={world} positionVersion={positionVersion} onAsk={ask.ask}
           section={reading.run === ask.run ? reading.index : null} />
-        {mode === "read" && <Reader books={books} worlds={worlds ?? []} target={readerTarget} onAsk={askAbout} onWhat={whatIsThis} onPositionChange={positionChanged} onChrome={setBarHidden} onBook={setReadBook} />}
+        {mode === "read" && <Reader books={books} worlds={worlds ?? []} target={readerTarget} onAsk={askAbout} onWhat={whatIsThis} onPositionChange={positionChanged} onChrome={setBarHidden} chromeHidden={barHidden} onBook={setReadBook} />}
       </div>
       {mode === "read" && !chatOpen && <button className="chat-fab" type="button" aria-label={READER.openChat} aria-keyshortcuts="Control+\ Meta+\" onClick={() => { setChat(true); focusAsk(); }}>{READER.openChatShort}</button>}
       </ReaderLinkContext.Provider>

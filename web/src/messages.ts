@@ -139,6 +139,7 @@ export const POSITION = {
   allRead: "All read",
   someRead: (finished: number, total: number) => `${finished} of ${total} read`,
   buttonLabel: (summary: string) => `Reading progress: ${summary}`,
+  chapterName: (n: number, heading: string | null) => (heading ? `Ch. ${n} \u00b7 ${heading}` : `Ch. ${n}`),
   // The ask box: one question with everything.
   spoilerToggle: "Show spoilers for this question",
   // An empty answer the reading position held back: the books further on answer it.
@@ -961,7 +962,6 @@ export const SETTINGS = {
     admin: "Waitlist, invites, users and reports.",
   } as Record<string, string>,
   // Account
-  accountMenu: "Account menu",
   name: "Name", email: "Email", noName: "Not set",
   methods: "Sign-in methods",
   methodNames: { google: "Google", github: "GitHub", email: "Email link" } as Record<string, string>,
@@ -1547,18 +1547,33 @@ export const KOSYNC = {
 };
 
 // The app shell (Explore | Read, the chat panel) and Read mode.
+// The scope chip: which books and how much of them the app is using (see scope.ts).
+export const SCOPE = {
+  open: "World, books and spoiler limit", dialog: "World, books and spoiler limit", worldHeading: "World", booksHeading: "Books shown",
+  books: (n: number) => (n === 1 ? "1 book" : `${n} books`),
+  booksOf: (shown: number, total: number) => (shown === total ? (total === 1 ? "1 book" : `${total} books`) : `${shown} of ${total} books`),
+  noBooks: "No books", noBooksShown: "No books shown",
+  limitOff: "Spoiler limit off", limitOffShort: "No limit",
+  worldsLimited: (k: number) => `limits on in ${k} ${k === 1 ? "world" : "worlds"}`, limitsOn: "limits on",
+  filter: "Filter books", filterNone: (q: string) => `No book matches \u201c${q}\u201d.`,
+  selectAll: "Select all", clear: "Clear",
+  notGraphed: "not graphed yet", entities: (n: number | string) => `${n} entities`,
+  onlyGraphed: "Only graphed books can be searched. The rest are still processing.",
+};
+
 export const SHELL = {
   menu: "More", modeLabel: "View", explore: "Explore", read: "Read",
   exploreHint: "The knowledge graph and timeline", readHint: "Read your books",
   chat: "Chat", chatShow: "Show chat", chatHide: "Hide chat", chatShortcut: "Ctrl+\\",
   chatToggleHint: (open: boolean) => `${open ? "Hide" : "Show"} the chat (Ctrl+\\)`,
   chatClose: "Close chat",
+  library: "Library", addBook: "Add book", navLabel: "Main", navOpen: "Menu", navClose: "Close menu",
 };
 
 export const READER = {
   region: "Reader", contents: "Contents", contentsHide: "Hide contents", bookLabel: "Book",
   textSettings: "Aa", textSettingsLabel: "Text settings", fontSize: "Text size", family: "Typeface",
-  serif: "Serif", sans: "Sans", readingMode: "Reading", spread: "Two-page spread (wide screens)", frontMatterEyebrow: "Front matter", scroll: "Scroll", pages: "Pages",
+  serif: "Serif", sans: "Sans", readingMode: "Reading", spread: "Two-page spread (wide screens)", turnAnim: "Page-turn animation", frontMatterEyebrow: "Front matter", scroll: "Scroll", pages: "Pages",
   frontMatter: "Front matter", backMatter: "Back matter", chapterEyebrow: (n: number) => `Chapter ${n}`,
   statusPage: (page: number, pages: number) => `Page ${page} of ${pages}`,
   statusPageHint: "Estimated for this text size",

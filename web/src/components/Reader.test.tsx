@@ -1,8 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Reader } from "./Reader";
-import { ModeSwitch } from "./ModeSwitch";
+import { Reader, headingAt } from "./Reader";
 import { OpenInReader, ReaderLinkContext } from "../readerLink";
 import { DEFAULT_TEXT, loadPlace, loadText, saveText, TEXT_KEY } from "../readerStore";
 
@@ -34,18 +33,6 @@ beforeEach(() => {
 
 const open = (props: Partial<React.ComponentProps<typeof Reader>> = {}) =>
   render(<Reader books={books} worlds={worlds} target={null} onAsk={vi.fn()} onWhat={vi.fn()} {...props} />);
-
-describe("ModeSwitch", () => {
-  it("shows the mode, changes it on click and with the arrow keys", async () => {
-    const onChange = vi.fn();
-    render(<ModeSwitch mode="explore" onChange={onChange} />);
-    expect(screen.getByRole("radio", { name: "Explore" })).toBeChecked();
-    await userEvent.click(screen.getByRole("radio", { name: "Read" }));
-    expect(onChange).toHaveBeenLastCalledWith("read");
-    fireEvent.keyDown(screen.getByRole("radiogroup"), { key: "ArrowRight" });
-    expect(onChange).toHaveBeenCalledTimes(2);
-  });
-});
 
 describe("Reader", () => {
   it("flows from one chapter into the next with inline chapter headings", async () => {
@@ -178,14 +165,36 @@ describe("Pages", () => {
     expect(clip().scrollLeft).toBe(1000);
   });
 
+  // jsdom has no PointerEvent: the fields the touch handling reads are put on a plain event.
+  const touch = (type: string, x: number, y = 100, t = 0) =>
+    fireEvent(clip(), Object.defineProperties(new Event(type, { bubbles: true }), Object.fromEntries(
+      Object.entries({ pointerType: "touch", isPrimary: true, pointerId: 1, clientX: x, clientY: y, timeStamp: t }).map(([k, value]) => [k, { value }]))));
+
   it("turns with a swipe, and tells the page and chapter", async () => {
     open();
     await screen.findByText("First block of 1.");
     clip().scrollLeft = 0;
-    fireEvent.touchStart(clip(), { touches: [{ clientX: 300, clientY: 100 }] });
-    fireEvent.touchEnd(clip(), { changedTouches: [{ clientX: 100, clientY: 110 }] });
+    touch("pointerdown", 300, 100, 0); touch("pointermove", 200, 105, 40); touch("pointerup", 100, 110, 80);
     expect(clip().scrollLeft).toBe(1000);
+    touch("pointerdown", 100, 100, 200); touch("pointermove", 200, 100, 240); touch("pointerup", 300, 100, 280);   // and back
+    expect(clip().scrollLeft).toBe(0);
     expect(await screen.findByRole("progressbar", { name: "Progress through the book" })).toBeInTheDocument();
+  });
+
+  it("a short, slow swipe turns nothing; a tap on the right or left third turns, a tap in the middle does not", async () => {
+    open();
+    await screen.findByText("First block of 1.");
+    clip().scrollLeft = 0;
+    touch("pointerdown", 300, 100, 0); touch("pointermove", 270, 100, 600); touch("pointerup", 270, 100, 1200);
+    expect(clip().scrollLeft).toBe(0);
+    const wrapLeft = clip().closest(".pages-wrap")!;
+    wrapLeft.getBoundingClientRect = () => ({ left: 0, right: 300, width: 300, top: 0, bottom: 500, height: 500, x: 0, y: 0, toJSON: () => ({}) });
+    touch("pointerdown", 280, 100, 2000); touch("pointerup", 280, 100, 2050);
+    expect(clip().scrollLeft).toBe(1000);
+    touch("pointerdown", 150, 100, 3000); touch("pointerup", 150, 100, 3050);
+    expect(clip().scrollLeft).toBe(1000);
+    touch("pointerdown", 20, 100, 4000); touch("pointerup", 20, 100, 4050);
+    expect(clip().scrollLeft).toBe(0);
   });
 
   it("does not turn pages with keys typed into a field", async () => {
@@ -340,5 +349,17 @@ describe("Pages: wheel, spread, front matter", () => {
     open();
     await screen.findByText("First block of 2.");
     expect(chapter.mock.calls[0]).toEqual(["b1", 2]);
+  });
+});
+
+describe("headingAt", () => {
+  const p = (...t: string[]) => t.map((text) => ({ text }));
+  it("merges a bare chapter label with the title line below it, and drops that line from the body", () => {
+    expect(headingAt(p("x", "CHAPTER 1", "Marseilles\u2014The Arrival", "On the 24th"), 1, "Fallback")).toEqual({ title: "Marseilles\u2014The Arrival", skip: 1 });
+    expect(headingAt(p("CHAPTER I.", "A Scandal in Bohemia"), 0, null)).toEqual({ title: "A Scandal in Bohemia", skip: 1 });
+  });
+  it("keeps a title line as the heading, and never repeats the label as the title", () => {
+    expect(headingAt(p("PROLOGUE", "Dragonmount"), 0, null)).toEqual({ title: "PROLOGUE", skip: 0 });
+    expect(headingAt(p("Chapter 3"), 0, "The Real Title")).toEqual({ title: "The Real Title", skip: 0 });
   });
 });

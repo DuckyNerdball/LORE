@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { worldSelect } from "./testUtils";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { HISTORY, QUICK, UI } from "./messages";
@@ -72,18 +73,18 @@ test("picking an entry shows it in the chat", async () => {
   await waitFor(() => expect(history()).toBeNull());
 });
 
-test("the header button that manages books reads Books", async () => {
+test("the rail's button that manages books reads Library", async () => {
   render(<App />);
   await screen.findByPlaceholderText(UI.askPlaceholder);
-  expect(screen.getByRole("button", { name: /^Books$/ })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /^Library$/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /^Library$/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Books$/ })).toBeNull();
 });
 
 const quick = () => screen.findByRole("dialog", { name: QUICK.title });
 
 test("Ctrl+K opens the quick switcher, filters, moves with arrows and Enter replays (switching world)", async () => {
   render(<App />);
-  expect(await screen.findByRole("combobox", { name: "World" })).toHaveValue("1");
+  expect(await worldSelect()).toHaveValue("1");
   await userEvent.keyboard("{Control>}k{/Control}");
   const box = await quick();
   const input = within(box).getByRole("combobox", { name: QUICK.search });
@@ -98,7 +99,7 @@ test("Ctrl+K opens the quick switcher, filters, moves with arrows and Enter repl
   expect(opts[1]).toHaveAttribute("aria-selected", "true");
   await userEvent.keyboard("{Enter}");
   await waitFor(() => expect(screen.queryByRole("dialog", { name: QUICK.title })).toBeNull());
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "World" })).toHaveValue("2"));
+  await waitFor(async () => expect(await worldSelect()).toHaveValue("2"));
 });
 
 test("Escape closes the quick switcher", async () => {
@@ -120,9 +121,9 @@ test("Cmd+K works too", async () => {
 test("clicking an entry replays it and switches the world when it was asked elsewhere", async () => {
   render(<App />);
   await openHistory();
-  expect(await screen.findByRole("combobox", { name: "World" })).toHaveValue("1");
+  expect(await worldSelect()).toHaveValue("1");
   await userEvent.click(screen.getByRole("button", { name: "Who is Yan?" }));
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "World" })).toHaveValue("2"));
+  await waitFor(async () => expect(await worldSelect()).toHaveValue("2"));
   await openHistory();
   expect(screen.getByRole("button", { name: "Who is Yan?" })).toHaveAttribute("aria-current", "true");
   expect(localStorage.getItem("lore-world-v1")).toBe("2");

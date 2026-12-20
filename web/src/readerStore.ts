@@ -5,7 +5,8 @@ export type Mode = "explore" | "read";
 export type FontFamily = "serif" | "sans";
 export type Width = "narrow" | "medium" | "wide";
 export type ReadMode = "scroll" | "pages";
-export interface TextSettings { size: number; family: FontFamily; width: Width; mode: ReadMode; spread: boolean }
+// turnAnim: the page-turn animation; unset, it is on for a touch screen and off otherwise.
+export interface TextSettings { size: number; family: FontFamily; width: Width; mode: ReadMode; spread: boolean; turnAnim?: boolean }
 export interface BookPlace { seq: number; scroll: number; at?: number }
 
 export const MODE_KEY = "lore.mode";
@@ -45,6 +46,7 @@ export function loadText(): TextSettings {
       width: raw.width === "narrow" || raw.width === "wide" ? raw.width : "medium",
       mode: raw.mode === "pages" ? "pages" : "scroll",
       spread: raw.spread === true,
+      ...(typeof raw.turnAnim === "boolean" ? { turnAnim: raw.turnAnim } : {}),
     };
   } catch { return DEFAULT_TEXT; }
 }
