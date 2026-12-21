@@ -151,6 +151,8 @@ export interface StepPlan { steps: PlanStep[]; step: number; of: number; seconds
 // `processing`: running, or queued for the worker; the book can't be deleted until it is over.
 export interface LibraryBook { id: string; title: string; author: string | null; status: string;
   world: string | null; series: string | null; series_index: number | null; job: BookJob | null; processing?: boolean;
+  // When the book was added (UTC, "YYYY-MM-DD HH:MM:SS"); absent from an older server.
+  added_at?: string | null;
   // The sample book LORE gave a new account (multi mode); tagged in the Library.
   is_sample?: boolean;
   // A free classic: its source link (Project Gutenberg).
