@@ -178,6 +178,7 @@ export const WORLDS = {
   save: "Save", cancel: "Cancel",
   delete: "Delete", deleteLabel: (name: string) => `Delete world ${name}`,
   deleteConfirm: (name: string) => `Delete the empty world \u201c${name}\u201d?`,
+  deleteOnlyEmpty: "Only an empty world can be deleted. Move its books out first.",
   deleteConfirmButton: "Delete world", deleteFailed: "Couldn't delete the world.",
   changeFailed: "That change didn't go through.",
 };
@@ -271,6 +272,68 @@ export const LIBRARY = {
       : `${provider} \u00b7 today: ${tokens.toLocaleString("en")} tokens`
         + (usd != null ? ` (about $${usd > 0 && usd < 0.01 ? "0.01" : usd.toFixed(2)})` : "")
         + (cap ? ` \u00b7 daily cap ${cap.toLocaleString("en")}` : ""),
+};
+
+// The Library page: a full view with search, filters, grid and list, and actions on one book or several.
+export const LIBPAGE = {
+  title: "Library", region: "Your books",
+  search: "Search books", searchPlaceholder: "Search title, author or series",
+  add: "Add book",
+  layout: "Layout", grid: "Grid", list: "List",
+  filters: "Filters", filtersShow: (n: number) => (n ? `Filters (${n})` : "Filters"), filtersTitle: "Filter books", done: "Show results",
+  clear: "Clear filters",
+  count: (shown: number, total: number) => (shown === total ? (total === 1 ? "1 book" : `${total} books`) : `${shown} of ${total} books`),
+  world: "World", allWorlds: "All worlds", noWorld: "No world",
+  reading: "Reading", processingHeading: "Processing", series: "Series", author: "Author", any: "Any",
+  readingStates: { not_started: "Not started", reading: "Reading", finished: "Finished" } as Record<string, string>,
+  processingStates: { ready: "Ready", processing: "Processing", attention: "Needs attention", not_processed: "Not processed" } as Record<string, string>,
+  sort: "Sort by",
+  sorts: { recent: "Recently read", added: "Recently added", title: "Title", author: "Author", series: "Series order" } as Record<string, string>,
+  // One book.
+  seriesTag: (series: string, index: number | null) => (index != null ? `${series} #${index}` : series),
+  chapter: (n: number, pct: number | null) => (pct != null ? `Ch. ${n} \u00b7 ${pct}%` : `Ch. ${n}`),
+  readingStart: "Not started",
+  finished: "Finished",
+  coverLabel: (title: string) => `Cover of ${title}`,
+  select: (title: string) => `Select ${title}`,
+  menu: (title: string) => `Actions for ${title}`,
+  read: "Read", ask: "Ask about this book", graph: "Show in graph", move: "Move to world\u2026", delete: "Delete\u2026",
+  queued: "Waiting for the book before it", processingNow: "Being processed",
+  // Worlds, in the side column.
+  worlds: "Worlds", worldList: "Filter by world", newWorld: "New world", newWorldName: "Name for the new world", create: "Create",
+  worldMenu: (name: string) => `Manage world ${name}`,
+  worldRefused: "Couldn't change the world.",
+  // Choosing several.
+  selectMode: "Select", selectDone: "Done", selectAll: "Select all", selectNone: "Select none",
+  selected: (n: number) => (n === 1 ? "1 book selected" : `${n} books selected`),
+  bulk: "Actions for the selected books",
+  moveSelected: "Move to world\u2026", processSelected: "Process", deleteSelected: "Delete\u2026",
+  // The move form (one book or several).
+  moveTitle: (n: number, title: string) => (n === 1 ? `Move \u201c${title}\u201d` : `Move ${n} books`),
+  moveConfirm: (n: number, title: string, world: string, isNew: boolean) =>
+    `${n === 1 ? `Move \u201c${title}\u201d` : `Move ${n} books`} to ${isNew ? "a new world named " : "the world "}\u201c${world}\u201d? `
+    + `${n === 1 ? "It is" : "They are"} taken out of the graph and loaded into that world from the saved reading, which costs no new extraction. `
+    + `While ${n === 1 ? "it moves" : "they move"}, questions about ${n === 1 ? "it" : "them"} wait.`,
+  moveCount: (n: number) => (n === 1 ? "1 book" : `${n} books`),
+  // Deleting.
+  deleteTitle: (n: number) => (n === 1 ? "Delete this book?" : `Delete ${n} books?`),
+  deleteMany: (n: number) => `Delete ${n} books? This can\u2019t be undone. To have them back, you\u2019d upload and process them again.`,
+  deleteSkipped: (n: number) => `${n === 1 ? "1 book is" : `${n} books are`} being processed and can\u2019t be deleted yet.`,
+  deleteButton: (n: number) => (n === 1 ? "Delete book" : `Delete ${n} books`),
+  deleting: "Deleting\u2026", cancel: "Cancel",
+  // What happened to a set of books.
+  moved: (n: number) => (n === 1 ? "Moving 1 book." : `Moving ${n} books.`),
+  processed: (n: number) => (n === 1 ? "Processing 1 book." : `Processing ${n} books, one after another.`),
+  deletedMany: (n: number) => (n === 1 ? "Deleted 1 book." : `Deleted ${n} books.`),
+  someFailed: (n: number) => (n === 1 ? "1 book was refused:" : `${n} books were refused:`),
+  // Empty states.
+  emptyTitle: "Your library is empty", emptyLead: "Add a book to read it here, ask about it and explore its graph.",
+  emptyFree: "Or pick a free classic from Project Gutenberg.", emptyFreeButton: "Browse free classics",
+  noMatchTitle: "No books match", noMatchLead: "Try a different search, or clear the filters.",
+  worldEmpty: "No books in this world yet.",
+  // Page chrome.
+  loading: "Loading the library\u2026",
+  sheetClose: "Close filters",
 };
 
 // A graph link's label (graphView.ts): each relationship with its count, the rest as "+k", and both directions.

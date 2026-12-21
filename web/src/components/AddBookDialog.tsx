@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { AddBookTab } from "../addBook";
 import { api, isError } from "../api";
 import { CLASSICS, ESTIMATE, UI, UPLOAD, WORLDS, uploadError } from "../messages";
 import { shellQuote } from "../shell";
@@ -9,7 +10,7 @@ import { bigBookNote } from "../freeTier";
 import { Snip } from "./Snip";
 import { FreeClassics } from "./FreeClassics";
 
-type Tab = "file" | "classics";
+type Tab = AddBookTab;
 const TABS: Tab[] = ["file", "classics"];
 
 const NEW_WORLD = "new";
@@ -19,8 +20,8 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-d
 // processing starts on the server. Or, on the "Free classics" tab (when the server offers it), pick a public-domain
 // book from Project Gutenberg's catalogue, which the server fetches and adds the same way. `multi`: the multi-user app, which has no terminal to offer. `onUploaded`: a book
 // was added (the page refetches its books and worlds). `onOpenBook`: open the Library at that book.
-export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUploaded, onOpenBook }:
-  { open: boolean; onClose: () => void; worlds?: World[]; multi?: boolean; onUploaded?: (r: UploadResult) => void;
+export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = [], multi = false, onUploaded, onOpenBook }:
+  { open: boolean; tab?: AddBookTab; onClose: () => void; worlds?: World[]; multi?: boolean; onUploaded?: (r: UploadResult) => void;
     onOpenBook?: (bookId: string) => void }) {
   const [file, setFile] = useState<File | null>(null);
   // The world the book goes to: an existing world's id (as a string) or NEW_WORLD with a name. Starts at the suggestion.
@@ -36,7 +37,8 @@ export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUpl
   const zone = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const abort = useRef<AbortController | null>(null);
-  const [tab, setTab] = useState<Tab>("file");
+  const [tab, setTab] = useState<Tab>(startTab);
+  useEffect(() => { if (open) setTab(startTab); }, [open, startTab]);
   const [classics, setClassics] = useState<ClassicsStatus | null>(null);
   useEffect(() => {
     if (!open) return;

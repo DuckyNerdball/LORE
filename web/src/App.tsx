@@ -11,12 +11,14 @@ import { Reader, type ReadSelection } from "./components/Reader";
 import { contextOf } from "./components/ChatPane";
 import { ReaderLinkContext, type ReaderTarget } from "./readerLink";
 import { loadChatOpen, loadMode, loadReadChat, saveChatOpen, saveMode, saveReadChat, type Mode } from "./readerStore";
+import { LibraryPage } from "./components/LibraryPage";
 import { TopBar } from "./components/TopBar";
+import { closeLibrary, useIsLibrary } from "./libraryRoute";
 import { HISTORY, READER } from "./messages";
 import { isMulti } from "./routing";
 import { applyMotion, loadInternals, loadMotion, saveInternals } from "./settings";
 import { applyTheme, loadTheme } from "./theme";
-import type { Book, SubgraphData, World } from "./types";
+import type { Book, LibraryBook, SubgraphData, World } from "./types";
 import { useAsk } from "./useAsk";
 import { unprocessedBooks, useBookStatus } from "./bookStatus";
 import { loadWorld, resolveWorld, saveWorld } from "./worlds";
@@ -89,6 +91,8 @@ function ReadingApp() {
   // Explore keeps the chat beside the graph; Read keeps it out of the way (it slides over the page when asked for).
   const [exploreChat, setExploreChat] = useState(() => !isNarrow() && loadChatOpen(typeof window === "undefined" || window.innerWidth > 900));
   const [readChat, setReadChat] = useState(() => !isNarrow() && loadReadChat());
+  // The Library is a page of its own (its address says so); Explore and Read are what the app returns to.
+  const inLibrary = useIsLibrary();
   const chatOpen = mode === "read" ? readChat : exploreChat;
   const { hidden: barHidden, setHidden: setBarHidden, reset: hideBar } = useChrome(mode === "read");
   const nav = useNav();
@@ -119,6 +123,12 @@ function ReadingApp() {
   // A citation: Read, at that chapter and passage.
   const openInReader = useCallback((t: ReaderTarget) => { setReaderTarget({ ...t, nonce: Date.now() }); chooseMode("read"); }, [chooseMode]);
   const focusAsk = () => setTimeout(() => document.getElementById("ask-input")?.focus(), 0);
+  // From the Library page: Read opens the book where the reader left off (no chapter is named, so the Reader resumes).
+  const readBookFromLibrary = useCallback((book: LibraryBook) => {
+    setReaderTarget({ bookId: book.id, seq: -1, nonce: Date.now() });
+    closeLibrary();
+    chooseMode("read");
+  }, [chooseMode]);
   // "Ask about this": the chat opens with the passage attached, for the reader to type the question.
   const askAbout = useCallback((s: ReadSelection) => { setAttached(s); setChat(true); focusAsk(); }, [setChat]);
   useEffect(() => { applyTheme(loadTheme()); applyMotion(loadMotion()); }, []);
@@ -165,11 +175,22 @@ function ReadingApp() {
     setAttached(null);
     ask.ask(READER.whatIsQuestion(s.quote.length > 160 ? `${s.quote.slice(0, 157)}\u2026` : s.quote), undefined, undefined, contextOf(s));
   }, [ask.ask, setChat]);
+  // From the Library page: the graph shows this book alone, in its world; "Ask" also opens the chat on it.
+  const focusOnBook = useCallback((book: LibraryBook, ask: boolean) => {
+    const home = worlds?.find((w) => w.name === book.world);
+    if (home) {
+      switchWorld(String(home.id));
+      setHiddenBooks(new Set(home.books.map((b) => b.id).filter((id) => id !== book.id)));
+    }
+    closeLibrary();
+    chooseMode("explore");
+    if (ask) { setChat(true); focusAsk(); }
+  }, [worlds, switchWorld, chooseMode, setChat]);
   const graphed = books.filter((b) => b.status === "graphed");
   const noBooks = graphed.length > 0 && graphed.every((b) => hiddenBooks.has(b.id));
   return (
-    <div className={`app${mode === "read" ? " reading" : ""}${mode === "read" && barHidden ? " bar-hidden" : ""}`}>
-      {mode === "read" && <div className="bar-hover" onMouseEnter={() => setBarHidden(false)} />}
+    <div className={`app${mode === "read" && !inLibrary ? " reading" : ""}${mode === "read" && !inLibrary && barHidden ? " bar-hidden" : ""}`}>
+      {mode === "read" && !inLibrary && <div className="bar-hover" onMouseEnter={() => setBarHidden(false)} />}
       <TopBar readBook={mode === "read" ? readBook : null} books={books} hiddenBooks={hiddenBooks} onBooksChange={setHiddenBooks} showInternals={showInternals} refreshKey={refreshKey}
         worlds={worlds ?? []} world={world} onWorldChange={switchWorld} onLibraryChange={() => setLibraryVersion((v) => v + 1)} onPositionChange={positionChanged}
         libraryKey={libraryVersion} onLimited={setLimited}
@@ -182,6 +203,10 @@ function ReadingApp() {
           <button className="tbtn" type="button" onClick={ask.declineImport}>{HISTORY.importNo}</button>
         </div>
       )}
+      {inLibrary ? (
+        <LibraryPage showInternals={showInternals} onChange={() => setLibraryVersion((v) => v + 1)}
+          onRead={readBookFromLibrary} onAsk={(b) => focusOnBook(b, true)} onGraph={(b) => focusOnBook(b, false)} />
+      ) : (<>
       <ReaderLinkContext.Provider value={openInReader}>
       <div className={`panes${mode === "read" ? " read" : ""}${chatOpen ? "" : " chat-closed"}`}>
         <ChatPane history={{ items: ask.history, current: ask.current, world, worlds: worlds ?? [], onReplay: ask.replay, onDelete: ask.remove, onClear: ask.clearHistory, onNew: newQuestion }} attached={attached} onDetach={() => setAttached(null)} onClose={() => setChat(false)} ask={ask} limited={limited} pending={pending} showInternals={showInternals} resetsAt={resetsAt} onHoverChunks={setHoverChunks} overview={overview}
@@ -192,6 +217,7 @@ function ReadingApp() {
       </div>
       {mode === "read" && !chatOpen && <button className="chat-fab" type="button" aria-label={READER.openChat} aria-keyshortcuts="Control+\ Meta+\" onClick={() => { setChat(true); focusAsk(); }}>{READER.openChatShort}</button>}
       </ReaderLinkContext.Provider>
+      </>)}
       {quickOpen && <QuickSwitcher items={ask.history} onReplay={ask.replay} onAsk={(q) => ask.ask(q)} onClose={closeQuick} />}
     </div>
   );

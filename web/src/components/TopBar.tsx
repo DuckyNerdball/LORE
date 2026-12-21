@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, isError } from "../api";
+import { useAddBookRequests, type AddBookTab } from "../addBook";
+import { closeLibrary, openLibrary, useIsLibrary } from "../libraryRoute";
 import { SHELL } from "../messages";
 import { SETTINGS_BUTTON_ID } from "./SettingsDialog";
 import type { Mode } from "../readerStore";
@@ -8,7 +10,6 @@ import { AddBookDialog } from "./AddBookDialog";
 import type { NavState } from "../useNav";
 import { Nav } from "./Nav";
 import { Icon } from "./icons";
-import { LibraryPanel } from "./LibraryPanel";
 import { ScopeMenu } from "./ScopeMenu";
 import { SettingsDialog } from "./SettingsDialog";
 import { QuotaChip } from "./QuotaChip";
@@ -25,9 +26,9 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
     readBook?: string | null; nav: NavState; onSlot?: (el: HTMLElement | null) => void; mode?: Mode; onMode?: (m: Mode) => void; chatOpen?: boolean; onToggleChat?: () => void }) {
   const multi = isMulti();
   const [adding, setAdding] = useState(false);
-  const [library, setLibrary] = useState(false);
-  // The book the Library opens at (just uploaded): it is scrolled to and watched until its processing shows.
-  const [focusBook, setFocusBook] = useState<string | null>(null);
+  const library = useIsLibrary();
+  const [addTab, setAddTab] = useState<AddBookTab>("file");
+  useAddBookRequests(useCallback((tab?: AddBookTab) => { setAddTab(tab ?? "file"); setAdding(true); }, []));
   const [quota, setQuota] = useState<Quota | null>(null);
   useEffect(() => { api.quota().then((q) => { if (!isError(q)) setQuota(q); }); }, [refreshKey]);
   return (
@@ -36,25 +37,24 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
       <button className="tbtn icon" type="button" id={SETTINGS_BUTTON_ID} aria-label={nav.open ? SHELL.navClose : SHELL.navOpen} aria-expanded={nav.open}
         onClick={() => nav.setOpen(!nav.open)}><Icon name="menu" /></button>
       <span className="mark"><LoreMark /><span className="word">LORE</span></span>
-      {mode === "read" && <span className="bar-slot" ref={onSlot} />}
+      {mode === "read" && !library && <span className="bar-slot" ref={onSlot} />}
       <span className="spacer" />
       <ScopeMenu books={books} hiddenBooks={hiddenBooks} onBooksChange={onBooksChange} worlds={worlds} world={world} onWorldChange={onWorldChange}
         focusBook={readBook} refreshKey={libraryKey} onPositionChange={onPositionChange} onLimited={onLimited} />
-      {onToggleChat && (
+      {onToggleChat && !library && (
         <button className="tbtn" type="button" aria-label={SHELL.chat} aria-pressed={chatOpen} aria-keyshortcuts="Control+\ Meta+\"
           title={SHELL.chatToggleHint(Boolean(chatOpen))} onClick={onToggleChat}><Icon name="chat" size={16} /><span className="lbl">{SHELL.chat}</span></button>
       )}
       <SettingsDialog worlds={worlds} world={world} onWorldChange={onWorldChange} depth={depth} onDepth={onDepth}
         showInternals={showInternals} onShowInternals={onShowInternals}
         onPositionSynced={() => { onLibraryChange?.(); onPositionChange?.(); }} />
-      <LibraryPanel open={library} onClose={() => { setLibrary(false); setFocusBook(null); }} showInternals={showInternals} onChange={onLibraryChange} focusBook={focusBook} />
       {multi && <SampleNotice refreshKey={libraryKey} onAdd={() => setAdding(true)} />}
-      <AddBookDialog open={adding} onClose={() => setAdding(false)} worlds={worlds} multi={multi}
+      <AddBookDialog open={adding} tab={addTab} onClose={() => setAdding(false)} worlds={worlds} multi={multi}
         onUploaded={() => onLibraryChange?.()}
-        onOpenBook={(id) => { setAdding(false); setFocusBook(id); setLibrary(true); }} />
+        onOpenBook={(id) => { setAdding(false); openLibrary({ focus: id }); }} />
     </header>
-    <Nav nav={nav} mode={mode} onMode={onMode} multi={multi}
-      onLibrary={() => { setFocusBook(null); setLibrary(true); }} onAdd={() => setAdding(true)}>
+    <Nav nav={nav} mode={mode} onMode={onMode && ((m) => { closeLibrary(); onMode(m); })} library={library} multi={multi}
+      onLibrary={() => { if (!library) openLibrary(); }} onAdd={() => { setAddTab("file"); setAdding(true); }}>
       <QuotaChip quota={quota} showInternals={showInternals} />
     </Nav>
     </>

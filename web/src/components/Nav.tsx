@@ -11,8 +11,8 @@ interface Item { id: string; icon: IconName; label: string; hint?: string; curre
 /** The app's side navigation, the same in every view and on every screen: a drawer that slides over the page (which
  *  does not move), with icons, labels and a close button. It closes on its button, Escape, a tap outside it and on
  *  choosing anything. `children` are extra read-only lines (the quota). */
-export function Nav({ nav, mode, onMode, onLibrary, onAdd, multi, children }:
-  { nav: NavState; mode?: Mode; onMode?: (m: Mode) => void; onLibrary: () => void; onAdd: () => void; multi: boolean; children?: ReactNode }) {
+export function Nav({ nav, mode, onMode, library = false, onLibrary, onAdd, multi, children }:
+  { nav: NavState; mode?: Mode; onMode?: (m: Mode) => void; library?: boolean; onLibrary: () => void; onAdd: () => void; multi: boolean; children?: ReactNode }) {
   const { open, setOpen } = nav;
   const root = useRef<HTMLElement>(null);
   const close = () => setOpen(false);
@@ -27,9 +27,9 @@ export function Nav({ nav, mode, onMode, onLibrary, onAdd, multi, children }:
   const go = (f: () => void) => () => { close(); f(); };
   const top: Item[] = [
     ...(mode && onMode ? [
-      { id: "explore", icon: "explore", label: SHELL.explore, hint: SHELL.exploreHint, current: mode === "explore", run: () => onMode("explore") },
-      { id: "read", icon: "read", label: SHELL.read, hint: SHELL.readHint, current: mode === "read", run: () => onMode("read") }] as Item[] : []),
-    { id: "library", icon: "library", label: SHELL.library, run: onLibrary },
+      { id: "explore", icon: "explore", label: SHELL.explore, hint: SHELL.exploreHint, current: !library && mode === "explore", run: () => onMode("explore") },
+      { id: "read", icon: "read", label: SHELL.read, hint: SHELL.readHint, current: !library && mode === "read", run: () => onMode("read") }] as Item[] : []),
+    { id: "library", icon: "library", label: SHELL.library, current: library, run: onLibrary },
     { id: "add", icon: "add", label: SHELL.addBook, run: onAdd },
   ];
   const bottom: Item[] = [
