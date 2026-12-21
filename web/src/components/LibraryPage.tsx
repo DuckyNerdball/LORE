@@ -23,6 +23,17 @@ function footer(data: LibraryStatus, showInternals: boolean): string {
   return LIBRARY.gemini(data.gemini.used_today, data.gemini.limit, data.gemini.answer_reserve, showInternals);
 }
 
+function SortSelect({ value, onChange }: { value: SortKey; onChange: (s: SortKey) => void }) {
+  return (
+    <label className="shelf-sort">
+      <span className="visually-hidden">{LIBPAGE.sort}</span>
+      <select aria-label={LIBPAGE.sort} value={value} onChange={(e) => onChange(e.target.value as SortKey)}>
+        {SORTS.map((s) => <option key={s} value={s}>{LIBPAGE.sorts[s]}</option>)}
+      </select>
+    </label>
+  );
+}
+
 /** What a set of books came to: the count done, and each refusal with its reason. */
 function Outcome({ done, result, books, onDismiss }: { done: string; result: BulkResult; books: LibraryBook[]; onDismiss: () => void }) {
   const title = (id: string) => books.find((b) => b.id === id)?.title ?? id;
@@ -139,12 +150,7 @@ export function LibraryPage({ showInternals, onChange, onRead, onAsk, onGraph }:
         <button className="tbtn primary" type="button" onClick={() => openAddBook()}><Icon name="add" size={16} />{LIBPAGE.add}</button>
         <div className="shelf-tools">
           {narrow && <button className="tbtn" type="button" aria-haspopup="dialog" onClick={() => setSheet(true)}><Icon name="filter" size={16} />{LIBPAGE.filtersShow(activeCount)}</button>}
-          <label className="shelf-sort">
-            <span className="visually-hidden">{LIBPAGE.sort}</span>
-            <select aria-label={LIBPAGE.sort} value={query.sort} onChange={(e) => setQuery({ sort: e.target.value as SortKey })}>
-              {SORTS.map((s) => <option key={s} value={s}>{LIBPAGE.sorts[s]}</option>)}
-            </select>
-          </label>
+          {!narrow && <SortSelect value={query.sort} onChange={(sort) => setQuery({ sort })} />}
           <button className="tbtn" type="button" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
             <Icon name="check" size={16} />{selecting ? LIBPAGE.selectDone : LIBPAGE.selectMode}</button>
           <div className="seg" role="group" aria-label={LIBPAGE.layout}>
@@ -178,7 +184,10 @@ export function LibraryPage({ showInternals, onChange, onRead, onAsk, onGraph }:
       </div>
       {sheet && (
         <Modal title={LIBPAGE.filtersTitle} sheet onClose={() => setSheet(false)}>
-          <div className="sheet-body">{filters}</div>
+          <div className="sheet-body">
+            <div className="filter-group"><h3>{LIBPAGE.sort}</h3><SortSelect value={query.sort} onChange={(sort) => setQuery({ sort })} /></div>
+            {filters}
+          </div>
           <button type="button" className="tbtn primary" onClick={() => setSheet(false)} data-autofocus>{LIBPAGE.done} ({visible.length})</button>
         </Modal>
       )}

@@ -23,6 +23,7 @@ export function ActionMenu({ label, items }: { label: string; items: MenuItem[] 
   useEffect(() => {
     if (!open) return;
     options()[0]?.focus();
+    menu.current?.scrollIntoView?.({ block: "nearest" });
     const outside = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("mousedown", outside);
     return () => document.removeEventListener("mousedown", outside);

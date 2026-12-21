@@ -1003,7 +1003,11 @@ a.tbtn.primary{color:var(--panel)}
 .shelf-books.list{display:flex;flex-direction:column;gap:8px}
 .book{position:relative;display:flex;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:10px}
 .book.grid{flex-direction:column}
-.book.list{flex-direction:row;gap:12px;padding:8px 10px;align-items:flex-start}
+.book.list{flex-direction:row;gap:12px;padding:8px 52px 8px 10px;align-items:flex-start;min-height:62px}
+.book.list .book-head{display:block}
+.book.list .amenu{position:absolute;top:8px;right:10px}
+.book.list .book-main{gap:2px}
+.book.selecting.grid .cover{padding-top:46px}
 .book.focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .book.selected{border-color:var(--accent);background:var(--accent-soft)}
 .book-cover{position:relative;cursor:pointer;flex:none}

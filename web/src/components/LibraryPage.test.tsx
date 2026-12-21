@@ -525,11 +525,13 @@ test("a phone gets the list, and the filters open in a sheet", async () => {
   await open();
   expect(books().getAllByRole("listitem")[0]).toHaveClass("list");
   expect(screen.queryByRole("complementary")).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Sort by" })).toBeNull(); // on a phone the sort lives in the sheet
   await click(screen.getByRole("button", { name: "Filters" }));
   const sheet = screen.getByRole("dialog", { name: "Filter books" });
   expect(sheet).toHaveClass("sheet");
+  expect(within(sheet).getByRole("combobox", { name: "Sort by" })).toBeInTheDocument();
   await click(within(sheet).getByRole("button", { name: /^Beta Realm/ }));
-  expect(screen.getByRole("button", { name: "Filters (1)" }, { hidden: true })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Filters (1)", hidden: true })).toBeTruthy();
   await click(within(sheet).getByRole("button", { name: /^Show results \(1\)/ }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(titles()).toEqual(["Book b"]);
@@ -774,7 +776,7 @@ test("bulk delete: confirms with the count, skips a book being processed, and re
   await click(screen.getByRole("button", { name: "Select all" }));
   await click(screen.getByRole("button", { name: "Delete…" }));
   const dialog = screen.getByRole("alertdialog", { name: "Delete 2 books?" });
-  expect(dialog).toHaveTextContent("Delete 2 books? This can’t be undone.");
+  expect(dialog).toHaveTextContent("This can’t be undone. To have them back, you’d upload and process them again.");
   expect(dialog).toHaveTextContent("1 book is being processed and can’t be deleted yet.");
   expect(sent).toEqual([]);
   postReply = () => ({ status: 200, body: { deleted: true } });

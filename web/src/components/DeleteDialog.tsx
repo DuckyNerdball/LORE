@@ -12,7 +12,7 @@ export function DeleteDialog({ books, blocked, onConfirm, onClose }:
   const skipped = books.length - ok.length;
   return (
     <Modal title={LIBPAGE.deleteTitle(ok.length || books.length)} alert onClose={() => { if (!deleting) onClose(); }}>
-      {ok.length > 0 && <p>{ok.length === 1 ? LIBRARY.deleteBookConfirm(ok[0].title) : LIBPAGE.deleteMany(ok.length)}</p>}
+      {ok.length > 0 && <p>{ok.length === 1 ? LIBRARY.deleteBookConfirm(ok[0].title) : LIBPAGE.deleteMany}</p>}
       {skipped > 0 && <p className="hint" role="status">{ok.length ? LIBPAGE.deleteSkipped(skipped) : LIBRARY.deleteBookBusy}</p>}
       <div className="row-end">
         <button className="tbtn" type="button" disabled={deleting} onClick={onClose} data-autofocus>{LIBPAGE.cancel}</button>

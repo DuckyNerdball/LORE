@@ -317,7 +317,7 @@ export const LIBPAGE = {
   moveCount: (n: number) => (n === 1 ? "1 book" : `${n} books`),
   // Deleting.
   deleteTitle: (n: number) => (n === 1 ? "Delete this book?" : `Delete ${n} books?`),
-  deleteMany: (n: number) => `Delete ${n} books? This can\u2019t be undone. To have them back, you\u2019d upload and process them again.`,
+  deleteMany: "This can\u2019t be undone. To have them back, you\u2019d upload and process them again.",
   deleteSkipped: (n: number) => `${n === 1 ? "1 book is" : `${n} books are`} being processed and can\u2019t be deleted yet.`,
   deleteButton: (n: number) => (n === 1 ? "Delete book" : `Delete ${n} books`),
   deleting: "Deleting\u2026", cancel: "Cancel",

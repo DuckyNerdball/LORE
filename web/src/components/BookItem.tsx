@@ -28,7 +28,7 @@ export function BookItem({ entry, layout, now, busy, error, focus, queued, showW
     { id: "delete", label: LIBPAGE.delete, onSelect: actions.remove, disabled: running, hint: LIBRARY.deleteBookBusy, danger: true },
   ];
   return (
-    <li ref={ref} className={`book ${layout}${focus ? " focus" : ""}${selected ? " selected" : ""}`} aria-current={focus ? "true" : undefined}>
+    <li ref={ref} className={`book ${layout}${focus ? " focus" : ""}${selected ? " selected" : ""}${selecting ? " selecting" : ""}`} aria-current={focus ? "true" : undefined}>
       {selecting && (
         <label className="book-pick">
           <input type="checkbox" checked={selected} onChange={onSelect} aria-label={LIBPAGE.select(book.title)} />
