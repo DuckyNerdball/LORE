@@ -17,3 +17,5 @@ export function useMedia(query: string): boolean {
   return on;
 }
 export const useNarrow = () => useMedia(NARROW_QUERY);
+/** A touch screen or a phone-sized window: where pages are turned by hand, so how they turn is a choice. */
+export const useTouchLayout = () => useMedia("(pointer: coarse), (max-width: 640px)");

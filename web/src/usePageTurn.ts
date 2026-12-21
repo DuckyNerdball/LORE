@@ -1,14 +1,15 @@
-// Touch page turning for the reader's Pages mode: a swipe the page follows (it completes past 30% of the width or on a
-// flick, else snaps back), a tap on the left or right third that plays the same turn, and a tap in the middle for the
-// chrome. Only transforms are animated: the content strip slides under the clip, so the next page is already there, and
-// a soft shade rides the seam. The real turn (the scroll position, the saved place) happens once, when the slide ends.
+// Touch page turning for the reader's Pages mode: a swipe the page curls with (the fold follows the finger; it completes
+// past 30% of the width or on a flick, else the page uncurls), a tap on the left or right third that plays the same turn,
+// and a tap in the middle for the chrome. The curl itself is PageCurl. The real turn (the scroll position, the saved
+// place) happens once, when the curl ends.
 import { useEffect, useRef, type RefObject } from "react";
+import { PageCurl } from "./PageCurl";
 
 const DRAG_PX = 10;       // movement before a touch is a swipe, not a tap
 const TAP_MS = 350;       // longer than this is a press (a text selection), not a tap
 const COMPLETE = 0.3;     // the share of the width a slow swipe must cover
 const FLICK = 0.5;        // px per ms that completes a short swipe
-const SLIDE_MS = 260;
+const CURL_MS = 300;
 
 export const coarsePointer = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 const reducedMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -22,7 +23,7 @@ export interface PageTurn {
   step: (clip: HTMLElement) => number;
   /** A tap in the middle third. */
   onMiddle: () => void;
-  /** Slide the page (follow the finger); off: a swipe or tap just turns. */
+  /** Curl the page (follow the finger); off: a swipe or tap just turns. */
   animate: boolean;
 }
 
@@ -35,43 +36,32 @@ export function usePageTurn(root: RefObject<HTMLElement | null>, enabled: boolea
     if (!enabled || !el) return;
     const wrap = () => el.querySelector<HTMLElement>(".pages-wrap");
     const clip = () => el.querySelector<HTMLElement>(".pages-clip");
-    const strip = () => clip()?.firstElementChild as HTMLElement | null;
-    const shadeOf = () => {
-      const w = wrap();
-      let s = w?.querySelector<HTMLElement>(".turn-shade") ?? null;
-      if (w && !s) { s = document.createElement("div"); s.className = "turn-shade"; w.appendChild(s); }
-      return s ?? document.createElement("div");
-    };
+    const animated = () => o.current.animate && !reducedMotion();
     let down: { x: number; y: number; t: number; id: number } | null = null;
     let drag = false, busy = false, swallow = false;
-    const slide = (dx: number, dir: 1 | -1, ms: number) => {
-      const s = strip(), c = clip(), shade = shadeOf();
-      if (!s || !c) return;
-      s.style.willChange = "transform";
-      s.style.transition = ms ? `transform ${ms}ms cubic-bezier(.22,.61,.36,1)` : "none";
-      s.style.transform = dx ? `translate3d(${dx}px,0,0)` : "";
-      const seam = dir > 0 ? c.clientWidth + dx : dx;   // where the turning page's edge is, from the clip's left
-      shade.style.transition = s.style.transition.replace("transform", "opacity");
-      shade.style.opacity = dx ? "1" : "0";
-      shade.style.transform = `translate3d(${c.offsetLeft + seam - 14}px,0,0)`;
+    let curl: PageCurl | null = null, progress = 0, wobble = 0, frame = 0;
+    const start = (dir: 1 | -1) => {
+      const w = wrap(), c = clip();
+      if (!w || !c) return false;
+      curl = new PageCurl(w, c, dir, o.current.step(c));
+      progress = 0; wobble = 0;
+      curl.fold(0);
+      return true;
     };
-    const settle = (dir: 1 | -1, complete: boolean, from: number) => {
-      const s = strip(), c = clip(), shade = shadeOf();
-      if (!s || !c) return;
-      const target = complete ? -dir * o.current.step(c) : 0;
+    const stop = () => { cancelAnimationFrame(frame); curl?.destroy(); curl = null; };
+    // Run the curl on to its end (turned, or flat again), then do the real turn.
+    const settle = (dir: 1 | -1, complete: boolean) => {
+      const from = progress, to = complete ? 1 : 0, t0 = performance.now();
       busy = true;
-      let done = false;
-      const end = () => {
-        if (done) return;
-        done = true; busy = false;
-        s.removeEventListener("transitionend", end);
-        s.style.transition = ""; s.style.transform = ""; s.style.willChange = ""; shade.style.opacity = "0"; shade.style.transition = "";
-        if (complete) o.current.turn(dir);   // same task: no frame shows the strip jump back
+      const done = () => { stop(); busy = false; if (complete) o.current.turn(dir); };   // same task: no frame shows a jump
+      const run = () => {
+        const k = Math.min(1, (performance.now() - t0) / (CURL_MS * Math.max(0.35, Math.abs(to - from))));
+        progress = from + (to - from) * (1 - (1 - k) ** 3);
+        curl?.fold(progress, wobble * (1 - k));
+        if (k < 1) frame = requestAnimationFrame(run); else done();
       };
-      if (!o.current.animate || reducedMotion() || from === target) { end(); return; }
-      s.addEventListener("transitionend", end);
-      window.setTimeout(end, SLIDE_MS + 80);
-      requestAnimationFrame(() => slide(target, dir, SLIDE_MS));
+      if (!curl) { done(); return; }
+      frame = requestAnimationFrame(run);
     };
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" || !e.isPrimary || busy || !(e.target as Element).closest?.(".pages-wrap")) return;
@@ -86,10 +76,13 @@ export function usePageTurn(root: RefObject<HTMLElement | null>, enabled: boolea
         drag = true; swallow = true;
         document.getSelection()?.removeAllRanges();
         try { el.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+        const dir: 1 | -1 = dx < 0 ? 1 : -1;
+        if (animated() && o.current.can(dir)) start(dir);
       }
-      if (!o.current.animate || reducedMotion()) return;
-      const dir: 1 | -1 = dx < 0 ? 1 : -1;
-      slide(o.current.can(dir) ? dx : dx * 0.25, dir, 0);   // no page that way: it only gives a little
+      if (!curl) return;
+      progress = Math.max(0, Math.min(1, (-curl.dir * dx) / curl.w));
+      wobble = dy * 0.5;
+      curl.fold(progress, wobble);
     };
     const onUp = (e: PointerEvent) => {
       const d = down; down = null;
@@ -100,7 +93,8 @@ export function usePageTurn(root: RefObject<HTMLElement | null>, enabled: boolea
         drag = false;
         const dir: 1 | -1 = dx < 0 ? 1 : -1;
         const fast = Math.abs(dx) / dt > FLICK && Math.abs(dx) > 24;
-        settle(dir, o.current.can(dir) && (Math.abs(dx) > c.clientWidth * COMPLETE || fast), o.current.can(dir) ? dx : dx * 0.25);
+        const complete = o.current.can(dir) && (Math.abs(dx) > c.clientWidth * COMPLETE || fast);
+        if (curl) settle(curl.dir, complete); else if (complete) o.current.turn(dir);
         return;
       }
       if (Math.abs(dx) > DRAG_PX || Math.abs(dy) > DRAG_PX || dt > TAP_MS) return;   // a press: the text selection's
@@ -110,9 +104,10 @@ export function usePageTurn(root: RefObject<HTMLElement | null>, enabled: boolea
       const r = (wrap() ?? el).getBoundingClientRect(), at = (e.clientX - r.left) / r.width;
       if (at > 1 / 3 && at < 2 / 3) { o.current.onMiddle(); return; }
       const dir: 1 | -1 = at >= 2 / 3 ? 1 : -1;
-      if (o.current.can(dir)) settle(dir, true, 0);
+      if (!o.current.can(dir)) return;
+      if (animated() && start(dir)) settle(dir, true); else o.current.turn(dir);
     };
-    const onCancel = () => { if (drag) settle(1, false, 1); down = null; drag = false; };
+    const onCancel = () => { if (drag && curl) settle(curl.dir, false); down = null; drag = false; };
     // The click a tap or swipe ends with is not a tap on a sentence.
     const onClick = (e: MouseEvent) => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } };
     el.addEventListener("pointerdown", onDown);
@@ -124,8 +119,7 @@ export function usePageTurn(root: RefObject<HTMLElement | null>, enabled: boolea
       el.removeEventListener("pointerdown", onDown); el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp); el.removeEventListener("pointercancel", onCancel);
       el.removeEventListener("click", onClick, true);
-      wrap()?.querySelector(".turn-shade")?.remove();
-      const s = strip(); if (s) { s.style.transition = ""; s.style.transform = ""; }
+      stop();
     };
   }, [root, enabled]);
 }

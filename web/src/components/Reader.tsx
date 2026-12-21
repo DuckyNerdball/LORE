@@ -5,6 +5,7 @@ import { api, isError } from "../api";
 import { READER } from "../messages";
 import { DEFAULT_TEXT, loadFill, loadLastBook, loadPlace, loadText, saveFill, savePlace, saveText, SIZE_MAX, SIZE_MIN, type FontFamily, type ReadMode, type TextSettings, type Width } from "../readerStore";
 import type { ReaderTarget } from "../readerLink";
+import { useTouchLayout } from "../narrow";
 import { coarsePointer, usePageTurn } from "../usePageTurn";
 import { bookPage, estimateCharsPerPage, pageAtFraction } from "../pageCount";
 import { splitSentences } from "../sentences";
@@ -657,6 +658,7 @@ function chunkOfParagraph(c: ChapterText, i: number): string | undefined {
 
 function TextSettingsPanel({ text, canSpread, onChange, onClose }: { text: TextSettings; canSpread: boolean; onChange: (p: Partial<TextSettings>) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  const touch = useTouchLayout();   // on a desktop pages turn at once: there is no animation to choose
   useEffect(() => { ref.current?.querySelector<HTMLElement>("input,button")?.focus(); }, []);
   const families: FontFamily[] = ["serif", "sans"];
   const widths: Width[] = ["narrow", "medium", "wide"];
@@ -667,7 +669,7 @@ function TextSettingsPanel({ text, canSpread, onChange, onClose }: { text: TextS
         {modes.map((m) => <label key={m}><input type="radio" name="reader-mode" checked={text.mode === m} onChange={() => onChange({ mode: m })} />{READER[m]}</label>)}
       </fieldset>
       {text.mode === "pages" && <p className="aa-hint">{READER.pagesHint}</p>}
-      {text.mode === "pages" && <label className="aa-check"><input type="checkbox" checked={text.turnAnim ?? coarsePointer()} onChange={(e) => onChange({ turnAnim: e.target.checked })} />{READER.turnAnim}</label>}
+      {text.mode === "pages" && touch && <label className="aa-check"><input type="checkbox" checked={text.turnAnim ?? coarsePointer()} onChange={(e) => onChange({ turnAnim: e.target.checked })} />{READER.turnAnim}</label>}
       {text.mode === "pages" && canSpread && <label className="aa-check"><input type="checkbox" checked={text.spread} onChange={(e) => onChange({ spread: e.target.checked })} />{READER.spread}</label>}
       <label>{READER.fontSize}
         <input type="range" min={SIZE_MIN} max={SIZE_MAX} step={1} value={text.size} aria-valuetext={`${text.size} px`}

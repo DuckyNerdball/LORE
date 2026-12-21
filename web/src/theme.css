@@ -803,6 +803,84 @@ a.tbtn.primary{color:var(--panel)}
 /* A touch screen turns pages by swipe and by tapping the thirds of the page (usePageTurn). */
 @media (pointer:coarse){.page-zone{display:none}}
 .pages-clip{touch-action:none}
+/* The page curl (PageCurl.ts): the turning page, its underside and the shadow it throws, over the page strip. */
+.page-curl{position:absolute;z-index:3;overflow:hidden;pointer-events:none}
+.curl-shadow,.curl-front,.curl-back{position:absolute;inset:0}
+.curl-front{background:var(--bg)}
+.curl-back{background:color-mix(in srgb,var(--bg) 90%,#000)}
+.curl-edge{position:absolute;left:0;top:0;width:60px;transform-origin:0 0;will-change:transform}
+.curl-shadow .curl-edge{background:linear-gradient(90deg,rgb(0 0 0 / .34),transparent)}
+.curl-back .curl-edge{width:110px;background:linear-gradient(90deg,rgb(0 0 0 / .3),rgb(255 255 255 / .12) 40%,transparent)}
+.position-prompt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font:13px var(--f-ui);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 1.4em}
+.position-prompt span{flex:1;min-width:12em}
+.attached{flex-basis:100%;min-width:0;max-width:100%;display:flex;align-items:center;gap:8px;font-size:12px;background:var(--accent-soft);border-radius:8px;padding:6px 8px}
+.attached-label{font-weight:600;white-space:nowrap}
+.attached q{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--f-book);font-style:italic}
+.cite.open-read{margin:4px 0 4px 0;display:inline-block;color:var(--accent)}
+
+/* Read mode, continuous: one text, chapter after chapter. */
+.chat-fab{position:fixed;right:16px;bottom:5px;z-index:25;border:1px solid var(--accent);background:var(--accent);color:var(--panel);border-radius:999px;padding:6px 14px;font-weight:600;font-size:13px;opacity:.92;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.chat-fab:hover{filter:brightness(1.08)}
+.app.reading{grid-template-rows:1fr;gap:0;position:relative;padding-block:0}
+.app.reading > header{position:fixed;top:0;left:0;right:0;margin-inline:0;z-index:40;transition:transform .15s ease}
+.app.reading.bar-hidden > header{transform:translateY(-110%)}
+.app.reading .panes{padding-top:0}
+/* One slim bar, hidden while reading: it floats over the page and never takes room from it, so showing or hiding it
+   changes nothing about where the text sits. The reader's own controls are portaled into .bar-slot. */
+.app.reading > header{padding-block:5px}
+.app.reading .mark{display:none}
+.bar-slot{display:contents}
+.bar-slot select{max-width:260px;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 8px;font-size:13px;color:inherit;text-overflow:ellipsis}
+.app.reading .reader-toc{position:absolute;z-index:20;top:0;bottom:0;left:0;background:var(--panel);padding-top:64px;box-shadow:6px 0 24px rgba(0,0,0,.2)}
+.bar-hover{position:fixed;top:0;left:0;right:0;height:10px;z-index:27}
+.pane.reader{border:0;background:transparent;border-radius:0}
+.reader-stage{flex:1;min-width:0;min-height:0;position:relative;display:flex;flex-direction:column}
+.reader-scroll{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;padding:40px clamp(20px,6vw,96px) 30vh;outline:none}
+.reader-foot{flex:none;height:44px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.reader-status{font:12px var(--f-ui);color:var(--muted);white-space:nowrap}
+.col-spacer{break-before:column;height:1px}
+.aa-check{flex-direction:row!important;align-items:center;gap:6px!important}
+.chapter-head.front{margin-bottom:1em}
+.reader-text{margin-inline:auto;line-height:1.75;color:var(--ink)}
+.reader-text.serif{font-family:var(--f-book)}
+.reader-text.sans{font-family:var(--f-ui)}
+.reader-text.narrow{max-width:30em}
+.reader-text.medium{max-width:38em}
+.reader-text.wide{max-width:50em}
+.reader-text .chapter{padding-bottom:3em}
+.chapter-head{text-align:center;margin:0 0 2.2em}
+.chapter-head .eyebrow{display:block;font:600 .7em var(--f-ui);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:.8em}
+.chapter-head h2{font:600 1.5em/1.25 var(--f-book);margin:0}
+.chapter-head .orn{display:block;color:var(--muted);margin-top:.8em;font-size:1.1em}
+.reader-text .rblock p{margin:0 0 .9em}
+.reader-text .scene-break{border:0;text-align:center;margin:1.4em 0;color:var(--muted)}
+.reader-text .scene-break::after{content:"* * *";letter-spacing:.4em}
+.reader-text .rblock.flash{background:var(--accent-soft);border-radius:6px;box-shadow:0 0 0 6px var(--accent-soft)}
+.reader-text .sent{cursor:text;border-radius:3px}
+.reader-text .sent:hover{background:color-mix(in srgb,var(--accent-soft) 55%,transparent)}
+.reader-text .sent.sent-on{background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent-soft)}
+.reader-toc h3{margin:12px 14px 4px;font:600 11px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.aa-hint{margin:0;font-size:12px;color:var(--muted)}
+/* Pages */
+.pages-wrap{position:relative;flex:1;min-height:0;display:flex;justify-content:center;padding:36px 16px 0}
+@media (min-width:640px){.pages-wrap{padding-inline:32px}}
+@media (min-width:1000px){.pages-wrap{padding-inline:48px}}
+@media (min-width:1300px){.pages-wrap{padding-inline:64px}}
+.pages-clip{height:100%;width:100%;max-width:calc(var(--cols,1)*var(--colw) + (var(--cols,1) - 1)*4em);overflow:hidden;outline:none}
+.pages-clip .reader-content{height:100%;max-width:none;margin:0;column-count:var(--cols);column-gap:4em;column-fill:auto}
+.pages-clip .reader-content .chapter{padding:0;border:0;break-before:column}
+.pages-clip .reader-content .chapter:first-child{break-before:auto}
+.pages-clip .reader-content .story-first{break-before:column;border:0;padding-top:0;margin-top:0}
+.pages-clip .reader-content .rblock{content-visibility:visible}
+.pages-clip .reader-content .rblock p{text-align:justify;hyphens:auto}
+.page-zone{position:absolute;top:0;bottom:0;width:12%;border:0;background:transparent;cursor:pointer;padding:0}
+.page-zone.left{left:0;cursor:w-resize}
+.page-zone.right{right:0;cursor:e-resize}
+.page-zone:hover{background:linear-gradient(to var(--dir,right),color-mix(in srgb,var(--accent-soft) 40%,transparent),transparent)}
+.page-zone.right{--dir:left}
+/* A touch screen turns pages by swipe and by tapping the thirds of the page (usePageTurn). */
+@media (pointer:coarse){.page-zone{display:none}}
+.pages-clip{touch-action:none}
 .turn-shade{position:absolute;top:0;bottom:0;left:0;width:28px;pointer-events:none;opacity:0;z-index:3;
   background:linear-gradient(90deg,transparent,rgb(0 0 0 / .16) 50%,transparent)}
 .position-prompt{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:5;max-width:min(94%,520px);margin:0;box-shadow:0 6px 18px rgba(0,0,0,.25)}

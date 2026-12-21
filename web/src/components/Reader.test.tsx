@@ -183,6 +183,55 @@ describe("Pages", () => {
     expect(clip().scrollLeft).toBe(0);
   });
 
+  it("with the page curl on, a swipe curls the page under the finger, and past 30% the turn completes, else it uncurls", async () => {
+    localStorage.setItem("lore.reader.text", JSON.stringify({ mode: "pages", turnAnim: true }));
+    open();
+    await screen.findByText("First block of 1.");
+    clip().scrollLeft = 1000;
+    touch("pointerdown", 300, 100, 0); touch("pointermove", 260, 100, 40); touch("pointermove", 150, 110, 80);
+    const layers = () => [".curl-shadow", ".curl-front", ".curl-back"].map((q) => document.querySelector(`.page-curl ${q}`));
+    expect(layers().every(Boolean)).toBe(true);
+    expect((layers()[1] as HTMLElement).style.clipPath).toMatch(/^polygon/);
+    expect(clip().scrollLeft).toBe(1000);                       // nothing is scrolled while the page curls
+    touch("pointerup", 100, 110, 900);                          // 200 of 1000 px: not far enough, slow
+    await waitFor(() => expect(document.querySelector(".page-curl")).toBeNull(), { timeout: 2000 });
+    expect(clip().scrollLeft).toBe(1000);                       // uncurled: still the same page
+    touch("pointerdown", 900, 100, 1000); touch("pointermove", 700, 100, 1040); touch("pointermove", 400, 100, 1100); touch("pointerup", 400, 100, 1500);
+    await waitFor(() => expect(clip().scrollLeft).toBe(2000), { timeout: 2000 });   // 500 px: the turn completes
+    expect(document.querySelector(".page-curl")).toBeNull();
+    touch("pointerdown", 100, 100, 3000); touch("pointermove", 400, 100, 3040); touch("pointermove", 700, 100, 3100); touch("pointerup", 700, 100, 3500);
+    await waitFor(() => expect(clip().scrollLeft).toBe(1000), { timeout: 2000 });   // and back
+  });
+
+  it("a tap on an edge plays the curl, then turns", async () => {
+    localStorage.setItem("lore.reader.text", JSON.stringify({ mode: "pages", turnAnim: true }));
+    open();
+    await screen.findByText("First block of 1.");
+    clip().scrollLeft = 1000;
+    clip().closest(".pages-wrap")!.getBoundingClientRect = () => ({ left: 0, right: 300, width: 300, top: 0, bottom: 500, height: 500, x: 0, y: 0, toJSON: () => ({}) });
+    touch("pointerdown", 280, 100, 0); touch("pointerup", 280, 100, 50);
+    expect(document.querySelector(".page-curl")).not.toBeNull();
+    await waitFor(() => expect(clip().scrollLeft).toBe(2000), { timeout: 2000 });
+    expect(document.querySelector(".page-curl")).toBeNull();
+  });
+
+  it("the page-turn animation setting is offered on a touch screen only", async () => {
+    const media = (touchy: boolean) => vi.stubGlobal("matchMedia", (q: string) => ({ matches: touchy && q.includes("coarse"), addEventListener() {}, removeEventListener() {} }));
+    localStorage.setItem("lore.reader.text", JSON.stringify({ mode: "pages" }));
+    media(false);
+    const first = open();
+    await screen.findByText("First block of 1.");
+    await userEvent.click(screen.getByRole("button", { name: "Text settings" }));
+    expect(screen.queryByRole("checkbox", { name: /Page-turn animation/ })).toBeNull();
+    first.unmount();
+    media(true);
+    open();
+    await screen.findByText("First block of 1.");
+    await userEvent.click(screen.getByRole("button", { name: "Text settings" }));
+    expect(screen.getByRole("checkbox", { name: /Page-turn animation/ })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it("a short, slow swipe turns nothing; a tap on the right or left third turns, a tap in the middle does not", async () => {
     open();
     await screen.findByText("First block of 1.");
