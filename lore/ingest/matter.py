@@ -322,7 +322,89 @@ def classify(sections: Iterable[Section]) -> list[Classified]:
 
 def classify_book(book) -> list[Classified]:
     """`classify` over a ParsedBook's chapters."""
-    return classify(Section(c.seq, c.title, c.text) for c in book.chapters)
+    classified = classify(Section(c.seq, c.title, c.text) for c in book.chapters)
+    return reclassify(classified, {c.seq: [t for t, _ in split_paragraphs(c.text)] for c in book.chapters})
+
+
+_LONG = 300       # a paragraph this long is prose, not a title page or a notice
+
+
+_TITLE = re.compile(r"^(?:(?:chapter|part|book|volume|letter|canto|section)\s+[\divxlc]+\b|[\divxlc]+[.)]\s+\S)", re.I)
+_TOC_LINE = 90    # a contents line is short
+_TOC_MIN = 4      # fewer lines than this is a heading, not a list
+
+
+def _is_toc_line(text: str, headings: frozenset[str]) -> bool:
+    return len(text) < _TOC_LINE and (bool(_TITLE.match(text)) or text.casefold() in headings)
+
+
+def toc_run(paragraphs: list[str], headings: frozenset[str] = frozenset()) -> int:
+    """How many opening paragraphs are a table of contents: a run of short lines, most of which are chapter titles
+    ("Chapter 12. The Pardon", "IV. A Storm") or the book's own chapter headings (`headings`, case-folded). A label
+    line ("CONTENTS", "VOLUME ONE") may stand in the run. 0 when there is no such run."""
+    end, hits, lines = 0, 0, 0
+    for i, text in enumerate(paragraphs):
+        if len(text) >= _TOC_LINE:
+            break
+        lines += 1
+        if _is_toc_line(text, headings):
+            hits += 1
+            end = i + 1
+    return end if hits >= _TOC_MIN and hits * 10 >= lines * 6 else 0
+
+
+def matter_only(paragraphs: list[str], headings: frozenset[str] = frozenset()) -> bool:
+    """A chapter of nothing but a copyright page, a title page, a notice or a table of contents:
+    some paragraph is a notice (copyright, ISBN, all rights reserved...) and
+    the little prose there is amounts to under two paragraphs of narrative; or the whole
+    chapter is a list of chapter titles."""
+    prose = sum(len(t) for t in paragraphs if len(t) >= _LONG and not _notice(t))
+    run = toc_run(paragraphs, headings)
+    if run >= len(paragraphs) - 1 and prose == 0 and run:   # a real list (toc_run is 0 or at least _TOC_MIN lines)
+        return True
+    if not any(_notice(t) for t in paragraphs):
+        return False
+    return prose < 2 * _LONG
+
+
+# --- front matter the classification above cannot see ----------------------------------
+# `classify` judges a section by its title and size. A leading "chapter" that holds only a copyright page
+# or a list of chapter titles is front matter too, and the story is numbered from its first real chapter:
+# one rule, applied when a book is ingested (`classify_book`) and, for a book ingested before it, when the
+# reader first opens it (`reclassify`), so every number the app shows or stores is the same.
+
+_WS = re.compile(r"\s+")
+_SCENE = re.compile(r"^(\*\*\*|---|###)$")
+
+
+def split_paragraphs(text: str) -> list[tuple[str, bool]]:
+    """A chapter's paragraphs `(text, scene_break_before)`."""
+    out: list[tuple[str, bool]] = []
+    brk = False
+    for raw in re.split(r"\n\s*\n", re.sub(r"(?m)^[ \t]*(\*\*\*|---|###)[ \t]*$", r"\n\n\1\n\n", text)):
+        para = _WS.sub(" ", raw).strip()
+        if not para:
+            continue
+        if _SCENE.match(para):
+            brk = True
+            continue
+        out.append((para, brk))
+        brk = False
+    return out
+
+
+def reclassify(classified: Sequence[Classified], texts: dict[int, list[str]]) -> list[Classified]:
+    """`classified` with its leading story sections that hold only matter (`matter_only`) made front matter.
+    `texts` maps a chapter_seq to its paragraphs; a section without text is left as it was."""
+    titles = frozenset(c.heading.casefold() for c in classified if c.matter == STORY and c.heading)
+    out = list(classified)
+    for i, c in enumerate(out):
+        if c.matter != STORY:
+            continue
+        if not (texts.get(c.seq) and matter_only(texts[c.seq], titles)):
+            break
+        out[i] = Classified(c.seq, FRONT, "contents-or-notice", c.heading)
+    return out
 
 
 def story_numbers(classified: Sequence[Classified]) -> dict[int, int]:

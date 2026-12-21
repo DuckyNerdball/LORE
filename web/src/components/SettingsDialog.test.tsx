@@ -277,6 +277,9 @@ test("Account: name and email, linked sign-in methods, and Connect for the other
 });
 
 test("Account: signed-in devices, signing one out, and all the others", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });   // the clock stands still at `now`: a slow runner cannot turn 5 minutes into 6
+  vi.setSystemTime(now);
+  onTestFinished(() => { vi.useRealTimers(); });
   markMulti();
   const calls = serve();
   await openAt("account");

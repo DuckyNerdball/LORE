@@ -10,6 +10,7 @@ const TAP_MS = 350;       // longer than this is a press (a text selection), not
 const COMPLETE = 0.3;     // the share of the width a slow swipe must cover
 const FLICK = 0.5;        // px per ms that completes a short swipe
 const CURL_MS = 300;
+const CLICK_MS = 400;     // a tap's click comes within this; later, the flag is stale
 
 export const coarsePointer = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 const reducedMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -63,17 +64,22 @@ export function usePageTurn(root: RefObject<HTMLElement | null>, enabled: boolea
       if (!curl) { done(); return; }
       frame = requestAnimationFrame(run);
     };
+    let release = 0;
+    // The click a tap or swipe ends with comes straight after its pointerup; one that does not (a mouse click, a tap the
+    // browser did not click for) must not be eaten later.
+    const swallowOnce = () => { swallow = true; window.clearTimeout(release); release = window.setTimeout(() => { swallow = false; }, CLICK_MS); };
     const onDown = (e: PointerEvent) => {
+      swallow = false; window.clearTimeout(release);
       if (e.pointerType === "mouse" || !e.isPrimary || busy || !(e.target as Element).closest?.(".pages-wrap")) return;
       down = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId };
-      drag = false; swallow = false;
+      drag = false;
     };
     const onMove = (e: PointerEvent) => {
       if (!down || e.pointerId !== down.id) return;
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
       if (!drag) {
         if (Math.abs(dx) < DRAG_PX || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-        drag = true; swallow = true;
+        drag = true; swallowOnce();
         document.getSelection()?.removeAllRanges();
         try { el.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
         const dir: 1 | -1 = dx < 0 ? 1 : -1;
@@ -100,7 +106,7 @@ export function usePageTurn(root: RefObject<HTMLElement | null>, enabled: boolea
       if (Math.abs(dx) > DRAG_PX || Math.abs(dy) > DRAG_PX || dt > TAP_MS) return;   // a press: the text selection's
       const s = document.getSelection();
       if (s && !s.isCollapsed) return;
-      swallow = true;
+      swallowOnce();
       const r = (wrap() ?? el).getBoundingClientRect(), at = (e.clientX - r.left) / r.width;
       if (at > 1 / 3 && at < 2 / 3) { o.current.onMiddle(); return; }
       const dir: 1 | -1 = at >= 2 / 3 ? 1 : -1;
@@ -109,7 +115,7 @@ export function usePageTurn(root: RefObject<HTMLElement | null>, enabled: boolea
     };
     const onCancel = () => { if (drag && curl) settle(curl.dir, false); down = null; drag = false; };
     // The click a tap or swipe ends with is not a tap on a sentence.
-    const onClick = (e: MouseEvent) => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } };
+    const onClick = (e: MouseEvent) => { if (swallow) { swallow = false; window.clearTimeout(release); e.stopPropagation(); e.preventDefault(); } };
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerup", onUp);
@@ -119,6 +125,7 @@ export function usePageTurn(root: RefObject<HTMLElement | null>, enabled: boolea
       el.removeEventListener("pointerdown", onDown); el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp); el.removeEventListener("pointercancel", onCancel);
       el.removeEventListener("click", onClick, true);
+      window.clearTimeout(release);
       stop();
     };
   }, [root, enabled]);

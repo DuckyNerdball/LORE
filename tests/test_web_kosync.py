@@ -149,7 +149,7 @@ def test_the_reader_pulls_its_place_and_pushes_it(local, tmp_path):
     assert pulled["seq"] == 3 and pulled["frac"] < 0.05 and abs(pulled["percentage"] - 0.5) < 1e-6
     # The reader moves on: the server gets the book's percentage and the chapter's spine item.
     r = client.put(f"/api/books/{book}/kosync", json={"seq": 4, "frac": 0.0})
-    assert r.json() == {"linked": True, "pushed": True}
+    assert r.json()["pushed"] is True and r.json()["timestamp"] == fake.records[partial_md5(path)]["timestamp"]
     sent = fake.records[partial_md5(path)]
     assert sent["device"] == "LORE" and abs(sent["percentage"] - 0.75) < 0.06 and sent["progress"].startswith("/body/DocFragment[")
     # What was pushed is not news to the next pull.
@@ -323,3 +323,22 @@ def test_the_worker_syncs_every_reader(hosted, tmp_path):
         conn.close()
     with sessions() as db:
         assert db.scalar(sa.select(KosyncAccount.last_sync_at)) is not None
+
+
+def test_a_push_does_not_block_the_event_loop(local, tmp_path, monkeypatch):
+    """The push is blocking (sqlite, an HTTP call to the sync server): it runs in the threadpool, not on the loop."""
+    import threading
+    from lore.web import kosync as web_kosync
+    client, cfg, fake = local
+    book, _path = add_book(cfg, tmp_path)
+    client.put("/api/kosync", json=GOOD)
+    ran_on = []
+    real = web_kosync.chapter_sizes
+
+    def spy(conn, book_id):
+        ran_on.append(threading.current_thread())
+        return real(conn, book_id)
+
+    monkeypatch.setattr(web_kosync, "chapter_sizes", spy)
+    assert client.put(f"/api/books/{book}/kosync", json={"seq": 2, "frac": 0.1}).json()["pushed"] is True
+    assert ran_on and all(t is not threading.main_thread() for t in ran_on)

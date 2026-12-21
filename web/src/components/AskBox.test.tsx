@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { DEEP, POSITION, UI } from "../messages";
 import { AskBox } from "./AskBox";
 
@@ -80,4 +81,12 @@ test("pressing Stop never asks the stopped question again (the Stop button is no
   expect(stopButton.isConnected).toBe(false);
   expect(screen.getByRole("button", { name: UI.ask })).toHaveAttribute("type", "submit");
   expect(screen.getByRole("textbox", { name: "Question" })).toHaveValue("Who is the killer?");
+});
+
+test("typing a question and pressing Enter asks it (real keystrokes)", async () => {
+  const onAsk = vi.fn();
+  render(<AskBox onAsk={onAsk} busy={false} depth="auto" onDepth={() => {}} />);
+  await userEvent.type(screen.getByRole("textbox", { name: "Question" }), "Who is Holmes?{Enter}");
+  expect(onAsk).toHaveBeenCalledWith("Who is Holmes?");
+  expect(screen.getByRole("textbox", { name: "Question" })).toHaveValue("");
 });

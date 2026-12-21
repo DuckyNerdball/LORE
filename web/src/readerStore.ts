@@ -7,7 +7,9 @@ export type Width = "narrow" | "medium" | "wide";
 export type ReadMode = "scroll" | "pages";
 // turnAnim: the page-turn animation; unset, it is on for a touch screen and off otherwise.
 export interface TextSettings { size: number; family: FontFamily; width: Width; mode: ReadMode; spread: boolean; turnAnim?: boolean }
-export interface BookPlace { seq: number; scroll: number; at?: number }
+// `synced`: the sync server's own timestamp of the place it last had from this browser (a push) or that was answered
+// about (a pull); remote places are compared with that, never with this browser's clock.
+export interface BookPlace { seq: number; scroll: number; at?: number; synced?: number }
 
 export const MODE_KEY = "lore.mode";
 export const CHAT_KEY = "lore.chatOpen";
@@ -63,10 +65,17 @@ const places = (): Record<string, BookPlace> => {
 export const loadPlace = (bookId: string): BookPlace | null => {
   const p = places()[bookId];
   // `scroll`: how far through the chapter (0 to 1).
-  return p && Number.isFinite(p.seq) ? { seq: p.seq, scroll: Number.isFinite(p.scroll) && p.scroll >= 0 && p.scroll <= 1 ? p.scroll : 0, at: Number.isFinite(p.at) ? p.at : undefined } : null;
+  return p && Number.isFinite(p.seq) ? { seq: p.seq, scroll: Number.isFinite(p.scroll) && p.scroll >= 0 && p.scroll <= 1 ? p.scroll : 0, at: Number.isFinite(p.at) ? p.at : undefined,
+    synced: Number.isFinite(p.synced) ? p.synced : undefined } : null;
 };
 export function savePlace(bookId: string, place: BookPlace) {
-  set(PLACE_KEY, JSON.stringify({ ...places(), [bookId]: { ...place, at: Math.floor(Date.now() / 1000) } }));
+  const synced = place.synced ?? places()[bookId]?.synced;
+  set(PLACE_KEY, JSON.stringify({ ...places(), [bookId]: { ...place, ...(synced !== undefined ? { synced } : {}), at: Math.floor(Date.now() / 1000) } }));
   set(LAST_BOOK_KEY, bookId);
+}
+/** Remember the sync server's timestamp for this book's place (kept when the place is saved again). */
+export function saveSynced(bookId: string, synced: number) {
+  const p = places()[bookId];
+  if (p) set(PLACE_KEY, JSON.stringify({ ...places(), [bookId]: { ...p, synced } }));
 }
 export const loadLastBook = () => get(LAST_BOOK_KEY);
