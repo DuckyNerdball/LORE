@@ -7,6 +7,7 @@ import type { GraphView } from "../graphView";
 import { EXPLORE, UI } from "../messages";
 import type { AskEvent, Book, Edge, SubgraphData } from "../types";
 import { GraphPane } from "./GraphPane";
+import { typeInto } from "../testUtils";
 
 interface CanvasProps { view: GraphView; onNodeClick: (id: string) => void; onEdgeClick?: (a: string, b: string) => void; focusId?: string | null; focusRequest?: number }
 const canvas: CanvasProps[] = [];
@@ -86,7 +87,7 @@ test("clicking a node opens its panel (profile fetched in the world) without mov
 test("search: picking a node already in the graph opens its panel and centres it", async () => {
   m(api.search).mockResolvedValue({ results: [{ id: "w", name: "Wren", kind: "Character", books: ["b2"], matched_alias: null }] });
   render(<GraphPane state={initialState()} {...base} />);
-  await userEvent.type(screen.getByRole("combobox", { name: EXPLORE.searchLabel }), "wre");
+  typeInto(screen.getByRole("combobox", { name: EXPLORE.searchLabel }), "wre");
   await userEvent.click(await screen.findByRole("option", { name: /Wren/ }));
   expect(await screen.findByRole("heading", { name: "Wren" })).toBeInTheDocument();
   expect(api.search).toHaveBeenCalledWith("wre", "1");
@@ -100,7 +101,7 @@ test("search: an entity that isn't in the graph is added with its neighbours, th
   m(api.subgraph).mockResolvedValue({ truncated: false, depth: 1, nodes: [node("z", "Zed", "Character", ["b1"]), node("h", "Hope", "Character", ["b1"])],
     edges: [{ subject: "Zed", subject_id: "z", object: "Hope", object_id: "h", count: 1, predicates: { KNOWS: 1 } }] });
   render(<GraphPane state={initialState()} {...base} />);
-  await userEvent.type(screen.getByRole("combobox", { name: EXPLORE.searchLabel }), "ze");
+  typeInto(screen.getByRole("combobox", { name: EXPLORE.searchLabel }), "ze");
   await userEvent.click(await screen.findByRole("option", { name: /Zed/ }));
   await waitFor(() => expect(ids()).toEqual(["h", "p", "w", "z"]));
   expect(api.subgraph).toHaveBeenCalledWith("z", "1");
@@ -137,7 +138,7 @@ async function connectHopeTo(name: string) {
   act(() => last().onNodeClick("h"));
   await userEvent.click(await screen.findByRole("tab", { name: "Relationships" }));
   await userEvent.click(screen.getByRole("button", { name: EXPLORE.connectLabel }));
-  await userEvent.type(screen.getByRole("combobox", { name: EXPLORE.connectPick }), "x");
+  typeInto(screen.getByRole("combobox", { name: EXPLORE.connectPick }), "x");
   await userEvent.click(await screen.findByRole("option", { name: new RegExp(name) }));
 }
 

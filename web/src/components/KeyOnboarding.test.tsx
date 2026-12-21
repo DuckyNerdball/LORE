@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ONBOARD, PROVIDERS } from "../messages";
 import { KeyOnboarding } from "./KeyOnboarding";
+import { typeInto } from "../testUtils";
 
 const GEMINI_KEY = "AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123";
 const CLAUDE_KEY = "sk-ant-api03-FAKEfakeFAKEfakeFAKEfakeFAKEfake-AAAA";
@@ -32,7 +33,7 @@ async function choose(name: string) {
   await screen.findByRole("heading", { name: ONBOARD.keyTitle(name) });
 }
 async function paste(name: string, key: string) {
-  await userEvent.type(screen.getByLabelText(PROVIDERS.fieldLabel(name)), key);
+  typeInto(screen.getByLabelText(PROVIDERS.fieldLabel(name)), key);
   await userEvent.click(screen.getByRole("button", { name: ONBOARD.check }));
 }
 
@@ -189,7 +190,7 @@ test("Gemini's key step has the collapsed guide and hints at a value that isn't 
   await choose("Gemini");
   const { GEMINI_GUIDE } = await import("../messages");
   expect(screen.getByText(GEMINI_GUIDE.toggle).closest("details")).not.toHaveAttribute("open");
-  await userEvent.type(screen.getByLabelText(PROVIDERS.fieldLabel("Gemini")), "sk-ant-xyz");
+  typeInto(screen.getByLabelText(PROVIDERS.fieldLabel("Gemini")), "sk-ant-xyz");
   expect(screen.getByText(GEMINI_GUIDE.notAGeminiKey)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: ONBOARD.check })).toBeEnabled();
   await userEvent.click(screen.getByRole("button", { name: ONBOARD.changeProvider }));

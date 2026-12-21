@@ -2,6 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LibraryPanel } from "./LibraryPanel";
 import { LIBRARY, STAGE_LABEL } from "../messages";
+import { typeInto } from "../testUtils";
 
 const gemini = { used_today: 120, limit: 500, answer_reserve: 50 };
 const job = (o: object) => ({ stage: "extract", state: "running", done: 3, total: 10, stopped_reason: null, resumable_at: null,
@@ -328,7 +329,7 @@ test("Move to world: a new world is created by the same request", async () => {
   await click(screen.getByRole("button", { name: "Move Book a to another world" }));
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "World to move Book a to" }), "New world…");
   expect(screen.getByRole("button", { name: "Confirm move" })).toBeDisabled();       // a name is needed
-  await userEvent.type(screen.getByRole("textbox", { name: "New world name" }), "  Gamma Isles ");
+  typeInto(screen.getByRole("textbox", { name: "New world name" }), "  Gamma Isles ");
   expect(screen.getByText(/to a new world named “Gamma Isles”\?/)).toBeInTheDocument();
   await click(screen.getByRole("button", { name: "Confirm move" }));
   expect(sent.at(-1)).toEqual({ url: "/api/books/a/move", method: "POST", body: { world: "Gamma Isles", create: true } });
@@ -373,7 +374,7 @@ test("rename a world", async () => {
   await click(screen.getByRole("button", { name: "Rename world Alpha Saga" }));
   const input = screen.getByRole("textbox", { name: "New name for world Alpha Saga" });
   await userEvent.clear(input);
-  await userEvent.type(input, "Alpha Lands");
+  typeInto(input, "Alpha Lands");
   postReply = () => ({ status: 200, body: { id: 1, name: "Alpha Lands" } });
   await click(screen.getByRole("button", { name: "Save" }));
   expect(sent.at(-1)).toEqual({ url: "/api/worlds/1", method: "PATCH", body: { name: "Alpha Lands" } });
@@ -387,7 +388,7 @@ test("a rename the server refuses keeps the form open and shows why", async () =
   await click(screen.getByRole("button", { name: "Rename world Alpha Saga" }));
   const input = screen.getByRole("textbox", { name: "New name for world Alpha Saga" });
   await userEvent.clear(input);
-  await userEvent.type(input, "Beta Realm");
+  typeInto(input, "Beta Realm");
   await click(screen.getByRole("button", { name: "Save" }));
   expect(screen.getByText("a world named 'Beta Realm' already exists")).toBeInTheDocument();
   expect(input).toBeInTheDocument();

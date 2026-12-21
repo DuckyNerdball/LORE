@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { TopBar } from "./TopBar";
 import { useNav } from "../useNav";
 import type { Mode } from "../readerStore";
+import { typeInto } from "../testUtils";
 
 vi.mock("../api", () => ({
   api: { quota: () => Promise.resolve({ error: { code: "x", message: "x" } }), mcp: () => Promise.resolve({ error: { code: "x", message: "x" } }),
@@ -150,7 +151,7 @@ test("add dialog: an unfamiliar file defaults to a new world named after it, whi
   expect(screen.getByText("lore ingest 'Gamma_Isles.epub' --world 'Gamma Isles'")).toBeInTheDocument();
   const name = screen.getByRole("textbox", { name: "New world name" });
   await userEvent.clear(name);
-  await userEvent.type(name, "Gamma Lands");
+  typeInto(name, "Gamma Lands");
   expect(screen.getByText("lore ingest 'Gamma_Isles.epub' --world 'Gamma Lands'")).toBeInTheDocument();
 });
 

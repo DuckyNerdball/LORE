@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { api } from "../api";
 import { EXPLORE, POSITION, PROFILE } from "../messages";
 import { EntityPanel } from "./EntityPanel";
+import { typeInto } from "../testUtils";
 
 vi.mock("../api", () => ({
   api: {
@@ -147,7 +148,7 @@ test("Connect to... picks a second entity through search and hands both to the p
   render(<EntityPanel {...p} />);
   await userEvent.click(await screen.findByRole("tab", { name: "Relationships" }));
   await userEvent.click(screen.getByRole("button", { name: EXPLORE.connectLabel }));
-  await userEvent.type(screen.getByRole("combobox", { name: EXPLORE.connectPick }), "wick");
+  typeInto(screen.getByRole("combobox", { name: EXPLORE.connectPick }), "wick");
   await userEvent.click(await screen.findByRole("option", { name: /Wick Orrin/ }));
   expect(p.onConnect).toHaveBeenCalledWith({ id: "a_zed", name: "Zed Quill" }, expect.objectContaining({ id: "a_wick" }));
 });

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { scopeMenu, worldSelect } from "./testUtils";
+import { scopeMenu, worldSelect, typeInto } from "./testUtils";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { ONBOARD, PROVIDERS } from "./messages";
@@ -154,7 +154,7 @@ test("a signed-in user without a key sees the onboarding screen, and saving one 
   expect(screen.getByText(ONBOARD.footer)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: ONBOARD.continue })); // Gemini is chosen to start with
   expect(screen.getByRole("link", { name: new RegExp(ONBOARD.getKeyAt.gemini) })).toHaveAttribute("href", "https://aistudio.google.com/app/apikey");
-  await userEvent.type(screen.getByLabelText(PROVIDERS.fieldLabel("Gemini")), "AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123");
+  typeInto(screen.getByLabelText(PROVIDERS.fieldLabel("Gemini")), "AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123");
   await userEvent.click(screen.getByRole("button", { name: ONBOARD.check }));
   expect(keySave).toHaveBeenCalledWith("AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123", "gemini");
   await userEvent.click(await screen.findByRole("button", { name: PROVIDERS.startReading }));

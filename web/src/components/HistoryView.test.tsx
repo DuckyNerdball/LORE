@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { HistoryItem } from "../history";
 import { HISTORY } from "../messages";
 import { HistoryView } from "./HistoryView";
+import { typeInto } from "../testUtils";
 
 const now = new Date(2026, 10, 3, 15, 30);
 const at = (days: number, h = 10, m = 42) => new Date(2026, 10, 3 - days, h, m).toISOString();
@@ -47,10 +48,10 @@ test("the full question is the tooltip and the current entry is marked", () => {
 
 test("search filters by question text and says when nothing matches", async () => {
   show();
-  await userEvent.type(screen.getByRole("searchbox", { name: HISTORY.search }), "marsh");
+  typeInto(screen.getByRole("searchbox", { name: HISTORY.search }), "marsh");
   expect(screen.getAllByRole("button", { name: /marsh/ }).filter((b) => b.classList.contains("hist-item"))).toHaveLength(2);
   expect(screen.queryByText("Old question")).toBeNull();
-  await userEvent.type(screen.getByRole("searchbox", { name: HISTORY.search }), "zzz");
+  typeInto(screen.getByRole("searchbox", { name: HISTORY.search }), "zzz");
   expect(screen.getByText(HISTORY.noMatch("marshzzz"))).toBeInTheDocument();
 });
 

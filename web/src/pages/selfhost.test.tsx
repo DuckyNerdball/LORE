@@ -10,6 +10,7 @@ import { AddPerson, Admin } from "./Admin";
 import { PasswordSignIn } from "./PasswordSignIn";
 import { SetPassword } from "./SetPassword";
 import { Setup } from "./Setup";
+import { typeInto } from "../testUtils";
 
 type Call = { url: string; method: string; body: any };
 type Handler = (url: string, method: string, body: any) => { status?: number; body: unknown };
@@ -47,10 +48,10 @@ describe("routing", () => {
 describe("first-run setup", () => {
   async function fill(password = "a long password", confirm = password, email = "owner@example.org") {
     render(<Setup />);
-    await userEvent.type(screen.getByLabelText(SELFHOST.codeLabel), "abcd-efgh-jkmn");
-    await userEvent.type(screen.getByLabelText(SELFHOST.emailLabel), email);
-    await userEvent.type(screen.getByLabelText(SELFHOST.passwordLabel), password);
-    await userEvent.type(screen.getByLabelText(SELFHOST.confirmLabel), confirm);
+    typeInto(screen.getByLabelText(SELFHOST.codeLabel), "abcd-efgh-jkmn");
+    typeInto(screen.getByLabelText(SELFHOST.emailLabel), email);
+    typeInto(screen.getByLabelText(SELFHOST.passwordLabel), password);
+    typeInto(screen.getByLabelText(SELFHOST.confirmLabel), confirm);
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.createAdmin }));
   }
 
@@ -68,9 +69,9 @@ describe("first-run setup", () => {
     await fill("a long password", "a different one");
     expect(await screen.findByRole("alert")).toHaveTextContent(SELFHOST.mismatch);
     await userEvent.clear(screen.getByLabelText(SELFHOST.passwordLabel));
-    await userEvent.type(screen.getByLabelText(SELFHOST.passwordLabel), "short");
+    typeInto(screen.getByLabelText(SELFHOST.passwordLabel), "short");
     await userEvent.clear(screen.getByLabelText(SELFHOST.confirmLabel));
-    await userEvent.type(screen.getByLabelText(SELFHOST.confirmLabel), "short");
+    typeInto(screen.getByLabelText(SELFHOST.confirmLabel), "short");
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.createAdmin }));
     expect(await screen.findByRole("alert")).toHaveTextContent(SELFHOST.tooShort);
     expect(calls).toEqual([]);
@@ -102,8 +103,8 @@ describe("first-run setup", () => {
 describe("password sign-in", () => {
   async function signIn(password = "my password") {
     render(<PasswordSignIn />);
-    await userEvent.type(screen.getByLabelText(SELFHOST.emailLabel), "me@example.org");
-    await userEvent.type(screen.getByLabelText(SELFHOST.passwordLabel), password);
+    typeInto(screen.getByLabelText(SELFHOST.emailLabel), "me@example.org");
+    typeInto(screen.getByLabelText(SELFHOST.passwordLabel), password);
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.signInButton }));
   }
 
@@ -134,8 +135,8 @@ describe("set-password link", () => {
       : { body: { ok: true, redirect: "/app" } });
     render(<SetPassword search="?code=abc123abc123abc123" />);
     expect(await screen.findByText(SELFHOST.setLead("carol@example.org"))).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText(SELFHOST.newPasswordLabel), "carols password");
-    await userEvent.type(screen.getByLabelText(SELFHOST.confirmLabel), "carols password");
+    typeInto(screen.getByLabelText(SELFHOST.newPasswordLabel), "carols password");
+    typeInto(screen.getByLabelText(SELFHOST.confirmLabel), "carols password");
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.setButton }));
     await waitFor(() => expect(went).toEqual(["/app"]));
     expect(calls[1]).toMatchObject({ url: "/auth/password/link", body: { code: "abc123abc123abc123", password: "carols password" } });
@@ -154,8 +155,8 @@ describe("the admin adds a person", () => {
     const calls = serve(() => ({ status: 201, body: { user: { id: "u1", email: "bob@example.org", name: null, role: "user",
       status: "active", created_at: "2026-11-13T00:00:00Z", has_password: true } } }));
     render(<AddPerson onAdded={onAdded} />);
-    await userEvent.type(screen.getByLabelText(SELFHOST.personEmail), "bob@example.org");
-    await userEvent.type(screen.getByLabelText(SELFHOST.personPassword), "bobs password");
+    typeInto(screen.getByLabelText(SELFHOST.personEmail), "bob@example.org");
+    typeInto(screen.getByLabelText(SELFHOST.personPassword), "bobs password");
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.add }));
     expect(await screen.findByText(SELFHOST.added("bob@example.org"))).toBeInTheDocument();
     expect(calls[0]).toMatchObject({ url: "/api/admin/users", method: "POST", body: { email: "bob@example.org", password: "bobs password" } });
@@ -167,7 +168,7 @@ describe("the admin adds a person", () => {
       status: "active", created_at: "2026-11-13T00:00:00Z", has_password: false },
       link: { code: "CODE123", link: "http://localhost:8080/set-password?code=CODE123", expires_at: "x" } } }));
     render(<AddPerson onAdded={() => {}} />);
-    await userEvent.type(screen.getByLabelText(SELFHOST.personEmail), "carol@example.org");
+    typeInto(screen.getByLabelText(SELFHOST.personEmail), "carol@example.org");
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.add }));
     expect(await screen.findByText(SELFHOST.addedWithLink("carol@example.org"))).toBeInTheDocument();
     expect(screen.getByText(`${window.location.origin}/set-password?code=CODE123`)).toBeInTheDocument();
@@ -176,7 +177,7 @@ describe("the admin adds a person", () => {
   test("an address that already has an account is refused in words", async () => {
     serve(() => err("exists", 409));
     render(<AddPerson onAdded={() => {}} />);
-    await userEvent.type(screen.getByLabelText(SELFHOST.personEmail), "alice@example.org");
+    typeInto(screen.getByLabelText(SELFHOST.personEmail), "alice@example.org");
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.add }));
     expect(await screen.findByRole("alert")).toHaveTextContent(SELFHOST.exists);
   });
@@ -213,7 +214,7 @@ describe("the AI provider for everyone", () => {
     render(<ServerProviderSettings />);
     expect(await screen.findByTestId("server-provider-now")).toHaveTextContent(SELFHOST.providerNone);
     expect(screen.getByLabelText(SELFHOST.addressLabel)).toHaveValue("http://host.docker.internal:8081/v1");
-    await userEvent.type(screen.getByLabelText(SELFHOST.modelLabel), "qwen3-30b");
+    typeInto(screen.getByLabelText(SELFHOST.modelLabel), "qwen3-30b");
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.test }));
     expect(await screen.findByText(SELFHOST.testOk("qwen3-30b", 4.2))).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.save }));
@@ -233,7 +234,7 @@ describe("the AI provider for everyone", () => {
   test("a failed test says why", async () => {
     serve((url) => url.endsWith("/test") ? { body: { ok: false, message: "Couldn't reach a server." } } : { body: { provider: null } });
     render(<ServerProviderSettings />);
-    await userEvent.type(await screen.findByLabelText(SELFHOST.modelLabel), "m");
+    typeInto(await screen.findByLabelText(SELFHOST.modelLabel), "m");
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.test }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reach a server.");
   });
@@ -250,7 +251,7 @@ describe("the AI provider for everyone", () => {
     expect(screen.getByRole("button", { name: SELFHOST.save })).toBeDisabled();
     // The admin's Gemini key gets the same collapsed guide as everyone's.
     expect(screen.getByText(GEMINI_GUIDE.toggle).closest("details")).not.toHaveAttribute("open");
-    await userEvent.type(screen.getByLabelText(SELFHOST.keyLabel), "AIzaSECRETsecretSECRETsecret1234");
+    typeInto(screen.getByLabelText(SELFHOST.keyLabel), "AIzaSECRETsecretSECRETsecret1234");
     expect(screen.queryByText(GEMINI_GUIDE.notAGeminiKey)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.save }));
     expect(await screen.findByText(SELFHOST.keyKept("1234"))).toBeInTheDocument();
@@ -263,9 +264,9 @@ describe("changing my password", () => {
   test("sends the current and the new one, and confirms", async () => {
     const calls = serve(() => ({ body: { ok: true } }));
     render(<ChangePassword />);
-    await userEvent.type(screen.getByLabelText(SELFHOST.currentPasswordLabel), "old password");
-    await userEvent.type(screen.getByLabelText(SELFHOST.newPasswordLabel), "new password!");
-    await userEvent.type(screen.getByLabelText(SELFHOST.confirmLabel), "new password!");
+    typeInto(screen.getByLabelText(SELFHOST.currentPasswordLabel), "old password");
+    typeInto(screen.getByLabelText(SELFHOST.newPasswordLabel), "new password!");
+    typeInto(screen.getByLabelText(SELFHOST.confirmLabel), "new password!");
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.changePassword }));
     expect(await screen.findByText(SELFHOST.changed)).toBeInTheDocument();
     expect(calls[0]).toMatchObject({ url: "/api/me/password", body: { current: "old password", password: "new password!" } });
@@ -274,9 +275,9 @@ describe("changing my password", () => {
   test("a wrong current password says so", async () => {
     serve(() => err("wrong_password"));
     render(<ChangePassword />);
-    await userEvent.type(screen.getByLabelText(SELFHOST.currentPasswordLabel), "nope nope");
-    await userEvent.type(screen.getByLabelText(SELFHOST.newPasswordLabel), "new password!");
-    await userEvent.type(screen.getByLabelText(SELFHOST.confirmLabel), "new password!");
+    typeInto(screen.getByLabelText(SELFHOST.currentPasswordLabel), "nope nope");
+    typeInto(screen.getByLabelText(SELFHOST.newPasswordLabel), "new password!");
+    typeInto(screen.getByLabelText(SELFHOST.confirmLabel), "new password!");
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.changePassword }));
     expect(await screen.findByRole("alert")).toHaveTextContent(SELFHOST.wrongCurrent);
   });
