@@ -65,6 +65,21 @@ jobs:
           files=$(ls tests/test_*.py | sort | awk -v s=${{ matrix.shard }} 'NR % 2 == s % 2')
           uv run pytest -q -m "not live" $files
 
+  macos:
+    name: Upload sandbox on macOS
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.12.21"
+          enable-cache: true
+      - run: uv python install 3.12
+      - run: uv sync --frozen
+      # macOS refuses the sandbox's memory limit, so its tests run there too.
+      - run: uv run pytest -q -m "not live" tests/test_upload_sandbox.py
+
   postgres:
     name: Migrations on Postgres
     runs-on: ubuntu-24.04
