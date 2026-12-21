@@ -835,6 +835,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             used = jobs.providers_of(conn)
             rows = list_books(conn)
             sources = dict(conn.execute("SELECT id, source FROM books"))
+            added = dict(conn.execute("SELECT id, created_at FROM books"))
             gemini = _gemini_use(conn, config, now)
             steps = step_lists(user, config, conn, by_book, used, now)
             from lore.web.kosync import book_statuses
@@ -849,6 +850,8 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             {"id": b["id"], "title": b["title"], "author": b["author"],
              "status": b["status"], "world": b["world"], "series": b["series"],
              "series_index": b["series_index"], "is_sample": b["id"] in sample_ids,
+             # When the book was added (UTC, "YYYY-MM-DD HH:MM:SS"): the Library page sorts on it.
+             "added_at": added.get(b["id"]),
              # A free classic: where it came from (lore.web.classics).
              "gutenberg": gutenberg_ref(sources.get(b["id"])),
              "job": _job_out(by_book.get(b["id"]), now, used.get(b["id"]),
