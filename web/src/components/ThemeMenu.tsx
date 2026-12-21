@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { SETTINGS, THEME } from "../messages";
-import { applyTheme, loadTheme } from "../theme";
+import { loadTheme, saveTheme } from "../theme";
 import { THEMES, themeById, type Theme } from "../themes";
 
 // The theme picker's pieces. It used to be a dropdown in the top bar; it now lives in Settings, Appearance, as a grid.
@@ -39,7 +39,7 @@ const byId = (id: string) => (id === "system" ? SYSTEM_SWATCH : themeById(id)!);
 export function ThemeGrid({ onChange }: { onChange?: (id: string) => void }) {
   const [current, setCurrent] = useState(loadTheme());
   const root = useRef<HTMLDivElement>(null);
-  const pick = (id: string) => { applyTheme(id); setCurrent(id); onChange?.(id); };
+  const pick = (id: string) => { saveTheme(id); setCurrent(id); onChange?.(id); };
   const sections: { key: string; label: string; themes: Theme[] }[] = [
     { key: "basics", label: SETTINGS.themeBasics, themes: BASICS.map(byId) },
     ...(["dark", "light"] as const).map((g) => ({

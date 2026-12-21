@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { nav } from "../api";
 import { ACCOUNT_DELETE, AUTH, LOCAL_MODEL, PROVIDERS, SETTINGS, UI, USAGE } from "../messages";
 import { openSettings, TAB_KEY } from "../settings";
-import { applyTheme } from "../theme";
 import { THEMES } from "../themes";
 import { SettingsDialog, type SettingsDialogProps } from "./SettingsDialog";
 
@@ -109,7 +108,7 @@ function serve({ role = "user", providers = [gemini, claude, row("openai")] as I
 
 const markMulti = () => { document.head.innerHTML = '<meta name="lore-multi" content="1">'; };
 const clearHash = () => history.replaceState(null, "", window.location.pathname);
-beforeEach(() => { clearHash(); sessionStorage.clear(); localStorage.clear(); applyTheme("system"); });
+beforeEach(() => { clearHash(); sessionStorage.clear(); localStorage.clear(); document.documentElement.removeAttribute("data-theme"); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); document.head.innerHTML = ""; clearHash();
   document.documentElement.removeAttribute("data-motion"); });
 

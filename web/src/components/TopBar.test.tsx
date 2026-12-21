@@ -1,7 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TopBar } from "./TopBar";
-import { applyTheme } from "../theme";
 import { useNav } from "../useNav";
 import type { Mode } from "../readerStore";
 
@@ -22,7 +21,7 @@ const worlds = [
 const openNav = { open: true, setOpen: () => {} };
 const bar = (extra = {}) => render(<TopBar books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} showInternals={false} refreshKey={0}
   worlds={worlds} world="all" onWorldChange={() => {}} nav={openNav} {...extra} />);
-beforeEach(() => { applyTheme("system"); localStorage.clear(); });
+beforeEach(() => { document.documentElement.removeAttribute("data-theme"); localStorage.clear(); });
 
 test("add dialog: zone focused on open, keyboard opens picker, Escape returns focus", async () => {
   bar();

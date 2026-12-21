@@ -202,18 +202,18 @@ export const THEMES: Theme[] = [
     red: "#B4637A", orange: "#D7827E", yellow: "#EA9D34", green: "#5B8F6A", cyan: "#56949F", blue: "#286983", purple: "#907AA9", pink: "#C9728F" }),
 ];
 
-export const DEFAULT_THEME = "light";                // the values in theme.css :root; also the base of "system" when the OS is light
+export const DEFAULT_THEME = "light";                // the values in theme.css :root: what shows until a theme is chosen; also "system" when the OS is light
 export const THEME_IDS = ["system", ...THEMES.map((t) => t.id)];
 export const themeById = (id: string): Theme | undefined => THEMES.find((t) => t.id === id);
 
 const block = (selector: string, group: Group, tokens: Tokens) =>
   `${selector}{${Object.entries(tokens).map(([k, v]) => `${k}:${v}`).join(";")};color-scheme:${group}}`;
 
-// One CSS block per theme, plus the dark theme for "system" when the OS prefers dark and no theme is chosen.
+// One CSS block per theme, plus the dark theme for "system" when the OS prefers dark.
 export function themeCss(): string {
   const dark = themeById("dark")!;
   return [
     ...THEMES.map((t) => block(`:root[data-theme="${t.id}"]`, t.group, t.tokens)),
-    `@media (prefers-color-scheme: dark){${block(":root:not([data-theme])", "dark", dark.tokens)}}`,
+    `@media (prefers-color-scheme: dark){${block(':root[data-theme="system"]', "dark", dark.tokens)}}`,
   ].join("\n");
 }
