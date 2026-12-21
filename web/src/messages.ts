@@ -1,4 +1,4 @@
-import type { ApiError, Depth, StepName } from "./types";
+import type { ApiError, Depth, EmptyReason, StepName } from "./types";
 
 // `settings`: a Settings tab that fixes it (a link to `#settings/<tab>` is shown under the message).
 export interface Msg { text: string; retry?: boolean; command?: string; settings?: "providers" | "usage" }
@@ -280,6 +280,21 @@ export const EDGE_LABEL = {
   mutual: (name: string, there: number, back: number) => `${name} ×${there} · ×${back}`,
   ways: (there: string, back: string) => `${there} / ${back}`,
 };
+
+// Why an answer came back empty (the answer's `empty_reason`): one plain sentence, ending in the command that shows more.
+const DIAGNOSE = "Run `lore diagnose \"<question>\"` for details.";
+export function emptyReasonText(r: EmptyReason): string {
+  const score = (n?: number | null) => (n == null ? "?" : n.toFixed(2));
+  const why: Record<string, string> = {
+    below_floor: `Nothing in your books scored above LORE\u2019s relevance cut-off (best ${score(r.best)}, cut-off ${score(r.floor)}).`,
+    no_passages: "No passages are indexed for the books in scope, so there was nothing to search.",
+    no_entities: "The books in scope have no entities in the graph, so there was nowhere to start from. The extraction model may have produced nothing.",
+    not_linked: "Passages were found, but none of them link to a character, place or thing in the graph.",
+    reading_position: "Everything near your question is past your reading position.",
+    no_claims: `Passages were found, but the model${r.model ? ` (${r.model})` : ""} wrote no answer from them.`,
+  };
+  return `${why[r.kind] ?? UI.refusal} ${DIAGNOSE}`;
+}
 
 export const UI = {
   askPlaceholder: "Ask about your books…",

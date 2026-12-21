@@ -154,6 +154,7 @@ def _old_library(tmp_path, rows):
         conn.execute("ALTER TABLE book_jobs DROP COLUMN retries")  # v19
         conn.execute("DROP TABLE chapter_anchors")  # v20
         conn.execute("DROP TABLE book_kosync")      # v20
+        conn.execute("DROP TABLE relevance_floor")  # v21
     conn.close()
     return path, worlds
 

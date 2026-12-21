@@ -4,6 +4,7 @@ model does each of the two LLM jobs.
 """
 from __future__ import annotations
 
+import logging
 import re
 import sqlite3
 from dataclasses import dataclass, field, replace
@@ -32,7 +33,11 @@ from lore.query.decompose import (
 )
 from lore.query.events import EDGES_PER_PART_CAP, OnEvent, edge_key, emit
 from lore.query.keyword import KeywordIndex, fused
-from lore.query.models import Alternate, Answer, EdgeRow, Evidence, SeedEntity
+from lore.query import floor as floor_module
+from lore.query.models import (
+    BELOW_FLOOR, NO_CLAIMS, NO_ENTITIES, NO_PASSAGES, NOT_LINKED, READING_POSITION,
+    Alternate, Answer, EdgeRow, EmptyReason, Evidence, SeedEntity,
+)
 from lore.query.seed import (
     embed_question,
     load_name_index,
@@ -107,7 +112,13 @@ CANDIDATE_LIMIT = 250
 # under the lowest real question and 0.052 over the highest off-topic one.
 # Twelve questions on one library is a small sample, and short questions
 # score lowest, so re-measure before moving this on another corpus.
-RELEVANCE_FLOOR = 0.62
+#
+# That one number is right for one embedding model only (v1 GGUF scores lower
+# throughout), so it is the fallback: the floor in force is
+# `floor_module.library_floor`, measured per library and model from off-topic
+# probes with the same margin (lore/query/floor.py).
+RELEVANCE_FLOOR = floor_module.DEFAULT_FLOOR
+log = logging.getLogger(__name__)
 # How many nearest passages --baseline answers from, and so how many every
 # graph answer is also given, per sub-question (Task 10d): Task 10a found
 # 31% of the gold chunks in the vector top 8 never reached the graph
@@ -197,6 +208,9 @@ class QueryModels:
     # Deep answers (deep.py): False when the day's requests have reached the
     # answer reserve, so no further section is started. None: never asked.
     spend_ok: Callable[[], bool] | None = field(default=None)
+    # The embedding model's name: what the relevance floor is measured for, and
+    # named in an empty answer's reason. None: unknown, the default floor applies.
+    embed_model: str | None = field(default=None)
 
 
 @dataclass(frozen=True)
@@ -366,6 +380,7 @@ def make_query_models(
                  if decompose_module.INTERPRETIVE else None)
     return QueryModels(embed, select, synthesize_with, synthesis_model, aclose,
                        selection_model, decompose=decompose_with, viewpoint=viewpoint,
+                       embed_model=config.extraction.embed_model_ollama,
                        evidence_chars=evidence_budget(config.synthesis.provider),
                        # On Gemini, the same callable as synthesis: same
                        # client, same cascade, same temperature 0, and so the
@@ -651,13 +666,13 @@ def _dedupe(items) -> list:
 
 
 async def _deep(conn, kuzu, lance, question, models, vector, plan, scopes, nearest, titles,
-                books, on_event) -> Answer | None:
+                books, on_event, floor) -> Answer | None:
     """The deep answer (deep.py), or None when it does not apply: the question
     is about more than one world (or none), or the planner gave no section. The
     caller then answers in the ordinary way."""
     live = [si for si in range(len(scopes))
             if max((_cosine(row) for row in nearest[(si, tuple(vector))]),
-                   default=float("-inf")) >= RELEVANCE_FLOOR]
+                   default=float("-inf")) >= floor]
     if len(live) != 1:
         return None
     scope = scopes[live[0]]
@@ -671,13 +686,13 @@ async def _deep(conn, kuzu, lance, question, models, vector, plan, scopes, neare
 
 
 async def _storymap(conn, kuzu, lance, question, models, vector, scopes, nearest, titles,
-                    books, on_event, kind: str = "factual") -> Answer | None:
+                    books, on_event, floor, kind: str = "factual") -> Answer | None:
     """The story-map answer (storymap.py), or None when it does not apply: the
     question is about more than one world (or none near it), or the story map
     path found nothing to write. The caller then answers in the ordinary way."""
     live = [si for si in range(len(scopes))
             if max((_cosine(row) for row in nearest[(si, tuple(vector))]),
-                   default=float("-inf")) >= RELEVANCE_FLOOR]
+                   default=float("-inf")) >= floor]
     if len(live) != 1:
         return None
     scope = scopes[live[0]]
@@ -800,7 +815,7 @@ def _alternate(conn, kuzu, question: str, scopes: list[Scope], answer: Answer) -
 
 
 async def _recap(conn, kuzu, lance, question, models, vector, recap, scopes, nearest, titles,
-                 books, on_event) -> Answer | None:
+                 books, on_event, floor) -> Answer | None:
     """The recap answer (recap.py), or None when it does not apply: the question
     is about someone or something (about_a_subject, or a title asked about as
     its namesake: title_reading), no one world to recap
@@ -814,7 +829,7 @@ async def _recap(conn, kuzu, lance, question, models, vector, recap, scopes, nea
     placed = [si for si in range(len(scopes)) if scopes[si].position is not None]
     live = [si for si in range(len(scopes))
             if max((_cosine(row) for row in nearest[(si, tuple(vector))]),
-                   default=float("-inf")) >= RELEVANCE_FLOOR]
+                   default=float("-inf")) >= floor]
     pick = next((group for group in ([0] if len(scopes) == 1 else [], named_in, placed, live)
                  if len(group) == 1), None)
     if pick is None:
@@ -894,10 +909,27 @@ async def answer_question(
         answer = replace(answer, position_note=note)
         if (AHEAD_CHECK and answer.mode == "empty" and not answer.claims
                 and await _ahead(lance, answer.standalone or question, models,
-                                 scopes, resolve_scopes(conn, world, spoilers=True))):
-            answer = replace(answer, text=AHEAD, ahead=True)
+                                 scopes, resolve_scopes(conn, world, spoilers=True),
+                                 (await floor_module.library_floor(
+                                     conn, lance, models.embed, models.embed_model)).value)):
+            answer = replace(answer, text=AHEAD, ahead=True,
+                             empty_reason=EmptyReason(READING_POSITION,
+                                                      embed_model=models.embed_model))
+        elif (answer.empty_reason is not None and answer.empty_reason.kind == NO_PASSAGES
+                and search_chunks(lance, await embed_question(answer.standalone or question,
+                                                              models.embed), 1)):
+            # Passages are stored, but none within what has been read.
+            answer = replace(answer, empty_reason=EmptyReason(
+                READING_POSITION, embed_model=models.embed_model))
     if PROCESSING_CHECK:
         answer = _processing(conn, lance, answer, world)
+    if (not baseline and answer.empty_reason is None and not answer.claims
+            and not answer.processing and answer.text == REFUSAL):
+        # Evidence was found and the model's answer kept nothing from it.
+        answer = replace(answer, empty_reason=EmptyReason(
+            NO_CLAIMS, model=answer.model, passages=len(answer.passages)))
+    if answer.empty_reason is not None:
+        log.warning("empty answer: %s", answer.empty_reason.summary())
     return answer
 
 
@@ -929,7 +961,7 @@ AHEAD = ("You haven't reached the part of the book that answers this yet. "
 
 
 async def _ahead(lance, question: str, models: QueryModels,
-                 limited: list[Scope], unlimited: list[Scope]) -> bool:
+                 limited: list[Scope], unlimited: list[Scope], floor: float) -> bool:
     """Whether nothing within the reading position is near `question` but
     something past it is, by the relevance floor the answer path starts from."""
     vector = await embed_question(question, models.embed)
@@ -939,7 +971,21 @@ async def _ahead(lance, question: str, models: QueryModels,
                     for row in search_chunks(lance, vector, CANDIDATE_K, book_ids=scope.books)),
                    default=float("-inf"))
 
-    return best(limited) < RELEVANCE_FLOOR <= best(unlimited)
+    return best(limited) < floor <= best(unlimited)
+
+
+def _has_entities(kuzu, scopes: list[Scope], titles: dict[str, str]) -> bool:
+    """Whether the graph holds any entity of a book in these scopes."""
+    counts = kuzu.entity_counts()
+    return any(counts.get(b, 0) for b in titles if any(s.allows(b) for s in scopes))
+
+
+async def _empty(question, empty: Evidence, models: QueryModels, titles, books,
+                 reason: EmptyReason) -> Answer:
+    """The empty answer (no model is asked) carrying why it is empty."""
+    answer = await _synthesize(question, empty, models, mode="empty",
+                               book_titles=titles, books=books)
+    return replace(answer, empty_reason=reason)
 
 
 async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: QueryModels, *,
@@ -961,6 +1007,10 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
                                     mode="vector-baseline", note=None, books=books,
                                     book_ids=union(scopes))
 
+    # The relevance floor of this library under this embedding model; from
+    # here on every path judges "near enough" by it.
+    floor = (await floor_module.library_floor(conn, lance, models.embed,
+                                              models.embed_model)).value
     plain_models = models  # a deep answer announces its own steps
     check_steps = _AnswerSteps(on_event) if on_event is not None else None
     if check_steps is not None:
@@ -977,8 +1027,8 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
     if not any(nearest.values()):
         # Vector search returns a nearest chunk whenever there is any chunk,
         # so no part could find one either: skip decomposition.
-        return await _synthesize(question, empty, models, mode="empty",
-                                 book_titles=titles, books=books)
+        return await _empty(question, empty, models, titles, books,
+                            EmptyReason(NO_PASSAGES, embed_model=models.embed_model))
 
     emit(on_event, "step", name="split", state="start", part=None, detail=None)
     parts, decomposed, plan, (asked, asked_vector) = await _parts(
@@ -1019,7 +1069,7 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
         # A recap reads the stretch of the story it asks about, not the question's
         # neighbourhood; plain models: it announces its own steps.
         recapped = await _recap(conn, kuzu, lance, question, plain_models, vector, plan.recap,
-                                scopes, nearest, titles, books, on_event)
+                                scopes, nearest, titles, books, on_event, floor)
         if recapped is not None:
             return recapped
     if storymap_module.STORY_MAP:
@@ -1030,12 +1080,12 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
         # decomposer's part kinds: only a comparison's words are read here.
         kind = storymap_module.question_kind(question)
         mapped = await _storymap(conn, kuzu, lance, question, plain_models, vector, scopes,
-                                 nearest, titles, books, on_event, kind=kind)
+                                 nearest, titles, books, on_event, floor, kind=kind)
         if mapped is not None:
             return mapped
     if decompose_module.DEEP and depth == "deep" and not shaped_plan:
         deeper = await _deep(conn, kuzu, lance, question, plain_models, vector, plan,
-                             scopes, nearest, titles, books, on_event)
+                             scopes, nearest, titles, books, on_event, floor)
         if deeper is not None:
             return deeper
     for si in range(len(scopes)):
@@ -1046,12 +1096,15 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
     # only add unrelated passages to the others'. One scope: the floor as before.
     active = [si for si in range(len(scopes))
               if max((_cosine(row) for _, v in parts for row in nearest[(si, tuple(v))]),
-                     default=float("-inf")) >= RELEVANCE_FLOOR]
+                     default=float("-inf")) >= floor]
     if not active:
         # A legitimate empty answer, not a failure: nothing in the library
         # is close enough to any part of the question to start from.
-        return await _synthesize(question, empty, models, mode="empty",
-                                 book_titles=titles, books=books)
+        best = max((_cosine(row) for found in nearest.values() for row in found),
+                   default=None)
+        return await _empty(question, empty, models, titles, books,
+                            EmptyReason(BELOW_FLOOR, best=best, floor=floor,
+                                        embed_model=models.embed_model))
 
     contexts = {si: _scope_context(scopes[si], kuzu, question, titles) for si in active}
 
@@ -1215,8 +1268,10 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
 
     if not seeded and not scoped:
         # None of the nearest passages bridges to a live entity.
-        return await _synthesize(question, empty, models, mode="empty",
-                                 book_titles=titles, books=books)
+        return await _empty(question, empty, models, titles, books,
+                            EmptyReason(NOT_LINKED if _has_entities(kuzu, scopes, titles)
+                                        else NO_ENTITIES,
+                                        embed_model=models.embed_model))
 
     # The graph decided what is connected and vector search what is near;
     # each part of the question decides what matters for it.

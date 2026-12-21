@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { useAsk } from "../useAsk";
 import { foldEvents, type AskState } from "../askReducer";
 import type { HistoryItem, ThreadEntry } from "../history";
-import { CHAT, HISTORY, READER, SHELL, errorMessage, POSITION, PROCESSING, SETTINGS, UI } from "../messages";
+import { CHAT, HISTORY, READER, SHELL, emptyReasonText, errorMessage, POSITION, PROCESSING, SETTINGS, UI } from "../messages";
 import { processingLine } from "../bookStatus";
 import { hrefFor } from "../settings";
 import type { ReadSelection } from "./Reader";
@@ -200,7 +200,7 @@ function AnswerBody({ state, run, showInternals, resetsAt, onHoverChunks, onRetr
       )}
       {r && r.claims.length === 0 && (!r.ahead && r.processing?.length
         ? <ProcessingNote result={r} books={r.processing} />
-        : <p className="note">{r.ahead ? POSITION.ahead : UI.refusal}</p>)}
+        : <p className="note">{r.ahead ? POSITION.ahead : r.empty_reason ? emptyReasonText(r.empty_reason) : UI.refusal}</p>)}
       <ShortAnswer state={state} onHoverChunks={onHoverChunks} />
       {r?.position_note && <p className="position-note" role="note" aria-label={POSITION.noteLabel}>{r.position_note}</p>}
       {sectioned && <Sections key={run} state={state} onHoverChunks={onHoverChunks} onSection={onSection} />}
