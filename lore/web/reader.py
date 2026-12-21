@@ -15,8 +15,9 @@ import sqlite3
 from functools import lru_cache
 from pathlib import Path
 
-from lore.ingest.matter import STORY, _notice
-from lore.ingest.registry import chapter_sizes, section_rows, story_chapters
+from lore.ingest.matter import (_LONG, _WS, STORY, Classified, _notice, matter_only, reclassify, split_paragraphs,
+                                toc_run)
+from lore.ingest.registry import chapter_sizes, save_sections, section_rows, story_chapters
 
 log = logging.getLogger(__name__)
 
@@ -45,25 +46,31 @@ def chapter_list(conn: sqlite3.Connection, book_id: str,
     title = book_title(conn, book_id)
     if title is None:
         return None
+    if inbox_dir is not None:
+        _settle_front_matter(conn, book_id, inbox_dir)
     story = story_chapters(conn, book_id)
     seqs = {c["seq"] for c in story}
     matter = [{"seq": r.seq, "heading": r.heading, "matter": r.matter}
               for r in section_rows(conn, book_id) if r.matter != STORY and r.seq not in seqs]
-    # A leading "chapter" that is only a copyright page is front matter, whatever the
-    # classification said; the story is then numbered from its first real chapter.
-    if inbox_dir is not None and story:
-        row = conn.execute("SELECT file_path FROM books WHERE id = ?", (book_id,)).fetchone()
-        path = stored_file(inbox_dir, row[0] if row else None)
-        chapters = _chapters_of(path) if path else {}
-        titles = frozenset(c["heading"].casefold() for c in story if c["heading"])
-        while story and chapters.get(story[0]["seq"]) and matter_only([t for t, _ in chapters[story[0]["seq"]]], titles):
-            first = story.pop(0)
-            matter.append({"seq": first["seq"], "heading": first["heading"], "matter": "front"})
-        story = [{**c, "number": i} for i, c in enumerate(story, start=1)]
     # How long each is, in characters: the reader's page count is estimated from them.
     sizes = dict(chapter_sizes(conn, book_id))
     return ([{**c, "chars": sizes.get(c["seq"], 0)} for c in story],
             sorted(({**m, "chars": sizes.get(m["seq"], 0)} for m in matter), key=lambda m: m["seq"]))
+
+
+def _settle_front_matter(conn: sqlite3.Connection, book_id: str, inbox_dir: Path) -> None:
+    """Store the classification of a book ingested before `classify_book` judged a leading chapter that holds
+    only a copyright page or a contents list: the one place that numbering is decided (`story_chapters`)."""
+    # A book with no stored classification counts every chapter that has chunks as story.
+    rows = section_rows(conn, book_id) or [Classified(c["seq"], STORY, "", None) for c in story_chapters(conn, book_id)]
+    row = conn.execute("SELECT file_path FROM books WHERE id = ?", (book_id,)).fetchone()
+    path = stored_file(inbox_dir, row[0] if row else None)
+    chapters = _chapters_of(path) if path else {}
+    if not rows or not chapters:
+        return
+    settled = reclassify(rows, {seq: [t for t, _ in paras] for seq, paras in chapters.items()})
+    if settled != rows:
+        save_sections(conn, book_id, settled)
 
 
 def _chapters_of(path: Path) -> dict[int, list[tuple[str, bool]]]:
@@ -74,45 +81,7 @@ def _chapters_of(path: Path) -> dict[int, list[tuple[str, bool]]]:
         return {}
 
 
-_LONG = 300       # a paragraph this long is prose, not a title page or a notice
 _HEADING = 2      # the short lines kept just above the first prose: a chapter label and its title
-
-
-_TITLE = re.compile(r"^(?:(?:chapter|part|book|volume|letter|canto|section)\s+[\divxlc]+\b|[\divxlc]+[.)]\s+\S)", re.I)
-_TOC_LINE = 90    # a contents line is short
-_TOC_MIN = 4      # fewer lines than this is a heading, not a list
-
-
-def _is_toc_line(text: str, headings: frozenset[str]) -> bool:
-    return len(text) < _TOC_LINE and (bool(_TITLE.match(text)) or text.casefold() in headings)
-
-
-def toc_run(paragraphs: list[str], headings: frozenset[str] = frozenset()) -> int:
-    """How many opening paragraphs are a table of contents: a run of short lines, most of which are chapter titles
-    ("Chapter 12. The Pardon", "IV. A Storm") or the book's own chapter headings (`headings`, case-folded). A label
-    line ("CONTENTS", "VOLUME ONE") may stand in the run. 0 when there is no such run."""
-    end, hits, lines = 0, 0, 0
-    for i, text in enumerate(paragraphs):
-        if len(text) >= _TOC_LINE:
-            break
-        lines += 1
-        if _is_toc_line(text, headings):
-            hits += 1
-            end = i + 1
-    return end if hits >= _TOC_MIN and hits * 10 >= lines * 6 else 0
-
-
-def matter_only(paragraphs: list[str], headings: frozenset[str] = frozenset()) -> bool:
-    """A chapter of nothing but a copyright page, a title page, a notice or a table of contents:
-    some paragraph is a notice (copyright, ISBN, all rights reserved...) and
-    the little prose there is amounts to under two paragraphs of narrative; or the whole
-    chapter is a list of chapter titles."""
-    prose = sum(len(t) for t in paragraphs if len(t) >= _LONG and not _notice(t))
-    if toc_run(paragraphs, headings) >= len(paragraphs) - 1 and prose == 0:
-        return True
-    if not any(_notice(t) for t in paragraphs):
-        return False
-    return prose < 2 * _LONG
 
 
 def story_start(paragraphs: list[tuple[str, bool]], headings: frozenset[str] = frozenset()) -> int:
@@ -132,8 +101,6 @@ def story_start(paragraphs: list[tuple[str, bool]], headings: frozenset[str] = f
     return start
 
 
-_WS = re.compile(r"\s+")
-_SCENE = re.compile(r"^(\*\*\*|---|###)$")
 _ANCHOR_LEN = 60       # characters of a chunk used to find where it starts
 _MIN_ANCHORED = 0.6    # the share of a chapter's chunks that must be found for its own paragraphs to be used
 
@@ -152,21 +119,7 @@ def _epub_chapters(path: str, mtime: float) -> dict[int, list[tuple[str, bool]]]
     """chapter seq -> its paragraphs `(text, scene_break_before)`, read by the
     ingester's own EPUB parser, so the seq is the one the chunks carry."""
     from lore.ingest.epub import parse_epub
-    out: dict[int, list[tuple[str, bool]]] = {}
-    for chapter in parse_epub(Path(path)).chapters:
-        paras: list[tuple[str, bool]] = []
-        brk = False
-        for raw in re.split(r"\n\s*\n", re.sub(r"(?m)^[ \t]*(\*\*\*|---|###)[ \t]*$", r"\n\n\1\n\n", chapter.text)):
-            text = _WS.sub(" ", raw).strip()
-            if not text:
-                continue
-            if _SCENE.match(text):
-                brk = True
-                continue
-            paras.append((text, brk))
-            brk = False
-        out[chapter.seq] = paras
-    return out
+    return {chapter.seq: split_paragraphs(chapter.text) for chapter in parse_epub(Path(path)).chapters}
 
 
 def paragraphs_for(path: Path | None, seq: int, rows: list) -> dict | None:

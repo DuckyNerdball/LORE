@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Reader, headingAt } from "./Reader";
 import { OpenInReader, ReaderLinkContext } from "../readerLink";
-import { DEFAULT_TEXT, loadPlace, loadText, saveText, TEXT_KEY } from "../readerStore";
+import { DEFAULT_TEXT, loadPlace, loadText, PLACE_KEY, saveText, TEXT_KEY } from "../readerStore";
 
 const chapters = vi.fn();
 const chapter = vi.fn();
@@ -84,6 +84,29 @@ describe("Reader", () => {
     open();
     await screen.findByText("First block of 2.");
     await waitFor(() => expect(loadPlace("b1")).not.toBeNull());
+  });
+
+  // A scroll schedules the save for a moment later; leaving before then must not lose it.
+  const scrolled = async () => {
+    const view = open();
+    await screen.findByText("First block of 2.");
+    await waitFor(() => expect(loadPlace("b1")).not.toBeNull());
+    localStorage.removeItem(PLACE_KEY);
+    fireEvent.scroll(document.querySelector(".reader-scroll")!);
+    await act(() => new Promise((done) => requestAnimationFrame(() => done(null))));   // the scroll is handled a frame later
+    expect(loadPlace("b1")).toBeNull();
+    return view;
+  };
+
+  it("saves the place that is still waiting when the reader goes to another view", async () => {
+    (await scrolled()).unmount();
+    expect(loadPlace("b1")).not.toBeNull();
+  });
+
+  it("saves the place that is still waiting when the page is hidden", async () => {
+    await scrolled();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(loadPlace("b1")).not.toBeNull();
   });
 
   it("stores the text settings, including Scroll or Pages", async () => {

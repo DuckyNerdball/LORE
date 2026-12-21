@@ -240,6 +240,12 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     return { seq: Number(sec.dataset.seq), frac: Math.min(1, Math.max(0, (line - r.top) / Math.max(1, r.height))) };
   }, [pages]);
   const save = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const unsaved = useRef<{ bookId: string; place: { seq: number; scroll: number } } | null>(null);
+  const flushPlace = useCallback(() => {
+    clearTimeout(save.current);
+    if (unsaved.current) savePlace(unsaved.current.bookId, unsaved.current.place);
+    unsaved.current = null;
+  }, []);
   const refresh = useCallback(() => {
     const v = measure();
     if (!v) return;
@@ -249,9 +255,16 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     if (host && first && (!resting.current || (resting.current.w === host.clientWidth && resting.current.h === host.clientHeight)))
       resting.current = { key: first.el.dataset.key!, w: host.clientWidth, h: host.clientHeight };
     clearTimeout(save.current);
-    save.current = setTimeout(() => { if (bookId) savePlace(bookId, { seq: v.seq, scroll: v.frac }); }, 250);
-  }, [measure, bookId]);
-  useEffect(() => () => clearTimeout(save.current), []);
+    if (unsaved.current && unsaved.current.bookId !== bookId) flushPlace();
+    if (bookId) unsaved.current = { bookId, place: { seq: v.seq, scroll: v.frac } };
+    save.current = setTimeout(flushPlace, 250);
+  }, [measure, bookId, flushPlace]);
+  // A place still waiting for its pause is saved when the reader leaves (another book, the reader closing, the page being
+  // hidden), not dropped.
+  useEffect(() => {
+    window.addEventListener("pagehide", flushPlace);
+    return () => { window.removeEventListener("pagehide", flushPlace); flushPlace(); };
+  }, [flushPlace]);
 
   // Fetch the neighbours the reader is nearing, and unload the far ones.
   const check = useCallback(async () => {

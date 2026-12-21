@@ -148,10 +148,10 @@ export async function postContinue(id: string): Promise<{ started: true } | { er
 const withWorld = (path: string, world?: string) =>
   world ? `${path}${path.includes("?") ? "&" : "?"}world=${encodeURIComponent(world)}` : path;
 
-async function sendJson<T>(method: string, path: string, body?: object, strict = false): Promise<T | { error: ApiError }> {
+async function sendJson<T>(method: string, path: string, body?: object, strict = false, keepalive = false): Promise<T | { error: ApiError }> {
   try {
     const r = await fetch(path, { method, headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}), ...(method === "GET" ? {} : csrfHeaders()) },
-      body: body ? JSON.stringify(body) : undefined });
+      body: body ? JSON.stringify(body) : undefined, keepalive });
     const out = await readJson<T>(r, strict);
     // A move answers key_required too; the key routes themselves do not route (their screen is already open).
     if (isError(out) && !path.startsWith("/api/me/key")) reportKeyProblem(out.error.code);
@@ -186,7 +186,9 @@ export const api = {
   chapters: (bookId: string) => getJson<BookChapters>(`/api/books/${encodeURIComponent(bookId)}/chapters`),
   // KOReader sync: the place on the server (the pull runs on the server first), and the reader's place to push.
   syncedPlace: (bookId: string) => getJson<SyncedPlace>(`/api/books/${encodeURIComponent(bookId)}/kosync`),
-  pushPlace: (bookId: string, seq: number, frac: number) => sendJson<{ linked: boolean }>("PUT", `/api/books/${encodeURIComponent(bookId)}/kosync`, { seq, frac }),
+  // `keepalive`: the push of a reader who is leaving the page is still sent. `timestamp`: the sync server's clock for it.
+  pushPlace: (bookId: string, seq: number, frac: number, keepalive = false) =>
+    sendJson<{ linked: boolean; pushed?: boolean; timestamp?: number }>("PUT", `/api/books/${encodeURIComponent(bookId)}/kosync`, { seq, frac }, false, keepalive),
   chapter: (bookId: string, seq: number) => getJson<ChapterText>(`/api/books/${encodeURIComponent(bookId)}/chapters/${seq}`),
   passage: (chunkId: string, world?: string) => getJson<PassageText>(withWorld(`/api/passage/${encodeURIComponent(chunkId)}`, world)),
   // A world given by name with `create` is made first; 202 starts the move job, 200 {started:false} means already there.

@@ -274,3 +274,40 @@ def test_story_start_skips_a_table_of_contents_in_the_first_chapter():
     paras = [(t, False) for t in [*_TOC, "CHAPTER 1", "Marseilles—The Arrival", prose, prose]]
     assert story_start(paras) == len(_TOC)                                # the chapter label above the first prose
     assert story_start([(t, False) for t in [*_TOC[:3], "A heading", prose]]) == 0   # too short a list to be contents
+
+
+def test_a_short_story_chapter_is_not_front_matter():
+    from lore.web.reader import matter_only
+    assert not matter_only(["It was a dark night."])                      # a one-line chapter
+    assert not matter_only(["Prologue", "It was a dark night."])
+    assert not matter_only(["Chapter 1", "Chapter 2", "Chapter 3"])       # too few lines to be a list
+    assert matter_only(_TOC)                                              # a real contents list still is
+
+
+def test_one_numbering_front_matter_is_stored_so_every_reader_of_it_agrees(tmp_path):
+    from lore.ingest.matter import FRONT, STORY, Classified, reclassify, split_paragraphs
+    from lore.ingest.registry import section_rows, story_chapters
+    toc = "\n\n".join(_TOC[1:] + ["Chapter 6. The Deputy Procureur"])
+    prose = "He walked on through the long grey morning, thinking of nothing at all. " * 12
+    classified = [Classified(1, STORY, "", "Contents"), Classified(2, STORY, "", "Prologue"), Classified(3, STORY, "", "One")]
+    texts = {1: [t for t, _ in split_paragraphs(toc)], 2: ["It was a dark night."], 3: [prose]}
+    got = reclassify(classified, texts)
+    assert [c.matter for c in got] == [FRONT, STORY, STORY]               # the short prologue stays story
+    # chapter_list stores it, so story_chapters (ask context, position, sync) numbers the same
+    cfg = build_store_triple(tmp_path, books=[("b1", "Tiny")])
+    conn = open_db(cfg.sqlite_path)
+    from lore.ingest.registry import save_sections
+    save_sections(conn, "b1", got)
+    assert [(c["seq"], c["number"]) for c in story_chapters(conn, "b1")] == [(2, 1), (3, 2)]
+    assert [c.seq for c in section_rows(conn, "b1") if c.matter == FRONT] == [1]
+    conn.close()
+
+
+def test_classify_book_numbers_from_the_first_real_chapter():
+    from types import SimpleNamespace as NS
+    from lore.ingest.matter import classify_book, story_numbers
+    prose = "He walked on through the long grey morning, thinking of nothing at all. " * 12
+    chapter = lambda seq, title, text: NS(seq=seq, title=title, text=text)  # noqa: E731
+    book = NS(chapters=[chapter(1, "Part 1", "Copyright © 1993 by Someone. All rights reserved.\n\nA Tor Book"),
+                        chapter(2, "Chapter 1", "It was a dark night."), chapter(3, "Chapter 2", prose)])
+    assert story_numbers(classify_book(book)) == {2: 1, 3: 2}

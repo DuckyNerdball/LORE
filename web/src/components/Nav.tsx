@@ -18,10 +18,26 @@ export function Nav({ nav, mode, onMode, library = false, onLibrary, onAdd, mult
   const close = () => setOpen(false);
   useEffect(() => {
     if (!open) return;
-    root.current?.querySelector<HTMLElement>("button")?.focus();
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;   // the ☰ that opened it
+    const items = () => Array.from(root.current?.querySelectorAll<HTMLElement>("button") ?? []);
+    items()[0]?.focus();
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();   // closes the drawer only: whatever else listens for Escape (the reader's selection) stays
+        setOpen(false);
+      } else if (e.key === "Tab") {   // focus stays inside the drawer while it is open
+        const all = items(), first = all[0], last = all[all.length - 1];
+        if (!first || !last) return;
+        if (!root.current?.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+        else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    };
+    document.addEventListener("keydown", keys);
+    return () => {
+      document.removeEventListener("keydown", keys);
+      if (opener?.isConnected) opener.focus();   // back to the opener, whichever way it closed
+    };
   }, [open, setOpen]);
   if (!open) return null;
   const go = (f: () => void) => () => { close(); f(); };

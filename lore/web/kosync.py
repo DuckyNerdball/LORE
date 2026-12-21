@@ -29,6 +29,7 @@ import time
 from collections.abc import Callable
 
 from fastapi import APIRouter, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from lore.config import LoreConfig
@@ -239,7 +240,10 @@ def build_kosync_router(service_of: Callable[[], KosyncService],
 
     @router.put("/api/books/{book_id}/kosync")
     async def put_book_progress(request: Request, book_id: str):
-        raw = await _json(request)
+        # The work is blocking (sqlite, an HTTP push to the sync server): off the event loop, which streams answers.
+        return await run_in_threadpool(push_book_progress, request, book_id, await _json(request))
+
+    def push_book_progress(request: Request, book_id: str, raw: dict):
         seq, frac = raw.get("seq"), raw.get("frac")
         if not isinstance(seq, int) or isinstance(seq, bool) or not isinstance(frac, (int, float)):
             return _error(400, "bad_request", "Send the chapter and how far through it.")
@@ -266,12 +270,14 @@ def build_kosync_router(service_of: Callable[[], KosyncService],
         except SyncError as exc:
             return JSONResponse({"linked": True, "pushed": False, "message": exc.message}, headers=NO_STORE)
         conn = open_db(cfg.sqlite_path)
+        stamp = stamp or int(service.now().timestamp())
         try:  # what was just sent is now the server's place: the next pull does not take it back as news
-            link_store.record(conn, book_id, link_store.LINKED, service.now(), server_ts=stamp or int(service.now().timestamp()),
+            link_store.record(conn, book_id, link_store.LINKED, service.now(), server_ts=stamp,
                               percentage=percentage, progress=progress, device=PUSH_DEVICE, seen=True)
         finally:
             conn.close()
-        return JSONResponse({"linked": True, "pushed": True}, headers=NO_STORE)
+        # `timestamp` is the sync server's clock, the same one GET returns: the reader compares only these.
+        return JSONResponse({"linked": True, "pushed": True, "timestamp": stamp}, headers=NO_STORE)
 
     @router.post("/api/kosync/sync")
     def sync_now(request: Request):
