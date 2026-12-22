@@ -7,7 +7,8 @@ byte, limits itself:
 
 - CPU time (RLIMIT_CPU, `cpu_seconds`): past it the kernel stops the child;
 - address space (RLIMIT_AS, `memory_bytes`, 1 GiB by default): an allocation
-  past it fails with MemoryError;
+  past it fails with MemoryError. macOS refuses this limit, so there the child
+  runs without it, and the parent logs a warning;
 - no core dumps;
 and the parent adds a wall-clock timeout (`wall_seconds`) and a cap on the
 answer's size, killing the child's whole process group past either.
@@ -32,6 +33,7 @@ time or memory is `too_complex`.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import signal
 import subprocess
@@ -43,6 +45,8 @@ from pathlib import Path
 from lore.ingest.matter import Classified
 from lore.ingest.models import Chunk
 from lore.ingest.upload_check import Limits, Refused
+
+log = logging.getLogger(__name__)
 
 ENV_CPU = "LORE_PARSE_CPU_SECONDS"
 ENV_MEMORY = "LORE_PARSE_MEMORY_MB"
@@ -105,6 +109,8 @@ def parse_untrusted(path: Path, kind: str, book_id: str, checks: Limits,
                "cpu": limits.cpu_seconds, "memory": limits.memory_bytes}
     if _selftest:  # tests only: make the child misbehave on purpose
         request["selftest"] = _selftest
+    if sys.platform == "darwin":
+        log.warning("parsing a book without a memory limit: macOS refuses it")
     proc = subprocess.Popen(
         [sys.executable, "-I", "-m", "lore.ingest.sandbox"],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -212,7 +218,11 @@ def _limit_self(cpu: int, memory: int) -> None:
     import resource
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu + 5))
-    resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
+    try:
+        resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
+    except ValueError:
+        if sys.platform != "darwin":  # macOS refuses it; elsewhere, refuse the file
+            raise
 
 
 def _child() -> dict:

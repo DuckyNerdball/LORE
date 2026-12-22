@@ -3,6 +3,8 @@ time, CPU and memory limits, its answer checked, and the web process never
 opening the untrusted file itself."""
 from __future__ import annotations
 
+import resource
+import sys
 import time
 
 import pytest
@@ -54,11 +56,46 @@ def test_the_cpu_limit_stops_the_child(book):
     assert caught.value.code == "too_complex"
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS refuses the memory limit")
 def test_the_memory_limit_stops_the_child(book):
     with pytest.raises(Refused) as caught:
         parse_untrusted(book, "epub", "b", Limits(),
                         SandboxLimits(memory_bytes=512 * 1024 * 1024), _selftest="allocate")
     assert caught.value.code == "too_complex"
+
+
+@pytest.fixture
+def limits_set(monkeypatch):
+    """setrlimit refuses RLIMIT_AS and records the other limits."""
+    given = {}
+
+    def setrlimit(which, limits):
+        if which == resource.RLIMIT_AS:
+            raise ValueError("current limit exceeds maximum limit")
+        given[which] = limits
+    monkeypatch.setattr(resource, "setrlimit", setrlimit)
+    return given
+
+
+def test_macos_keeps_the_other_limits_when_it_refuses_the_memory_one(monkeypatch, limits_set):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    sandbox._limit_self(60, 1024)
+    assert limits_set == {resource.RLIMIT_CORE: (0, 0), resource.RLIMIT_CPU: (60, 65)}
+
+
+def test_elsewhere_a_refused_memory_limit_is_an_error(monkeypatch, limits_set):
+    monkeypatch.setattr(sys, "platform", "linux")
+    with pytest.raises(ValueError):
+        sandbox._limit_self(60, 1024)
+
+
+@pytest.mark.parametrize("platform, lines", [("darwin", 1), ("linux", 0)])
+def test_a_parse_without_a_memory_limit_logs_one_line(book, monkeypatch, caplog, platform, lines):
+    monkeypatch.setattr(sys, "platform", platform)
+    with pytest.raises(Refused):  # the child is killed before it answers
+        parse_untrusted(book, "epub", "b", Limits(), SandboxLimits(wall_seconds=1),
+                        _selftest="sleep")
+    assert [r.name for r in caplog.records].count("lore.ingest.sandbox") == lines
 
 
 def test_an_answer_that_is_not_json_is_not_a_book(book):
