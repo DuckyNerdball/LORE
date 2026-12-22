@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 from pathlib import Path
 
 MIGRATIONS: list[tuple[int, list[str]]] = [
@@ -416,10 +417,23 @@ def _migrate_reading_progress(conn: sqlite3.Connection) -> None:
     migrate_to_progress(conn)
 
 
+def _use_wal(conn: sqlite3.Connection) -> None:
+    """Switching a new file to WAL does not wait for another connection doing
+    the same (SQLite answers "database is locked" at once), so wait here."""
+    for attempt in range(100):
+        try:
+            conn.execute("PRAGMA journal_mode = WAL")
+            return
+        except sqlite3.OperationalError:
+            if attempt == 99:
+                raise
+            time.sleep(0.05)
+
+
 def open_db(path: Path) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
-    conn.execute("PRAGMA journal_mode = WAL")
+    _use_wal(conn)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute(
         "CREATE TABLE IF NOT EXISTS schema_migrations ("
@@ -431,7 +445,12 @@ def open_db(path: Path) -> sqlite3.Connection:
         for version, statements in MIGRATIONS:
             if version > current:
                 try:
-                    conn.execute("BEGIN")
+                    # The write lock, then look again: a new library's first
+                    # requests arrive together, and only one may create it.
+                    conn.execute("BEGIN IMMEDIATE")
+                    if version <= schema_version(conn):
+                        conn.commit()
+                        continue
                     for stmt in statements:
                         # A step is SQL, or a function of the connection for
                         # a data migration that needs Python (migration 18).
