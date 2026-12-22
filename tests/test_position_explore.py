@@ -248,6 +248,17 @@ def test_the_library_lists_only_books_with_something_read(client):
     assert len(get(client, "/api/library", spoilers=1)["books"]) == 3
 
 
+def test_the_shelf_lists_every_book_and_marks_those_not_started(client):
+    def shelf():
+        return {b["id"]: b["not_started"] for b in get(client, "/api/library", unread=1)["books"]}
+    assert shelf() == {"hb1": False, "hb2": False, "hb3": False}
+    put(client, chapter=1)
+    assert shelf() == {"hb1": False, "hb2": True, "hb3": True}
+    # answers and the graph still leave them out
+    assert [b["id"] for b in get(client, "/api/library")["books"]] == ["hb1"]
+    assert "not_started" not in get(client, "/api/library")["books"][0]
+
+
 # --- unknown order and the read toggle -----------------------------------------------------------
 
 def test_a_book_of_unknown_order_is_visible_only_when_marked_read(client):

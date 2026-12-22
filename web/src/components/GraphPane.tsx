@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useNarrow } from "../narrow";
 import { api, isError } from "../api";
 import { initialState, type AskState } from "../askReducer";
@@ -6,7 +6,8 @@ import { loadFilters, loadFocus, saveFilters, saveFocus, type Filters, type Focu
 import { focusable, focusGraph, highlightPart } from "../graphFocus";
 import { deriveGraph, UNCATEGORIZED, unknownKinds, worldsIn, type KindMap } from "../graphView";
 import { place, type Positions } from "../layout";
-import { EXPLORE, STEP_LABEL, UI, WORLDS } from "../messages";
+import { EXPLORE, STEP_LABEL, UI, UNSTARTED, WORLDS } from "../messages";
+import { ReaderLinkContext } from "../readerLink";
 import type { Book, Depth, PathResult, SearchHit, SubgraphData, SubgraphLink } from "../types";
 import { worldSlot } from "../worlds";
 import { ConnectionView, type Connection } from "./ConnectionView";
@@ -72,6 +73,11 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
   const positions = useRef<Record<Layout, Positions>>({ answer: new Map(), library: new Map(), focused: new Map() });
   const bookTitles = useMemo(() => new Map(books.map((b) => [b.id, b.title])), [books]);
   const graphed = useMemo(() => books.filter((b) => b.status === "graphed"), [books]);
+  // What the graph draws from: not the books still to be started. With only those shown, it says so.
+  const started = useMemo(() => graphed.filter((b) => !b.not_started), [graphed]);
+  const shownBooks = graphed.filter((b) => !hiddenBooks.has(b.id));
+  const unstarted = shownBooks.length > 0 && shownBooks.every((b) => b.not_started) ? shownBooks : null;
+  const openBook = useContext(ReaderLinkContext);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   // A new world starts at its library: nothing of the old world's panel, path or expansions applies.
@@ -230,12 +236,17 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
       </div>
       <div className="gtools">
         <EntitySearch world={world} label={EXPLORE.searchLabel} placeholder={EXPLORE.searchPlaceholder} onPick={(h) => openEntity(h.id)} />
-        <FilterBar filters={filters} onChange={changeFilters} books={graphed.map((b) => ({ id: b.id, title: b.title }))} hiddenCount={view.hiddenByFilters ?? 0}
+        <FilterBar filters={filters} onChange={changeFilters} books={started.map((b) => ({ id: b.id, title: b.title }))} hiddenCount={view.hiddenByFilters ?? 0}
           uncategorized={mode === "answer" && uncategorized > 0 ? uncategorized : undefined} />
         {!noBooks && view.nodes.length > 0 && narrow && <button className="tbtn fit-icon" type="button" aria-label={UI.fitGraph} title={UI.fitGraph} onClick={() => setFitRequest((n) => n + 1)}>{"\u2922"}</button>}
       </div>
       <div className="gwrap">
         {noBooks ? <p className="hint" style={{ padding: 16 }}>{UI.noBooks}</p>
+          : unstarted && mode === "library" && view.nodes.length === 0 ? (
+            <p className="hint" style={{ padding: 16 }}>
+              {unstarted.length > 1 ? UNSTARTED.many : UNSTARTED.one}{" "}
+              {openBook && <button className="tbtn primary" type="button" onClick={() => openBook({ bookId: unstarted[0].id })}>{UNSTARTED.start}</button>}
+            </p>)
           : showHint ? <p className="hint" style={{ padding: 16 }}>{UI.overviewHint}</p>
           : <GraphCanvas view={drawn} positions={pos} onNodeClick={(id) => openEntity(id, false)} onEdgeClick={openEdge}
             pinned={pinned} fitRequest={fitRequest} focusId={focus.id} focusRequest={focus.n} />}

@@ -172,7 +172,7 @@ function ReadingApp() {
       {mode === "read" && <div className="bar-hover" onMouseEnter={() => setBarHidden(false)} />}
       <TopBar readBook={mode === "read" ? readBook : null} books={books} hiddenBooks={hiddenBooks} onBooksChange={setHiddenBooks} showInternals={showInternals} refreshKey={refreshKey}
         worlds={worlds ?? []} world={world} onWorldChange={switchWorld} onLibraryChange={() => setLibraryVersion((v) => v + 1)} onPositionChange={positionChanged}
-        libraryKey={libraryVersion} onLimited={setLimited}
+        libraryKey={libraryVersion} positionKey={positionVersion} onLimited={setLimited}
         mode={mode} onMode={chooseMode} chatOpen={chatOpen} onToggleChat={toggleChat}
         depth={ask.depth} onDepth={ask.setDepth} onShowInternals={chooseInternals} nav={nav} onSlot={setBarSlot} />
       {ask.importable > 0 && (

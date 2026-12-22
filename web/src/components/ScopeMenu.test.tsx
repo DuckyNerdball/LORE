@@ -3,8 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { ScopeMenu } from "./ScopeMenu";
 import type { Book, World } from "../types";
 
+const readingPosition = vi.fn((_w: string): Promise<object> => Promise.resolve({ error: { code: "x", message: "x" } }));
 vi.mock("../api", () => ({
-  api: { readingPosition: () => Promise.resolve({ error: { code: "x", message: "x" } }), setReadingPosition: vi.fn() },
+  api: { readingPosition: (w: string) => readingPosition(w), setReadingPosition: vi.fn() },
   isError: (x: unknown) => typeof x === "object" && x !== null && "error" in x,
 }));
 
@@ -39,4 +40,15 @@ test("All worlds lists every book, grouped under its world, and a box switches a
 test("the chip says which world, how many books and the limit; a hidden book shows as N of M", async () => {
   render(<ScopeMenu books={books} hiddenBooks={new Set(["s"])} onBooksChange={() => {}} worlds={worlds} world="all" onWorldChange={() => {}} />);
   expect(screen.getByRole("button", { name: /All worlds \u00b7 2 of 3 books/ })).toBeInTheDocument();
+});
+
+test("a world with nothing started still counts and lists its book, labelled; its box stays the reader's own choice", async () => {
+  readingPosition.mockResolvedValue({ world: { id: 3, name: "Wheel of Time" }, books: [{ id: "w", title: "The Eye of the World", series: null, series_index: null,
+    chapters: 2, order: "unknown", state: "not_started", progress_chapter: 0 }] });
+  const shelf = books.map((b) => ({ ...b, not_started: b.id === "w" }));
+  render(<ScopeMenu books={shelf} hiddenBooks={new Set()} onBooksChange={() => {}} worlds={worlds} world="3" onWorldChange={() => {}} />);
+  await userEvent.click(await screen.findByRole("button", { name: /Wheel of Time \u00b7 1 book \u00b7 Not started$/ }));
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByRole("checkbox", { name: /Eye of the World.*Not started: not used in answers yet/ })).toBeChecked();
+  expect(within(dialog).queryByText("No books")).toBeNull();
 });

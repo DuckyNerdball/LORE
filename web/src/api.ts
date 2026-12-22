@@ -164,7 +164,8 @@ async function sendJson<T>(method: string, path: string, body?: object, strict =
 export const api = {
   books: () => getJson<LibraryStatus>("/api/books"),
   continueBook: postContinue,
-  library: (world?: string) => getJson<{ books: Book[]; note: string | null }>(withWorld("/api/library", world)),
+  // The reader's shelf: every book, those not started marked (they stay out of answers and the graph).
+  library: (world?: string) => getJson<{ books: Book[]; note: string | null }>(withWorld("/api/library?unread=true", world)),
   entity: (id: string, world?: string) => getJson<EntityCardData>(withWorld(`/api/entity?id=${encodeURIComponent(id)}`, world)),
   entities: (ids: string[], world?: string) => getJson<{ entities: EntityKind[] }>(withWorld(`/api/entities?ids=${encodeURIComponent(ids.join(","))}`, world)),
   subgraph: (id: string, world?: string) => getJson<SubgraphData>(withWorld(`/api/subgraph?id=${encodeURIComponent(id)}&depth=1`, world)),

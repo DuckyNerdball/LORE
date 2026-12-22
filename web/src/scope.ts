@@ -40,10 +40,13 @@ export function scopeChip({ world, worlds, books, hidden, lists, focused = null 
   const limitedWorlds = lists.filter((l) => l.books.some((b) => b.state !== "finished"));
   const limited = limitedWorlds.length > 0;
   let [full, mid, short] = [SCOPE.limitOff, SCOPE.limitOffShort, SCOPE.limitOffShort];
-  if (limited && all) {
+  const listed = lists.flatMap((l) => l.books);
+  if (!focused && listed.length && listed.every((b) => b.state === "not_started")) {
+    full = mid = short = POSITION.states.not_started;
+  } else if (limited && all) {
     [full, mid, short] = [SCOPE.worldsLimited(limitedWorlds.length), SCOPE.limitsOn, SCOPE.limitsOn];
   } else if (limited || focused) {
-    const now = (focused ? [focused] : lists.flatMap((l) => l.books).filter((b) => b.state === "reading"));
+    const now = (focused ? [focused] : listed.filter((b) => b.state === "reading"));
     if (focused && focused.state !== "reading") { full = mid = short = bookLabel(focused); }
     else if (now.length) {
       const r = reading(now[0], !!focused || (lists[0]?.books.length ?? 0) > 1);

@@ -1362,9 +1362,9 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     # reader has read so far). `?spoilers=1` bypasses it for that one request;
     # the UI sends it only when the reader explicitly asks to reveal.
     @api.get("/api/library")
-    def library(world: str | None = None, spoilers: bool = False,
+    def library(world: str | None = None, spoilers: bool = False, unread: bool = False,
                 config: LoreConfig = Depends(user_config)):
-        return tools.library(config, world=world, **_bypass(spoilers))
+        return tools.library(config, world=world, unread=unread, **_bypass(spoilers))
 
     @api.get("/api/entity")
     def entity(id: str | None = None, name: str | None = None,
