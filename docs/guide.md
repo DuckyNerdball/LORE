@@ -78,6 +78,30 @@ its seed entities and its evidence passages. The key comes from
 the key is never read from `lore.toml`. If either step is on Gemini and no key
 is found, `ask` exits. It never quietly uses the local model instead.
 
+## Reading without a key
+
+Adding a book only parses it: it is in the Library and readable at once, and
+needs no model. Processing, which builds the graph that answers come from, is a
+separate step you start:
+
+- **Set it up**, offered under the page after you've read a few pages of an
+  unprocessed book (dismissible), in an empty graph, in place of an answer, and
+  when you select text and press Ask;
+- **Process** on the book in the Library.
+
+The flow connects a model if there is none (skipped when one is configured, a
+local model included), shows about how many requests and how long the book will
+take, and starts. **Settings, Reading, Process new books automatically** starts
+it for every book you add; it is off until you turn it on, or answer yes when
+asked, and stays on for libraries that already processed books.
+
+On a hosted multi-user server, an account without a key holds
+`LORE_MAX_BOOKS_NO_KEY` books (10), and every account `LORE_MAX_LIBRARY_BYTES`
+of stored files (500 MB), on top of the existing upload limits. Self-hosted and
+local LORE have neither cap. The sample book is never added by itself: **Try
+the sample book** puts it in a world of its own, and asking about it needs your
+own key.
+
 ## Web UI
 
 ```bash

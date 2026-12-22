@@ -187,8 +187,11 @@ In **Admin → People → Add a person**, enter their email and either:
   like (there is no email): they open it, choose a password and are signed in.
   It works once, for 7 days.
 
-Each person gets their own library (it starts with a small sample book), their
-own reading progress and chat history. Nobody sees anyone else's books.
+Each person gets their own library, their own reading progress and chat
+history. Nobody sees anyone else's books. Adding and reading a book needs no
+model; a book is processed when its reader sets it up (or has asked for new
+books to be processed, under Settings, Reading). The hosted site's size limits
+do not apply here.
 
 On the same page you can **reset a password** (type a new one, or get a new
 link; either way that person is signed out everywhere), disable an account,

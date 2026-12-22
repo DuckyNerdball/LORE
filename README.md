@@ -51,12 +51,25 @@ looks past your chapter.
   <img src="docs/images/answer.png" alt="A cited answer to 'How did Dr. Watson meet Holmes?' beside the graph of the relationships it used" width="900">
 </p>
 
+## Reading without a key
+
+LORE is an e-book reader first. Add an EPUB or PDF and read it straight away:
+no AI key, no model, nothing to set up. Reading, your library, reading progress
+and KOReader sync all work.
+
+When you want to ask about a book or see who's who, press **Set it up** (under
+the page, in an empty graph, or on the book in the Library). You connect a
+model once, see about how long the book will take, and start; keep reading
+while it runs. Books are only processed when you ask, unless you turn on
+**Settings, Reading, Process new books automatically**.
+
 ## Try it
 
 The fastest way is the hosted beta at **[lore.jrvn.site](https://lore.jrvn.site)**:
-request an invite on the homepage. New accounts start with *A Study in Scarlet*
-already processed, so you can ask questions straight away. You'll need a free
-Gemini API key (or a Claude or OpenAI key); the app walks you through it.
+request an invite on the homepage. You can add books and read them at once, or
+try the sample book, *A Study in Scarlet*, already processed. Asking questions
+needs a free Gemini API key (or a Claude or OpenAI key); the app walks you
+through it when you first ask.
 
 ## Run it yourself
 
