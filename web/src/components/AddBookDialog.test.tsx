@@ -66,9 +66,10 @@ test("the picker takes a book; a wrong type or a file over 50 MB is refused befo
   expect(FakeXhr.last).toBeNull();
 });
 
-test("upload sends the file, a new world by name and the CSRF token; progress shows; success links to the book", async () => {
+test("upload sends the file, a typed new world by name and the CSRF token; progress shows; success links to the book", async () => {
   const props = dialog();
   await choose();
+  await userEvent.type(screen.getByRole("textbox", { name: "New world name" }), "Gamma Isles");
   await upload();
   const xhr = FakeXhr.last!;
   expect([xhr.method, xhr.url]).toEqual(["POST", "/api/books/upload"]);
@@ -87,6 +88,13 @@ test("upload sends the file, a new world by name and the CSRF token; progress sh
   expect(props.onUploaded).toHaveBeenCalledWith(expect.objectContaining({ book_id: "b123" }));
   await userEvent.click(screen.getByRole("button", { name: UPLOAD.openLibrary }));
   expect(props.onOpenBook).toHaveBeenCalledWith("b123");
+});
+
+test("a new world left unnamed is the server's to name, from the book's metadata", async () => {
+  dialog();
+  await choose();
+  await upload();
+  expect(FakeXhr.last!.body!.get("world")).toBe("");
 });
 
 test("an existing world is sent by its id", async () => {
@@ -192,7 +200,7 @@ test("the terminal command is a disclosure in local mode only", async () => {
   dialog();
   await choose();
   expect(screen.getByText(UPLOAD.terminal)).toBeInTheDocument();
-  expect(screen.getByText("lore ingest 'Gamma_Isles.epub' --world 'Gamma Isles'")).toBeInTheDocument();
+  expect(screen.getByText("lore ingest 'Gamma_Isles.epub'")).toBeInTheDocument();
 });
 
 test("the multi-user app offers no terminal command", async () => {

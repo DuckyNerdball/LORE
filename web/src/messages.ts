@@ -157,7 +157,7 @@ export const WORLDS = {
   selectLabel: "World", all: "All worlds",
   legendLabel: "Worlds",
   nodeLabel: (name: string, world: string) => `${name} \u00b7 ${world}`,
-  newWorld: "New world\u2026", newWorldName: "New world name",
+  newWorld: "New world\u2026", newWorldName: "New world name", newWorldAuto: "Named from the book",
   addWorldLabel: "World for this book",
   addWorldHint: "Books in one world share characters and places; books in different worlds never mix.",
  
@@ -323,7 +323,7 @@ export const LIBPAGE = {
   someFailed: (n: number) => (n === 1 ? "1 book was refused:" : `${n} books were refused:`),
   // Empty states.
   emptyTitle: "Your library is empty", emptyLead: "Add a book to read it here, ask about it and explore its graph.",
-  emptyFree: "Or pick a free classic from Project Gutenberg.", emptyFreeButton: "Browse free classics",
+  emptyFreeButton: "Browse free classics",
   noMatchTitle: "No books match", noMatchLead: "Try a different search, or clear the filters.",
   worldEmpty: "No books in this world yet.",
   // Page chrome.

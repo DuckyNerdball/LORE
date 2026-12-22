@@ -112,6 +112,12 @@ def auto_process(client, on: bool = True):
     assert client.put("/api/prefs", json={"auto_process": on}).status_code == 200
 
 
+def test_a_new_world_is_named_from_the_books_metadata_not_its_file_name(local, tmp_path):
+    client, _cfg, _ran = local
+    body = send(client, epub_bytes(tmp_path), "book.epub", world="").json()
+    assert body["world"]["name"] == "The Upload"
+
+
 def test_an_epub_upload_is_registered_and_processed_in_process(local, tmp_path):
     client, cfg, ran = local
     r = send(client, epub_bytes(tmp_path), "My Book.epub", world="Uploads")

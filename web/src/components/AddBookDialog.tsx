@@ -76,7 +76,7 @@ export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = 
     setFile(f); setMsg("");
     const suggestion = suggestWorld(f.name, worlds);
     setTarget(suggestion.worldId === null ? NEW_WORLD : String(suggestion.worldId));
-    setNewName(suggestion.name);
+    setNewName("");  // a new world is named by the server, from the book's own series or title
   };
   const existing = worlds.find((w) => String(w.id) === target);
   const worldName = (existing ? existing.name : newName).trim();
@@ -189,7 +189,7 @@ export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = 
                 {worlds.map((w) => <option key={w.id} value={String(w.id)}>{w.name}</option>)}
                 <option value={NEW_WORLD}>{WORLDS.newWorld}</option>
               </select>
-              {target === NEW_WORLD && <input type="text" aria-label={WORLDS.newWorldName} value={newName} disabled={sending} onChange={(e) => setNewName(e.target.value)} />}
+              {target === NEW_WORLD && <input type="text" aria-label={WORLDS.newWorldName} placeholder={WORLDS.newWorldAuto} value={newName} disabled={sending} onChange={(e) => setNewName(e.target.value)} />}
               <p className="hint">{WORLDS.addWorldHint}</p>
             </div>
             {progress && sending && (
@@ -222,7 +222,7 @@ export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = 
             {sending
               ? <button className="tbtn" type="button" onClick={cancel}>{UPLOAD.cancel}</button>
               : <button className="tbtn" type="button" onClick={onClose}>{UPLOAD.close}</button>}
-            {file && <button className="tbtn primary" type="button" disabled={sending || !worldName} onClick={send}>{sending ? UPLOAD.uploading : UPLOAD.upload}</button>}
+            {file && <button className="tbtn primary" type="button" disabled={sending || (!!existing && !worldName)} onClick={send}>{sending ? UPLOAD.uploading : UPLOAD.upload}</button>}
           </div>
           </div>
           )}
