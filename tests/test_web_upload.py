@@ -594,7 +594,10 @@ def test_the_estimate_counts_requests_and_time(multi, tmp_path):
     assert out["requests"] >= out["chunks"] > 0 and out["seconds"] > 0
 
 
-def test_local_mode_processes_only_when_asked_and_carries_an_old_library_over(tmp_path):
+def test_local_mode_processes_only_when_asked_and_carries_an_old_library_over(
+        tmp_path, monkeypatch):
+    # Whether this machine runs Ollama must not decide the test.
+    monkeypatch.setattr("lore.web.app.unreachable_server", lambda cfg: None)
     cfg = LoreConfig(data_dir=tmp_path / "lib")
     client = TestClient(create_app(cfg, stages_factory=lambda c: [], clock=lambda: NOW),
                         base_url="http://127.0.0.1:8766")
