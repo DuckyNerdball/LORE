@@ -1,5 +1,6 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { api, isError } from "../api";
+import { useChapterNumber } from "../chapters";
 import { EXPLORE, PROFILE } from "../messages";
 import { HiddenBooks, outOfScope } from "../scope";
 import type { Beat, ChapterRef, Depth, EntityProfile, Relation, SearchHit, SubgraphData, Timeline } from "../types";
@@ -168,7 +169,10 @@ function groupBeats(beats: Beat[]) {
   return books;
 }
 
+const ChapterHeading = ({ number }: { number: number | null }) => (number == null ? null : <h5>{EXPLORE.chapter(number)}</h5>);
+
 function TimelineTab({ id, world, version = 0, bookTitles, onSelect }: { id: string; world?: string; version?: number; bookTitles?: Map<string, string>; onSelect: (id: string) => void }) {
+  const chapterNumber = useChapterNumber();
   const t = useLoad<Timeline>(() => api.timeline(id, world), [id, world, version]);
   const hidden = useContext(HiddenBooks);
   if (t.status === "loading") return <p className="hint">{EXPLORE.loading}</p>;
@@ -183,7 +187,7 @@ function TimelineTab({ id, world, version = 0, bookTitles, onSelect }: { id: str
           <h4>{book.title}</h4>
           {book.chapters.map((ch) => (
             <div key={ch.chapter}>
-              <h5>{EXPLORE.chapter(ch.chapter)}</h5>
+              <ChapterHeading number={chapterNumber(book.key, ch.chapter)} />
               <ul className="plain">
                 {ch.beats.map((b, i) => (
                   <li key={i}>
@@ -251,8 +255,9 @@ function RelationsTab({ id, name, world, version = 0, bookTitles, onOpenEdge, on
 }
 
 function RelationRow({ rel, from, world, bookTitles, onOpen }: { rel: Relation; from: string; world?: string; bookTitles?: Map<string, string>; onOpen: () => void }) {
-  const span = rel.first_chapter && rel.last_chapter
-    ? EXPLORE.chapterSpan(EXPLORE.chapter(rel.first_chapter.chapter), EXPLORE.chapter(rel.last_chapter.chapter)) : "";
+  const chapterNumber = useChapterNumber();
+  const [first, last] = [rel.first_chapter, rel.last_chapter].map((c) => (c ? chapterNumber(c.book_id, c.chapter) : null));
+  const span = first != null && last != null ? EXPLORE.chapterSpan(EXPLORE.chapter(first), EXPLORE.chapter(last)) : "";
   return (
     <li>
       <button className="rel" type="button" aria-label={EXPLORE.showEdge(from, rel.other.name)} onClick={onOpen}>

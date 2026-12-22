@@ -550,10 +550,10 @@ export const EXPLORE = {
     [nth(c.beats, "event", "events"), nth(c.relations, "connection", "connections"), nth(c.chapters, "chapter", "chapters")].join(" \u00b7 "),
   aspect: (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, " "),
   // Passages (quote chips)
-  chip: (book: string, chapter: number) => `${book} ch.${chapter}`,
-  chipLabel: (book: string, chapter: number) => `Open the passage from ${book}, chapter ${chapter}`,
+  chip: (book: string, chapter: number | null) => (chapter == null ? book : `${book} ch.${chapter}`),
+  chipLabel: (book: string, chapter: number | null) => `Open the passage from ${book}${chapter == null ? "" : `, chapter ${chapter}`}`,
   passageLoading: "Loading the passage\u2026", passageFailed: "Couldn't load the passage.",
-  passageSource: (title: string | null, chapter: number) => `${title ?? "Book"} \u00b7 chapter ${chapter}`,
+  passageSource: (title: string | null, chapter: number | null) => `${title ?? "Book"}${chapter == null ? "" : ` \u00b7 chapter ${chapter}`}`,
   // Timeline
   noBeats: "No story events recorded for this entity.",
   chapter: (n: number) => `Chapter ${n}`,

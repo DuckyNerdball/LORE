@@ -94,7 +94,9 @@ export type AskEvent =
 export interface Book { id: string; title: string; author: string | null; status: string;
   chunk_count: number; entity_count: number | null; world?: string | null;
   // The reading position has not reached it: readable, but not used in answers or the graph.
-  not_started?: boolean }
+  not_started?: boolean;
+  // Its story chapters' raw section numbers, in order (see chapters.ts); absent from an older server.
+  story_chapters?: number[] }
 // Set on nodes and entities only when several worlds are shown together (the "all worlds" view).
 export interface WorldRef { id: number; name: string }
 export interface WorldBook { id: string; title: string; series: string | null; series_index: number | null }

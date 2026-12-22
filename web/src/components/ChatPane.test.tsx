@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { chaptersOf } from "../fixtures/chapters";
 import single from "../fixtures/single-part.json";
 import { budget } from "../fixtures/synthetic";
 import { askReducer, initialState } from "../askReducer";
@@ -39,7 +40,8 @@ test("models are hidden without internals", () => {
 
 test("re-asking the same question resets the open claim passage", () => {
   const events = single as AskEvent[];
-  const { rerender } = render(<ChatPane ask={askWith(events, { run: 1 })} showInternals onHoverChunks={() => {}} />);
+  const { rerender } = render(<ChatPane ask={askWith(events, { run: 1 })} showInternals onHoverChunks={() => {}} />,
+    { wrapper: chaptersOf("c3dce010ffd5078f", "05ab674df048d13f") });
   const cite = screen.getAllByRole("button", { name: /ch\.\d+/ })[0];
   fireEvent.click(cite);
   expect(cite).toHaveAttribute("aria-expanded", "true");

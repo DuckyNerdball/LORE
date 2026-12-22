@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, authApi, isError, onKeyProblem } from "./api";
+import { StoryChaptersContext, storyChaptersOf } from "./chapters";
 import { isNarrow } from "./narrow";
 import { useChrome } from "./useChrome";
 import { useNav } from "./useNav";
@@ -63,6 +64,7 @@ function ReadingApp() {
   const [libraryVersion, setLibraryVersion] = useState(0);
   // Bumped when the reading position changed: the book list, the overview and the open panels refetch under it.
   const [positionVersion, setPositionVersion] = useState(0);
+  const storyChapters = useMemo(() => storyChaptersOf(books), [books]);
   const positionChanged = useCallback(() => setPositionVersion((v) => v + 1), []);
   // Whether the reading progress holds anything back: the ask box then offers to show spoilers for one question.
   const [limited, setLimited] = useState(false);
@@ -244,6 +246,7 @@ function ReadingApp() {
         <LibraryPage showInternals={showInternals} onChange={libraryChanged}
           onRead={readBookFromLibrary} onAsk={(b) => focusOnBook(b, true)} onGraph={(b) => focusOnBook(b, false)} />
       ) : (<>
+      <StoryChaptersContext.Provider value={storyChapters}>
       <ReaderLinkContext.Provider value={openInReader}>
       <div className={`panes${mode === "read" ? " read" : ""}${chatOpen ? "" : " chat-closed"}`}>
         <ChatPane history={{ items: ask.history, current: ask.current, world, worlds: worlds ?? [], onReplay: ask.replay, onDelete: ask.remove, onClear: ask.clearHistory, onNew: newQuestion }} attached={attached} onDetach={() => setAttached(null)} onClose={() => setChat(false)} ask={ask} limited={limited} pending={pending} showInternals={showInternals} resetsAt={resetsAt} onHoverChunks={setHoverChunks} overview={overview} offer={offer}
@@ -255,6 +258,7 @@ function ReadingApp() {
       </div>
       {mode === "read" && !chatOpen && graphed.length > 0 && <button className="chat-fab" type="button" aria-label={READER.openChat} aria-keyshortcuts="Control+\ Meta+\" onClick={() => { setChat(true); focusAsk(); }}>{READER.openChatShort}</button>}
       </ReaderLinkContext.Provider>
+      </StoryChaptersContext.Provider>
       </>)}
       {flow !== undefined && (
         <Modal title={OFFER.title} onClose={closeFlow} className="flow">

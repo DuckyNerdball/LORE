@@ -92,7 +92,8 @@ def library(config: LoreConfig, world: int | str | None = None,
     `entity_count` None (unknown, not zero) and a `note` saying why.
 
     Books the reading position has not reached are left out; with `unread`
-    (the reader's own shelf in the app) they are listed, marked `not_started`.
+    (the reader's own shelf in the app) they are listed, marked `not_started`,
+    and every book carries its `story_chapters`.
     """
     with open_stores(config, kuzu=False, lance=False) as stores:
         books = list_books(stores.conn)
@@ -101,6 +102,7 @@ def library(config: LoreConfig, world: int | str | None = None,
             used = world_books(stores.conn, world, spoilers=spoilers) if unread else None
         except UnknownWorld as exc:
             return _world_error(exc)
+        infos = book_rows(stores.conn) if unread else {}
     if only is not None:
         books = [b for b in books if b["id"] in only]
     counts: dict[str, int] | None = {}
@@ -119,7 +121,8 @@ def library(config: LoreConfig, world: int | str | None = None,
                 entity_count=None if counts is None else counts.get(b["id"], 0),
                 world=b.get("world"),
                 not_started=used is not None and b["id"] not in used,
-                ).model_dump(exclude=None if unread else {"not_started"})
+                story_chapters=[seq for seq, _number in infos[b["id"]].chapters] if unread else [],
+                ).model_dump(exclude=None if unread else {"not_started", "story_chapters"})
         for b in books
     ], "note": note}
 

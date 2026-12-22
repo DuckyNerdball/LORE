@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { chaptersOf } from "../fixtures/chapters";
 import userEvent from "@testing-library/user-event";
 import { api } from "../api";
 import { EXPLORE } from "../messages";
@@ -16,7 +17,7 @@ const titles = new Map([["ba1", "Alpha One"], ["ba2", "Alpha Two"]]);
 test("shows both ends, every predicate and each piece of evidence in story order, in the world", async () => {
   m(api.edge).mockResolvedValue(detail);
   m(api.passage).mockResolvedValue({ chunk_id: "ba2:3:0", book_id: "ba2", book_title: "Alpha Two", chapter: 3, position_label: "x", text: "Yan led Zed home that night, quietly." });
-  render(<EdgeView a="a_zed" b="a_yan" world="1" bookTitles={titles} onClose={() => {}} onSelect={() => {}} onAsk={() => {}} />);
+  render(<EdgeView a="a_zed" b="a_yan" world="1" bookTitles={titles} onClose={() => {}} onSelect={() => {}} onAsk={() => {}} />, { wrapper: chaptersOf("ba1", "ba2") });
   expect(await screen.findByRole("button", { name: EXPLORE.openEntity("Zed Quill") })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: EXPLORE.openEntity("Yan Vale") })).toBeInTheDocument();
   expect(api.edge).toHaveBeenCalledWith("a_zed", "a_yan", "1");

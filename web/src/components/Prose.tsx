@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
+import { useChapterNumber } from "../chapters";
 import { OpenInReader } from "../readerLink";
 import { highlightQuote } from "../highlight";
-import { UI } from "../messages";
+import { EXPLORE, UI } from "../messages";
 import { cap } from "../text";
 import type { ProseSentence, SearchResult } from "../types";
 
@@ -36,6 +37,7 @@ export function Prose({ result, prose: given, showMissing = true, labels = true,
   { result: SearchResult; prose?: ProseSentence[]; showMissing?: boolean; labels?: boolean; onHoverChunks: (chunks: string[]) => void }) {
   const [open, setOpen] = useState<string | null>(null);   // "<sentence>:<passage>"
   const [expanded, setExpanded] = useState<Set<number>>(new Set());   // sentences showing every chip
+  const chapterNumber = useChapterNumber();
   const uid = useId();
   const noteId = (kind: Exclude<Kind, "fact">) => `${uid}-note-${kind}`;
   const byN = new Map(result.passages.map((p) => [p.n, p]));
@@ -92,7 +94,7 @@ export function Prose({ result, prose: given, showMissing = true, labels = true,
             const quote = s.claims.map((k) => result.claims[k - 1]).find((c) => c && c.passage === n)?.quote ?? "";
             return (
               <blockquote key={`${i}:${n}`} className="passage">
-                <span className="src">{`${p.book_title ?? p.book_id} · chapter ${p.chapter_seq} · ${p.chunk_id}`}</span>
+                <span className="src">{`${EXPLORE.passageSource(p.book_title ?? p.book_id, chapterNumber(p.book_id, p.chapter_seq))} · ${p.chunk_id}`}</span>
                 <OpenInReader bookId={p.book_id} seq={p.chapter_seq} chunkId={p.chunk_id} quote={quote} />
                 {highlightQuote(p.text, quote).map((x, j) => x.mark ? <mark key={j}>{x.text}</mark> : <span key={j}>{x.text}</span>)}
               </blockquote>
