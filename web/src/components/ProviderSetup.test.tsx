@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ONBOARD, PROVIDERS } from "../messages";
-import { KeyOnboarding } from "./KeyOnboarding";
+import { ProviderSetup } from "./ProviderSetup";
 import { typeInto } from "../testUtils";
 
 const GEMINI_KEY = "AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123";
@@ -38,7 +38,7 @@ async function paste(name: string, key: string) {
 }
 
 test("step 1: three provider cards in a radio group, each with its pitch; Gemini is free to start", () => {
-  render(<KeyOnboarding reason="missing" onDone={() => {}} />);
+  render(<ProviderSetup reason="missing" onDone={() => {}} />);
   expect(screen.getByRole("heading", { name: PROVIDERS.connectTitle })).toBeInTheDocument();
   expect(screen.getByText(ONBOARD.stepOf(1, 2))).toBeInTheDocument();
   expect(screen.getByRole("radiogroup", { name: ONBOARD.providersLabel })).toBeInTheDocument();
@@ -53,7 +53,7 @@ test("step 1: three provider cards in a radio group, each with its pitch; Gemini
 });
 
 test("the arrow keys move the choice and Enter opens that provider's key step", async () => {
-  render(<KeyOnboarding reason="missing" onDone={() => {}} />);
+  render(<ProviderSetup reason="missing" onDone={() => {}} />);
   radio("Gemini").focus();
   await userEvent.keyboard("{ArrowRight}");
   expect(radio("Claude")).toBeChecked();
@@ -68,7 +68,7 @@ test("the arrow keys move the choice and Enter opens that provider's key step", 
 });
 
 test("step 2: one hidden paste field with show/hide, the console link in a new tab, and a way back", async () => {
-  render(<KeyOnboarding reason="missing" onDone={() => {}} />);
+  render(<ProviderSetup reason="missing" onDone={() => {}} />);
   await choose("Claude");
   const field = screen.getByLabelText(PROVIDERS.fieldLabel("Claude"));
   expect(field).toHaveAttribute("type", "password");
@@ -90,13 +90,13 @@ test("step 2: one hidden paste field with show/hide, the console link in a new t
 
 test.each([["Gemini", "https://aistudio.google.com/app/apikey"], ["OpenAI", "https://platform.openai.com/api-keys"]])(
   "%s's key step links to its own console", async (name, url) => {
-    render(<KeyOnboarding reason="missing" onDone={() => {}} />);
+    render(<ProviderSetup reason="missing" onDone={() => {}} />);
     await choose(name);
     expect(screen.getByRole("link", { name: /Get a key at/ })).toHaveAttribute("href", url);
   });
 
 test("prices and the tokens explanation stay behind See prices", async () => {
-  render(<KeyOnboarding reason="missing" onDone={() => {}} />);
+  render(<ProviderSetup reason="missing" onDone={() => {}} />);
   await choose("Claude");
   const opus = screen.getByText("Claude Opus 5.5");
   expect(opus).not.toBeVisible();
@@ -114,7 +114,7 @@ test("a Claude key that checks out shows the model picker with Sonnet 5.5 chosen
   const calls = serve({ status: 200, body: { present: true, last4: "AAAA", check: "ok", models, active: "anthropic" } },
     providersBody("anthropic", "claude-sonnet-5-5", models));
   const done = vi.fn();
-  render(<KeyOnboarding reason="missing" onDone={done} />);
+  render(<ProviderSetup reason="missing" onDone={done} />);
   await choose("Claude");
   await paste("Claude", CLAUDE_KEY);
   expect(calls[0]).toEqual({ url: "/api/me/key", method: "PUT", body: JSON.stringify({ provider: "anthropic", key: CLAUDE_KEY }) });
@@ -134,7 +134,7 @@ test("a Gemini key that checks out offers the paid-plan switch, then Start readi
   const calls = serve({ status: 200, body: { present: true, last4: "e123", check: "ok", last_error: null } },
     providersBody("gemini", null, [], { paid_tier: false }));
   const done = vi.fn();
-  render(<KeyOnboarding reason="missing" onDone={done} />);
+  render(<ProviderSetup reason="missing" onDone={done} />);
   await choose("Gemini");
   await paste("Gemini", GEMINI_KEY);
   expect(calls[0]).toEqual({ url: "/api/me/key", method: "PUT", body: JSON.stringify({ provider: "gemini", key: GEMINI_KEY }) });
@@ -151,7 +151,7 @@ test.each([["key_invalid", PROVIDERS.errors.key_invalid], ["key_format", PROVIDE
   ["rate_limited", PROVIDERS.errors.rate_limited]])("%s shows a friendly message and stays", async (code, text) => {
   serve({ status: code === "rate_limited" ? 429 : 400, body: { error: { code, message: "server words" } } });
   const done = vi.fn();
-  render(<KeyOnboarding reason="missing" onDone={done} />);
+  render(<ProviderSetup reason="missing" onDone={done} />);
   await choose("OpenAI");
   await paste("OpenAI", "sk-proj-FAKEfakeFAKEfakeFAKEfakeFAKE");
   expect(await screen.findByRole("alert")).toHaveTextContent(text);
@@ -166,7 +166,7 @@ test("a key saved without a check shows the warning before going on", async () =
   serve({ status: 200, body: { present: true, last4: "e123", check: "unavailable", warning: "Saved, but not confirmed.", last_error: "unchecked" } },
     providersBody("gemini", null, []));
   const done = vi.fn();
-  render(<KeyOnboarding reason="missing" onDone={done} />);
+  render(<ProviderSetup reason="missing" onDone={done} />);
   await choose("Gemini");
   await paste("Gemini", GEMINI_KEY);
   expect(await screen.findByRole("status")).toHaveTextContent("Saved, but not confirmed.");
@@ -179,14 +179,14 @@ test("the replace variant says why and starts on the provider that refused the k
   serve({ status: 200, body: {} }, { active: "anthropic", daily_token_cap: null, providers: [
     { provider: "anthropic", connected: true, active: true, last4: "AAAA", added_at: null, last_ok_at: null,
       last_error: "rejected", model: "claude-sonnet-5-5", fast_model: null, models: [] }] });
-  render(<KeyOnboarding reason="invalid" onDone={() => {}} />);
+  render(<ProviderSetup reason="invalid" onDone={() => {}} />);
   expect(screen.getByRole("heading", { name: PROVIDERS.replaceTitle })).toBeInTheDocument();
   expect(screen.getByRole("alert")).toHaveTextContent(PROVIDERS.rejected);
   await waitFor(() => expect(radio("Claude")).toBeChecked());
 });
 
 test("Gemini's key step has the collapsed guide and hints at a value that isn't a Gemini key; Claude's has neither", async () => {
-  render(<KeyOnboarding reason="missing" onDone={() => {}} />);
+  render(<ProviderSetup reason="missing" onDone={() => {}} />);
   await choose("Gemini");
   const { GEMINI_GUIDE } = await import("../messages");
   expect(screen.getByText(GEMINI_GUIDE.toggle).closest("details")).not.toHaveAttribute("open");

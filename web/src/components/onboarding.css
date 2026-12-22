@@ -1,8 +1,7 @@
-/* The key onboarding screen (KeyOnboarding): a full page, centred, in the app's theme tokens so it follows light, dark
+/* Connecting a model (ProviderSetup, inside the set-up dialog): in the app's theme tokens so it follows light, dark
    and any theme chosen in the app. Classes are prefixed ob- because theme.css styles bare header, footer and .mark for
    the reading app. Its look follows the sign-in page (auth.css): the same field, button, alert and focus ring. */
 .ob{
-  --ob-night:#0B1117;
   --ob-border:color-mix(in srgb,var(--line) 55%,var(--muted));
   --ob-ring:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent);
   min-height:100%;display:flex;flex-direction:column;color:var(--ink);font:15px/1.55 var(--f-ui);
@@ -13,12 +12,6 @@
 .ob a{color:var(--accent)}
 .ob-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
-/* ---- the top bar: the mark on the left, the two steps on the right ---- */
-.ob-top{display:flex;align-items:center;gap:24px;padding:20px clamp(16px,4vw,48px)}
-.ob .ob-brand{display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;border-radius:8px}
-.ob-brand b{font:600 20px/1 var(--f-book);letter-spacing:.06em}
-.ob-logo{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--ob-night);
-  box-shadow:0 1px 2px rgb(0 0 0 / .12),0 0 0 1px var(--line)}
 .ob-steps{margin:0 0 0 auto;padding:0;list-style:none;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 .ob-step{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .ob-step + .ob-step::before{content:"";width:32px;height:1px;background:var(--ob-border);margin-right:2px}
@@ -28,12 +21,7 @@
 .ob-step.is-now .ob-step-dot{border-color:var(--accent);background:var(--accent);color:var(--panel)}
 .ob-step.is-done .ob-step-dot{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 
-/* ---- the column ---- */
-.ob-main{flex:1 0 auto;display:flex;justify-content:center;align-items:center;padding:24px 16px clamp(32px,8vh,96px)}
-.ob-col{width:100%;max-width:460px}
-.ob-col.is-wide{max-width:900px}
 .ob-form{display:flex;flex-direction:column;gap:22px}
-.ob-col.is-wide .ob-head{text-align:center;align-items:center}
 .ob-head{display:flex;flex-direction:column;gap:8px}
 .ob-eyebrow{margin:0;font:600 12px/1 var(--f-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
 .ob h1{margin:0;font:600 30px/1.2 var(--f-ui);letter-spacing:-.02em;color:var(--ink)}
@@ -145,10 +133,8 @@
 
 /* ---- phones: the cards stack and turn sideways ---- */
 @media (max-width:720px){
-  .ob-top{padding:14px 16px;gap:12px}
   .ob-step:not(.is-now) .ob-step-label{display:none}
   .ob-step + .ob-step::before{width:16px}
-  .ob-main{padding-top:28px}
   .ob h1{font-size:25px}
   .ob-cards{grid-template-columns:minmax(0,1fr);gap:10px}
   .ob-card{min-height:0;flex-direction:row;align-items:center;gap:14px;padding:16px}
@@ -158,7 +144,6 @@
   .ob-badge{order:2;position:absolute;top:-9px;right:14px}
   .ob-tick{order:3;margin-left:0}
   .ob-actions .ob-primary{width:100%}
-  .ob-main{align-items:flex-start}
   .ob-panel{padding:0;border:0;background:none;box-shadow:none}
   .ob-panel .ob-models{background:var(--panel)}
 }
@@ -166,3 +151,10 @@
   .ob *{transition:none!important}
   .ob .au-spin{animation-duration:1.6s}
 }
+
+/* Inside the dialog: no page of its own, the steps above, cards stacked when narrow. */
+.ob.ob-embed{min-height:0;background:none;gap:18px}
+.ob-embed .ob-steps{margin:0}
+.ob.ob-embed h1{font-size:22px}
+.ob.ob-embed .ob-foot{padding:0;font-size:12px}
+.dialog.flow{width:min(720px,100%);max-height:calc(100dvh - 32px);overflow:auto}

@@ -1,4 +1,4 @@
-import type { ClassicFetchState, ClassicFetching, ClassicsResults, ClassicsStatus, UploadError, UploadResult, NewPerson, PasswordLink, ServerProvider, ServerProviderId, SignedIn, AdminEvent, LocalModelState, LocalModelTest, SampleAdded, AdminReport, AdminUser, ApiError, TraceRecord, AskEvent, AuthProviders, KeySaved, KeyStatus, Me, ProcessEstimate, ProviderId, ProvidersState, UsageSummary, NewInvite, UsageToday, WaitlistEntry, Depth, Book, EdgeDetail, EntityCardData, KosyncBody, KosyncState,
+import type { ClassicFetchState, ClassicFetching, ClassicsResults, ClassicsStatus, UploadError, UploadResult, NewPerson, PasswordLink, ServerProvider, ServerProviderId, SignedIn, AdminEvent, LocalModelState, LocalModelTest, SampleAdded, AdminReport, AdminUser, ApiError, TraceRecord, AskEvent, AuthProviders, KeySaved, KeyStatus, Me, ProcessEstimate, Prefs, ProviderId, ProvidersState, UsageSummary, NewInvite, UsageToday, WaitlistEntry, Depth, Book, EdgeDetail, EntityCardData, KosyncBody, KosyncState,
   AskContext, BookChapters, SyncedPlace, BookDeleted, ChapterText, EntityIntro, EntityKind, EntityProfile, LibraryStatus, McpInfo, McpCheck, McpConnection, McpHosted, McpToken, McpTokenMade, ConsentInfo, DeviceSession, MoveResult, PassageText, PathResult, Quota, ReadingPositionBody, ReadingPositionData, Relations,
   SearchHit, SubgraphData, Timeline, World, WorldRef } from "./types";
 
@@ -74,7 +74,6 @@ export async function* streamAsk(question: string, signal: AbortSignal, world?: 
       buffer = parsed.rest;
       for (const e of parsed.events) {
         if (e.type === "answer" || e.type === "error" || e.type === "stopped") finished = true;
-        if (e.type === "error") reportKeyProblem(e.error.code);
         yield e;
       }
     }
@@ -163,6 +162,11 @@ async function sendJson<T>(method: string, path: string, body?: object, strict =
 
 export const api = {
   books: () => getJson<LibraryStatus>("/api/books"),
+  // What adding a book does (auto-process), and whether there is a model to process and ask with.
+  prefs: () => getJson<Prefs>("/api/prefs", true),
+  setAutoProcess: (on: boolean) => sendJson<Prefs>("PUT", "/api/prefs", { auto_process: on }, true),
+  // The requests and time processing a book should take, before it is started.
+  estimate: (bookId: string) => getJson<ProcessEstimate>(`/api/books/${encodeURIComponent(bookId)}/estimate`, true),
   continueBook: postContinue,
   // The reader's shelf: every book, those not started marked (they stay out of answers and the graph).
   library: (world?: string) => getJson<{ books: Book[]; note: string | null }>(withWorld("/api/library?unread=true", world)),
@@ -284,7 +288,6 @@ export const keyApi = {
   // "I'm on a paid Gemini plan": on the user's Gemini key; never switches the active provider.
   setGeminiPaid: (paid: boolean) => sendJson<ProvidersState>("PUT", "/api/me/provider", { gemini_paid: paid }, true),
   setTokenCap: (cap: number | null) => sendJson<UsageSummary>("PUT", "/api/me/token-cap", { cap }, true),
-  estimate: (bookId: string) => getJson<ProcessEstimate>(`/api/books/${encodeURIComponent(bookId)}/estimate`, true),
 };
 
 // Reading progress sync from KOReader (lore/web/kosync.py): the sync server's settings (never the password back),

@@ -3,12 +3,18 @@ import { api, isError } from "./api";
 import { LIBRARY, PROCESSING } from "./messages";
 import type { LibraryBook, LibraryStatus, ProcessingBook, World } from "./types";
 import { ALL_WORLDS } from "./worlds";
+import { isUnstarted } from "./offer";
 
 // The Library's book status (GET /api/books), shared: the Library publishes every poll it makes, so the ask box's
 // "still being processed" note follows it without polling of its own. `useBookStatus` reads it once on mount and
 // whenever `refreshKey` changes (an answer finished, the library changed), and then takes whatever is published.
 let latest: LibraryStatus | null = null;
 const listeners = new Set<(s: LibraryStatus) => void>();
+
+export function subscribeBookStatus(listener: (s: LibraryStatus) => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 export function publishBookStatus(status: LibraryStatus): void {
   latest = status;
@@ -17,10 +23,7 @@ export function publishBookStatus(status: LibraryStatus): void {
 
 export function useBookStatus(refreshKey: string | number = 0): LibraryStatus | null {
   const [status, setStatus] = useState<LibraryStatus | null>(latest);
-  useEffect(() => {
-    listeners.add(setStatus);
-    return () => { listeners.delete(setStatus); };
-  }, []);
+  useEffect(() => subscribeBookStatus(setStatus), []);
   useEffect(() => {
     let live = true;
     // A hint only: a failed read (or an older server) just shows no note.
@@ -35,12 +38,14 @@ export function useBookStatus(refreshKey: string | number = 0): LibraryStatus | 
 // Only for tests: forget what was published.
 export function resetBookStatus(): void { latest = null; }
 
-/** The books in `world` (a world id, or "all") that can't be searched yet: not processed to the graph. */
+/** The books in `world` (a world id, or "all") still being set up, so not searched yet. One never started is offered
+ *  set-up instead (components/ProcessOffer). */
 export function unprocessedBooks(status: LibraryStatus | null, world: string, worlds: World[] | null): LibraryBook[] {
   if (!status) return [];
   const inWorld = world === ALL_WORLDS ? null
     : new Set((worlds ?? []).find((w) => String(w.id) === world)?.books.map((b) => b.id) ?? []);
-  return status.books.filter((b) => b.status !== "graphed" && b.job?.state !== "done" && (inWorld === null || inWorld.has(b.id)));
+  return status.books.filter((b) => b.status !== "graphed" && b.job?.state !== "done" && !isUnstarted(b)
+    && (inWorld === null || inWorld.has(b.id)));
 }
 
 const clock = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });

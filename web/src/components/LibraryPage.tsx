@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, isError } from "../api";
+import { useCallback, useMemo, useState } from "react";
 import { openAddBook } from "../addBook";
 import { facets, filterEntries, isFiltered, activeFilters, clearFilters, sortEntries, SORTS, type SortKey } from "../libraryFilters";
 import { loadLayout, saveLayout, type Layout } from "../libraryPrefs";
@@ -9,6 +8,7 @@ import { useNarrow } from "../narrow";
 import type { LibraryBook, LibraryStatus } from "../types";
 import { useLibrary, type BulkResult } from "../useLibrary";
 import { BookItem } from "./BookItem";
+import { EmptyShelf, SampleButton } from "./Shelf";
 import { DeleteDialog } from "./DeleteDialog";
 import { Icon } from "./icons";
 import { LibraryFilters } from "./LibraryFilters";
@@ -63,13 +63,8 @@ export function LibraryPage({ showInternals, onChange, onRead, onAsk, onGraph }:
   const [deleting, setDeleting] = useState<string[] | null>(null);
   const [sheet, setSheet] = useState(false);
   const [outcome, setOutcome] = useState<{ done: string; result: BulkResult } | null>(null);
-  const [classics, setClassics] = useState(false);
-  useEffect(() => {
-    let live = true;
-    // A failed read only leaves the free-classics entry out.
-    void Promise.resolve().then(() => api.classics()).then((r) => { if (live && r && !isError(r) && r.enabled) setClassics(true); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
+  // The sample arrived: everything refetches, here and in the rest of the app.
+  const added = () => { void lib.reload(); onChange?.(); };
   const chooseLayout = (l: Layout) => { setLayout(l); saveLayout(l); };
 
   const fac = useMemo(() => facets(lib.entries), [lib.entries]);
@@ -98,25 +93,7 @@ export function LibraryPage({ showInternals, onChange, onRead, onAsk, onGraph }:
   if (!lib.data) {
     main = lib.failed ? <p className="hint" role="alert">{LIBRARY.unreachable}</p> : <p className="hint">{LIBPAGE.loading}</p>;
   } else if (!total) {
-    main = (
-      <div className="shelf-empty">
-        <h2>{LIBPAGE.emptyTitle}</h2>
-        <p>{LIBPAGE.emptyLead}</p>
-        <div className="row-start">
-          <button className="tbtn primary" type="button" onClick={() => openAddBook()}>{LIBPAGE.add}</button>
-          {classics && <button className="tbtn" type="button" onClick={() => openAddBook("classics")}>{LIBPAGE.emptyFreeButton}</button>}
-        </div>
-        {classics && <p className="hint">{LIBPAGE.emptyFree}</p>}
-        {lib.data.sample && (
-          <div className="lib-sample">
-            <p className="hint">{LIBRARY.sampleLead}</p>
-            <button className="tbtn" type="button" disabled={lib.addingSample} onClick={() => void lib.addSample()}>
-              {lib.addingSample ? LIBRARY.addingSample : LIBRARY.addSample}</button>
-            {lib.sampleError && <p className="hint" role="alert">{lib.sampleError}</p>}
-          </div>
-        )}
-      </div>
-    );
+    main = <EmptyShelf sample={lib.data.sample} onSampleAdded={added} />;
   } else if (!visible.length) {
     main = (
       <div className="shelf-empty">
@@ -179,6 +156,7 @@ export function LibraryPage({ showInternals, onChange, onRead, onAsk, onGraph }:
           )}
           {outcome && <Outcome done={outcome.done} result={outcome.result} books={lib.books} onDismiss={() => setOutcome(null)} />}
           {main}
+          {total > 0 && lib.data?.sample && <SampleButton onAdded={added} />}
           {lib.data && <p className="hint lib-foot">{footer(lib.data, showInternals)}</p>}
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { freeTierLine } from "../freeTier";
+import { ProcessOffer } from "./ProcessOffer";
 import { LIBRARY, PROVIDERS } from "../messages";
 import type { LibraryBook, StepPlan } from "../types";
 
@@ -58,7 +59,8 @@ export function BookStatus({ book, now, busy, onGo }: { book: LibraryBook; now: 
   } else if (job?.state === "done" || (!job && book.status === "graphed")) {
     body = <span className="lib-state">{LIBRARY.ready}</span>;
   } else {
-    body = (<><span className="lib-state">{LIBRARY.unprocessed}</span>{btn(LIBRARY.process)}</>);
+    body = (<><span className="lib-state">{LIBRARY.unprocessed}</span>
+      <ProcessOffer context="library" book={{ id: book.id, title: book.title }} busy={busy} /></>);
   }
   return (
     <>

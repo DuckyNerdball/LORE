@@ -32,6 +32,7 @@ const item = (id: string, question: string, world: string) => ({ id, question, a
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem("lore.mode", "explore");
   localStorage.setItem("lore-history-v1", JSON.stringify([item("h1", "Who is Yan?", "2"), item("h2", "Where is the marsh?", "1")]));
   localStorage.setItem("lore-world-v1", "1");
 });

@@ -482,10 +482,7 @@ ul.processing-note{padding-left:18px}
 /* The one-time offer to import the chats saved in this browser (release step 4). */
 /* A floating notice: it must take no row of the .app grid (top bar, panes), or the panes collapse. */
 .import-offer{position:fixed;right:24px;bottom:24px;z-index:35;max-width:min(460px,calc(100vw - 32px));display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px rgb(0 0 0 / .18);font-size:13px}
-/* The sample book: a notice on arrival (floating, so it takes no row of the .app grid) and a tag in the Library. */
-.sample-notice{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:35;width:min(560px,calc(100vw - 32px));display:flex;flex-direction:column;gap:10px;padding:12px 16px;border:1px solid var(--accent);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px rgb(0 0 0 / .18);font-size:13px}
-.sample-notice p{margin:0;line-height:1.5}
-.sample-notice-actions{display:flex;gap:8px;justify-content:flex-end}
+/* The sample book's tag in the Library. */
 .sample-tag{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:600;vertical-align:middle}
 /* KOReader progress sync: a book's link status (Library rows, Settings → Reading). */
 .tag[class*="kosync-"]{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;vertical-align:middle;background:var(--accent-soft);color:var(--accent)}

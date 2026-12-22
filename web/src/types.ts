@@ -155,7 +155,7 @@ export interface LibraryBook { id: string; title: string; author: string | null;
   world: string | null; series: string | null; series_index: number | null; job: BookJob | null; processing?: boolean;
   // When the book was added (UTC, "YYYY-MM-DD HH:MM:SS"); absent from an older server.
   added_at?: string | null;
-  // The sample book LORE gave a new account (multi mode); tagged in the Library.
+  // The sample book; tagged in the Library.
   is_sample?: boolean;
   // A free classic: its source link (Project Gutenberg).
   gutenberg?: GutenbergRef | null;
@@ -168,7 +168,7 @@ export interface GeminiUse { used_today: number; limit: number; answer_reserve: 
 // paid Gemini plan, with today's tokens, an estimated cost (where a price is known) and the cap (multi mode only).
 export type LibraryUsage = { mode: "free"; provider: "gemini" }
   | { mode: "metered"; provider: ProviderId; tokens_today: number | null; cost_usd: number | null; daily_token_cap: number | null };
-// `sample`: the library is empty and the server has the sample book to offer (POST /api/library/sample).
+// `sample`: the server has the sample book and the library doesn't hold it (POST /api/library/sample).
 export interface LibraryStatus { books: LibraryBook[]; gemini: GeminiUse; usage?: LibraryUsage; sample?: boolean }
 export interface SampleAdded { added: true; book: { id: string; title: string; world: string | null } }
 
@@ -231,7 +231,12 @@ export interface UsageSummary { day: string; month: string; today: TokenTotals; 
   daily_token_cap: number | null; cap_reached: boolean; requests_limit: number }
 // GET /api/books/{id}/estimate: a rough estimate (is_estimate) of what processing a book costs on a paid provider.
 export interface ProcessEstimate { provider: ProviderId; model: string | null; chunks: number; input_tokens: number;
-  output_tokens: number; estimated_cost_usd: number | null; needs_confirm: boolean; is_estimate: true }
+  output_tokens: number; estimated_cost_usd: number | null; needs_confirm: boolean; is_estimate: true;
+  // From GET /api/books/{id}/estimate: the model requests and seconds it should take; "free": Gemini's free tier, which
+  // makes `per_day` requests a day; "local": a model of the reader's own.
+  requests?: number; seconds?: number; per_day?: number | null; mode?: "free" | "local" | "paid" }
+// GET /api/prefs. `asked`: the reader has chosen whether added books are processed by themselves.
+export interface Prefs { provider: "ready" | "missing" | "invalid"; auto_process: boolean; asked: boolean }
 export interface UsageToday { day: string; requests: number; limit: number; models: Record<string, number>;
   provider?: ProviderId; tokens?: UsageSummary; gemini_paid?: boolean }
 export interface NewInvite { code: string; link: string; expires_at: string }
@@ -290,7 +295,9 @@ export type UploadProcessing =
   | { state: "needs_confirm"; estimate: ProcessEstimate };
 // `gutenberg`: a free classic (POST /api/classics/add): its number and its page on gutenberg.org.
 export interface GutenbergRef { id: number; url: string }
-export interface UploadResult { book_id: string; title: string; world: WorldRef | null; filename: string; processing: UploadProcessing;
+export interface UploadResult { book_id: string; title: string; world: WorldRef | null; filename: string; processing: UploadProcessing | false;
+  // Why nothing was started: the reader hasn't asked for added books to be processed, or has no provider.
+  reason?: "not_requested" | "no_key";
   gutenberg?: GutenbergRef }
 // The free classics catalogue (GET /api/classics, /api/classics/search).
 export type ClassicsState = "ready" | "preparing" | "unavailable";

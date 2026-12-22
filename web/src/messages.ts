@@ -234,22 +234,17 @@ export const LIBRARY = {
   finishToday: (time: string) => `around ${time} (your time)`,
   finishInDays: (days: number) => `in about ${days} days`,
   roughGuess: " (a rough guess)",
-  // An empty library on a server that has the sample book: one click adds it, already processed.
-  sampleLead: "Not sure where to start? Add a sample book, ready to explore and ask about.",
-  addSample: "Add the sample book", addingSample: "Adding\u2026",
+  // A server with the sample book: one click adds it, already processed, in a world of its own.
+  sampleLead: "Not sure where to start? Try a sample book, already set up to explore.",
+  addSample: "Try the sample book", addingSample: "Adding\u2026",
   sampleFailed: "Couldn't add the sample book.",
-  // The book a new account starts with, tagged in the Library so it is clear LORE put it there.
+  // The sample book, tagged in the Library so it is clear whose it is.
   sampleTag: "Sample",
-  sampleTagHint: "A sample book LORE added for you to explore. Your own books sit alongside it.",
+  sampleTagHint: "A sample book to explore LORE with. Your own books sit alongside it.",
+  chipKey: "Paused: check your AI key",
   // A free classic's origin, linked to its page on gutenberg.org.
   gutenbergSource: "Source: Project Gutenberg",
   gutenbergSourceLabel: (title: string) => `\u201c${title}\u201d on Project Gutenberg (opens in a new tab)`,
-  // Shown on arrival while the library holds the sample book, until dismissed.
-  sampleNotice: (title: string) => `We've added ${title} to your library so you can explore LORE right away: ask it a question or click around the graph.`,
-  sampleNoticeAdd: "Add your own books any time with + Add book.",
-  sampleNoticeLabel: "The sample book",
-  sampleNoticeAddButton: "Add a book",
-  sampleNoticeDismiss: "Got it",
   continue: "Continue", retry: "Retry", process: "Process",
   action: (verb: string, title: string) => `${verb} ${title}`,
   pausedDefault: "Paused until the daily allowance resets.",
@@ -436,6 +431,7 @@ export const UPLOAD = {
   intro: "LORE splits the book into passages, then extracts characters, places and relationships.",
   started: "Processing started",
   waitingTitle: "Book added",
+  readNow: "Read it now",
   next: {
     processing: "LORE is reading the book now. Its progress shows in the Library.",
     queued: "The book is in the queue and starts shortly. Its progress shows in the Library.",
@@ -493,11 +489,12 @@ const UPLOAD_ERRORS: Record<string, string> = {
   too_complex: "That book is too large or complex to read safely. Try a different copy.",
   too_many_pages: "That PDF has too many pages to process.",
   too_many_books: "Your library is full. Remove a book before adding another.",
+  too_many_books_no_key: "Your library is full. Add an AI key in Settings to hold more books, or self-host LORE.",
+  library_full: "Your library's storage is full. Remove a book before adding another, or self-host LORE.",
   daily_limit: "You've added as many books as you can today. Try again tomorrow.",
   rate_limited: "Too many uploads in a short time. Wait an hour and try again.",
   already_added: "That book is already in your library.",
   busy: "Another upload is still in progress. Wait for it to finish.",
-  key_required: "Connect your AI provider before adding books.",
   key_invalid: "Your AI provider refused your API key. Replace it to carry on.",
   bad_upload: "The upload didn't arrive whole. Try again.",
   unknown_world: "That world no longer exists. Choose another.",
@@ -1087,6 +1084,9 @@ export const SETTINGS = {
   positionOpen: "Open your progress",
   steps: "Show how this was found",
   stepsHint: "Open the steps panel under each answer by default.",
+  booksHeading: "Books",
+  autoProcess: "Process new books automatically",
+  autoProcessHint: "When off, an added book is ready to read, and you set it up when you want to ask about it.",
   depth: "Default answer depth",
   depthHint: "The same choice as Deep dive under the question box.",
   depthOptions: { auto: "Auto", deep: "Deep on", focused: "Deep off" } as Record<string, string>,
@@ -1637,7 +1637,7 @@ export const SCOPE = {
   open: "World, books and spoiler limit", dialog: "World, books and spoiler limit", worldHeading: "World", booksHeading: "Books shown",
   books: (n: number) => (n === 1 ? "1 book" : `${n} books`),
   booksOf: (shown: number, total: number) => (shown === total ? (total === 1 ? "1 book" : `${total} books`) : `${shown} of ${total} books`),
-  noBooks: "No books", noBooksShown: "No books shown",
+  noBooks: "No books", noneSetUp: "Nothing set up yet", noBooksShown: "No books shown",
   limitOff: "Spoiler limit off", limitOffShort: "No limit",
   worldsLimited: (k: number) => `limits on in ${k} ${k === 1 ? "world" : "worlds"}`, limitsOn: "limits on",
   filter: "Filter books", filterNone: (q: string) => `No book matches \u201c${q}\u201d.`,
@@ -1680,4 +1680,53 @@ export const READER = {
   openCitation: "Open in Read \u203a", openCitationLabel: "Open this passage in the book",
   positionPrompt: (n: number) => `You\u2019re reading chapter ${n} \u2014 move your spoiler limit here?`,
   positionMove: "Move it here", positionKeep: "Not now", positionMoved: "Spoiler limit moved.",
+};
+
+// Setting a book up: the one offer to process it (ProcessOffer, wherever a feature needs a processed book), the dialog
+// that does it (provider, estimate, start), and the note when it is ready.
+export const OFFER = {
+  read: "Ask questions about this book and see who's who, never past your page.",
+  explore: "See who's who and how they're connected, never past your page.",
+  exploreTitle: "Set up a book to see its graph",
+  chat: (title: string) => `To answer about \u201c${title}\u201d, LORE reads it once with an AI model.`,
+  select: "To answer about this passage, LORE reads the book once with an AI model.",
+  // A book that is already set up (the sample): only asking needs the reader's own key.
+  askNeedsKey: "This book is already set up. Asking about it uses your own AI key.",
+  askAnyNeedsKey: "Asking uses an AI model under your own key.",
+  setUp: "Set it up",
+  addKey: "Add your key",
+  process: "Process",
+  notNow: "Not now",
+  never: "Don't suggest for this book",
+  label: "Set up this book",
+  exampleGraph: "An example of the graph LORE draws: characters and places, joined by how they're connected",
+  exampleNames: ["Alice", "Rabbit", "Queen", "Garden", "Hatter"],
+  // The dialog.
+  title: "Set up this book",
+  providerTitle: "Connect an AI model",
+  localLead: "Choose a model below (one running on your computer, or set GEMINI_API_KEY and restart lore ui), then continue.",
+  localContinue: "Continue",
+  localMissing: "There is no model to use yet.",
+  checking: "Checking\u2026",
+  free: (requests: number, time: string, perDay: number) =>
+    `About ${requests.toLocaleString("en")} requests: roughly ${time} on Gemini's free tier (${perDay.toLocaleString("en")} a day). `
+    + "Big books may continue tomorrow; LORE resumes by itself.",
+  local: (time: string) => `Roughly ${time} on your model.`,
+  paid: (requests: number, time: string, usd: number | null) =>
+    `About ${requests.toLocaleString("en")} requests, roughly ${time}`
+    + `${usd != null ? `, about $${usd.toFixed(2)}` : ""}, billed to your own account. This is an estimate.`,
+  estimateFailed: "Couldn't estimate this book. You can still start it.",
+  future: "Also process books you add from now on",
+  start: "Start",
+  starting: "Starting\u2026",
+  cancel: "Cancel",
+  // While it runs, under the reader's bar.
+  chip: (stage: string, percent: number | null) => `Setting up: ${stage}${percent != null ? ` ${percent}%` : ""}`,
+  chipQueued: "Setting up: waiting to start",
+  chipPaused: "Setting up is paused; it carries on by itself or from the Library.",
+  chipFailed: "Setting up failed. See the Library.",
+  fixKey: "Check key",
+  ready: (title: string) => `Ready: ask about ${title}`,
+  readyAsk: "Ask",
+  readyDismiss: "Dismiss",
 };

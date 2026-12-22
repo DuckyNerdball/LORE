@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { isError, keyApi, reportKeyProblem } from "../api";
+import { isError, keyApi } from "../api";
 import { PROVIDERS, SELFHOST } from "../messages";
 import type { KeySaved, ProviderId, ProviderInfo, ProvidersState } from "../types";
 import { GeminiKeyGuide, GeminiKeyHint } from "./GeminiKeyGuide";
@@ -189,9 +189,7 @@ function ConnectedProvider({ info, state, onChange }:
     if (isError(r)) return;
     setMode("view");
     const state = await keyApi.providers();
-    if (isError(state)) { onChange(); return; }
-    onChange(state);
-    if (!state.providers.some((p) => p.connected)) reportKeyProblem("key_required");
+    onChange(isError(state) ? undefined : state);
   };
   return (
     <div className="provider-row">

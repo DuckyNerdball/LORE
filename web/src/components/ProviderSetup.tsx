@@ -4,16 +4,16 @@ import { authApi, isError, keyApi } from "../api";
 import { AUTH, ONBOARD, PROVIDERS, SELFHOST } from "../messages";
 import { isSelfhost } from "../routing";
 import { AlertIcon, CheckIcon, Spinner } from "../pages/authIcons";
-import { Logo } from "../pages/Logo";
 import type { KeySaved, ProviderId, ProvidersState } from "../types";
 import { GeminiKeyGuide, GeminiKeyHint } from "./GeminiKeyGuide";
 import { checkKey, ClaudePrices, GeminiPaidSwitch, ModelPicker, PROVIDER_IDS } from "./ProviderSettings";
 
-// Shown inside /app, in place of the reading app, while the signed-in user has no working key: on first sign-in
-// (`missing`), or after their provider refused the saved one (`invalid`). Two steps: choose one provider, then paste
-// its key. The key check, model picker and Gemini paid-plan switch are the same pieces the Settings popup uses;
-// Settings stays the place for managing several providers.
-export function KeyOnboarding({ reason, onDone }: { reason: "missing" | "invalid"; onDone: () => void }) {
+// Connecting a model, inside the set-up dialog (ProcessFlow), when the reader has no working key: none yet
+// (`missing`), or their provider refused the saved one (`invalid`). Two steps: choose one provider, then paste its key.
+// The key check, model picker and Gemini paid-plan switch are the same pieces the Settings popup uses; Settings stays
+// the place for managing several providers.
+export function ProviderSetup({ reason, onDone, doneLabel = PROVIDERS.startReading }:
+  { reason: "missing" | "invalid"; onDone: () => void; doneLabel?: string }) {
   const [step, setStep] = useState<1 | 2>(1);
   const [provider, setProvider] = useState<ProviderId>("gemini");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -31,29 +31,22 @@ export function KeyOnboarding({ reason, onDone }: { reason: "missing" | "invalid
   }, [reason]);
   const go = (next: 1 | 2) => { moved.current = true; setStep(next); };
   return (
-    <div className="ob">
-      <header className="ob-top">
-        <a className="ob-brand" href="/" aria-label={AUTH.homeLabel}><span className="ob-logo"><Logo size={22} /></span><b>{AUTH.brand}</b></a>
-        <ol className="ob-steps" aria-label={ONBOARD.progressLabel}>
-          {ONBOARD.steps.map((label, i) => {
-            const n = i + 1;
-            const state = n < step ? " is-done" : n === step ? " is-now" : "";
-            return (
-              <li key={label} className={`ob-step${state}`} aria-current={n === step ? "step" : undefined}>
-                <span className="ob-step-dot" aria-hidden="true">{n < step ? "✓" : n}</span><span className="ob-step-label">{label}</span>
-              </li>
-            );
-          })}
-        </ol>
-      </header>
-      <main className="ob-main">
-        <div className={`ob-col${step === 1 ? " is-wide" : ""}`}>
-          {isSelfhost() && <SelfhostHint />}
-          {step === 1
-            ? <ChooseStep reason={reason} provider={provider} onPick={setProvider} onNext={() => go(2)} heading={heading} />
-            : <KeyStep provider={provider} onBack={() => go(1)} onDone={onDone} heading={heading} />}
-        </div>
-      </main>
+    <div className="ob ob-embed">
+      <ol className="ob-steps" aria-label={ONBOARD.progressLabel}>
+        {ONBOARD.steps.map((label, i) => {
+          const n = i + 1;
+          const state = n < step ? " is-done" : n === step ? " is-now" : "";
+          return (
+            <li key={label} className={`ob-step${state}`} aria-current={n === step ? "step" : undefined}>
+              <span className="ob-step-dot" aria-hidden="true">{n < step ? "✓" : n}</span><span className="ob-step-label">{label}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {isSelfhost() && <SelfhostHint />}
+      {step === 1
+        ? <ChooseStep reason={reason} provider={provider} onPick={setProvider} onNext={() => go(2)} heading={heading} />
+        : <KeyStep provider={provider} onBack={() => go(1)} onDone={onDone} doneLabel={doneLabel} heading={heading} />}
       <footer className="ob-foot">
         <p>{ONBOARD.footer}</p>
         {!isSelfhost() && <p className="ob-foot-links"><a href="/privacy">{AUTH.privacy}</a><a href="/terms">{AUTH.terms}</a></p>}
@@ -159,8 +152,8 @@ function Prices({ provider }: { provider: ProviderId }) {
 
 // Step 2: the chosen provider's key. Once the server accepts it: the model picker (Claude, OpenAI) or the paid-plan
 // switch (Gemini), then Start reading.
-function KeyStep({ provider, onBack, onDone, heading }: { provider: ProviderId; onBack: () => void; onDone: () => void;
-  heading: RefObject<HTMLHeadingElement> }) {
+function KeyStep({ provider, onBack, onDone, doneLabel, heading }: { provider: ProviderId; onBack: () => void; onDone: () => void;
+  doneLabel: string; heading: RefObject<HTMLHeadingElement> }) {
   const [key, setKey] = useState("");
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -207,7 +200,7 @@ function KeyStep({ provider, onBack, onDone, heading }: { provider: ProviderId; 
         {info && provider === "gemini" && (
           <div className="ob-models"><GeminiPaidSwitch paid={!!info.paid_tier} hint={!!state?.gemini_paid_hint} onChange={changed} /></div>
         )}
-        <button className="ob-primary" type="button" onClick={onDone}>{PROVIDERS.startReading}</button>
+        <button className="ob-primary" type="button" onClick={onDone}>{doneLabel}</button>
       </>) : (
         <form className="ob-form ob-key" onSubmit={submit}>
           <div className="ob-field">

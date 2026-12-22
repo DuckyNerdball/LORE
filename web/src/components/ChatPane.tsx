@@ -16,6 +16,8 @@ import { Icon } from "./icons";
 import { Sections } from "./Sections";
 import { ShortAnswer } from "./ShortAnswer";
 import { StepList } from "./StepList";
+import { ProcessOffer } from "./ProcessOffer";
+import type { OfferBook } from "../offer";
 import { Snip } from "./Snip";
 import { Alternate } from "./Alternate";
 import { exampleQuestions } from "../examples";
@@ -41,10 +43,12 @@ type Hover = (chunks: string[]) => void;
 // `onSection`: the latest answer's section being read (a deep answer), for the graph. `limited`: the reading progress
 // holds something back, so the ask box offers "Show spoilers for this question". `pending`: books in scope still being
 // processed, for the ask box's note.
-export function ChatPane({ attached = null, onDetach, onClose, ask, limited = false, showInternals, resetsAt, onHoverChunks, overview, onSection, pending, history }:
+export function ChatPane({ attached = null, onDetach, onClose, ask, limited = false, showInternals, resetsAt, onHoverChunks, overview, onSection, pending, history, offer = null }:
   { history?: HistoryProps; attached?: ReadSelection | null; onDetach?: () => void; onClose?: () => void;
     ask: Pick<AskApi, "state" | "run" | "ask" | "retry" | "busy" | "depth" | "setDepth"> & Partial<Pick<AskApi, "thread" | "clear" | "stopAnswer" | "finishing">>;
     limited?: boolean; pending?: LibraryBook[];
+    // The book an answer can't be had about yet: not set up, or (`processed`) asking it needs the reader's key.
+    offer?: OfferBook | null;
     showInternals: boolean; resetsAt?: string; onHoverChunks: Hover; overview?: SubgraphData | null; onSection?: (index: number | null) => void }) {
   const { state } = ask;
   const thread = ask.thread ?? [];
@@ -86,9 +90,9 @@ export function ChatPane({ attached = null, onDetach, onClose, ask, limited = fa
             <div className="q">{state.question}</div>
             {state.standalone && <Understood text={state.standalone} />}
             <div className="a">
-              <StepList state={state} />
+              {!offersInstead(state, offer) && <StepList state={state} />}
               <AnswerBody state={state} run={ask.run} showInternals={showInternals} resetsAt={resetsAt} onHoverChunks={onHoverChunks} onRetry={ask.retry} onSection={onSection}
-                onAsk={(q) => ask.ask(q)} busy={ask.busy} />
+                onAsk={(q) => ask.ask(q)} busy={ask.busy} offer={offer} />
               <HowPanel state={state} showInternals={showInternals} />
             </div>
           </div>
@@ -172,11 +176,20 @@ const EarlierTurn = memo(function EarlierTurn({ entry, showInternals, onHoverChu
   );
 });
 
-// The answer itself: the error, the short answer, the sections, prose or claims, and the notes under them.
-function AnswerBody({ state, run, showInternals, resetsAt, onHoverChunks, onRetry, onSection, onAsk, busy }:
-  { state: AskState; run: number; showInternals: boolean; resetsAt?: string; onHoverChunks: Hover; onRetry?: () => void;
-    onSection?: (index: number | null) => void; onAsk?: (q: string) => void; busy?: boolean }) {
+// In the answer's place, the offer: when the server wants a key, or nothing in scope is set up to answer from.
+function offersInstead(state: AskState, offer: OfferBook | null | undefined) {
   const r = state.result;
+  if (state.error?.code === "key_required") return true;
+  return !!offer && !offer.processed && !!(state.error || (r && !r.claims.length && !r.ahead));
+}
+
+// The answer itself: the error, the short answer, the sections, prose or claims, and the notes under them.
+function AnswerBody({ state, run, showInternals, resetsAt, onHoverChunks, onRetry, onSection, onAsk, busy, offer }:
+  { state: AskState; run: number; showInternals: boolean; resetsAt?: string; onHoverChunks: Hover; onRetry?: () => void;
+    onSection?: (index: number | null) => void; onAsk?: (q: string) => void; busy?: boolean; offer?: OfferBook | null }) {
+  const r = state.result;
+  if (offersInstead(state, offer))
+    return <ProcessOffer context="chat" book={offer ?? null} />;
   const err = state.error ? errorMessage(state.error, { showInternals, resetsAt }) : null;
   const notFound = missingParts(r?.note);
   // A deep answer: once the answer has landed, the result says so (a deep question that fell back to the

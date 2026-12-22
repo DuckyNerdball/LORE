@@ -24,7 +24,8 @@ export const DEFAULT_TEXT: TextSettings = { size: 18, family: "serif", width: "m
 const get = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
 const set = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not saved */ } };
 
-export const loadMode = (): Mode => (get(MODE_KEY) === "read" ? "read" : "explore");
+/** The remembered mode; null when the reader never chose one. */
+export const loadMode = (): Mode | null => { const v = get(MODE_KEY); return v === "read" || v === "explore" ? v : null; };
 export const saveMode = (m: Mode) => set(MODE_KEY, m);
 
 /** The chat panel: the saved choice, else open on a wide screen and closed on a narrow one (where it is an overlay). */

@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); document.cookie = "lore_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT"; });
 
-const dialog = (extra = {}) => {
+const dialog = (extra: { onRead?: ReturnType<typeof vi.fn>; multi?: boolean } = {}) => {
   const props = { onClose: vi.fn(), onUploaded: vi.fn(), onOpenBook: vi.fn(), ...extra };
   render(<AddBookDialog open worlds={worlds} {...props} />);
   return props;
@@ -119,8 +119,27 @@ test("a queued, busy or waiting book says what happens next", async () => {
   expect(screen.getByText(UPLOAD.next.queued)).toBeInTheDocument();
 });
 
+test("an added book opens in Read at once when nothing needs saying about it", async () => {
+  const props = dialog({ onRead: vi.fn() });
+  await choose();
+  await upload();
+  await act(async () => FakeXhr.last!.reply(202, ok({ processing: false, reason: "not_requested" })));
+  expect(props.onRead).toHaveBeenCalledWith(expect.objectContaining({ processing: false }));
+  expect(props.onClose).toHaveBeenCalled();
+});
+
+test("a book waiting for the daily allowance says so first, with a way to read it", async () => {
+  const props = dialog({ onRead: vi.fn() });
+  await choose();
+  await upload();
+  await act(async () => FakeXhr.last!.reply(202, ok({ processing: { state: "waiting", resumable_at: "2026-10-08T07:00:00Z" } })));
+  expect(props.onRead).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: UPLOAD.readNow }));
+  expect(props.onRead).toHaveBeenCalled();
+});
+
 const CODES = ["too_large", "not_a_book", "unsafe_file", "encrypted", "too_many_pages", "too_many_books", "daily_limit",
-  "rate_limited", "busy", "key_required", "bad_upload", "unknown_world", "invalid_world"];
+  "rate_limited", "busy", "library_full", "too_many_books_no_key", "bad_upload", "unknown_world", "invalid_world"];
 
 test.each(CODES)("the %s refusal has its own friendly message", async (code) => {
   dialog();

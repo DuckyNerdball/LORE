@@ -1,9 +1,10 @@
 // The Library's data and what can be done to it: the books and worlds with their reading progress, polling while any
-// book is being processed, and the actions (Continue, process, move, delete, add the sample, manage worlds), on one
+// book is being processed, and the actions (Continue, process, move, delete, manage worlds), on one
 // book or several. One hook for the whole page; nothing else fetches or polls the library.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, isError } from "./api";
-import { publishBookStatus } from "./bookStatus";
+import { publishBookStatus, subscribeBookStatus } from "./bookStatus";
+import { isWorking } from "./useProcessingWatch";
 import { buildEntries, type LibraryEntry } from "./libraryModel";
 import { LIBRARY, WORLDS } from "./messages";
 import { loadPlace } from "./readerStore";
@@ -22,7 +23,7 @@ type Started = Record<string, { left: number; seen: boolean }>;
 const without = <T,>(r: Record<string, T>, id: string) => { const { [id]: _drop, ...rest } = r; return rest; };
 
 /** `focusBook`: a book just added; it is watched until its processing shows (a queued book may take a moment to appear).
- *  `onChange`: called once a world was renamed or deleted, a book was added, moved or deleted, and when a move or
+ *  `onChange`: called once a world was renamed or deleted, a book was moved or deleted, and when a move or
  *  processing has run its course, so the rest of the app can refetch its worlds and the graph. */
 export function useLibrary({ onChange, focusBook = null }: { onChange?: () => void; focusBook?: string | null } = {}) {
   const [data, setData] = useState<LibraryStatus | null>(null);
@@ -35,8 +36,6 @@ export function useLibrary({ onChange, focusBook = null }: { onChange?: () => vo
   const [started, setStarted] = useState<Started>({});
   // Books waiting to be processed one after another (the server runs one at a time when it is local).
   const [queue, setQueue] = useState<string[]>([]);
-  const [addingSample, setAddingSample] = useState(false);
-  const [sampleError, setSampleError] = useState<string | null>(null);
   const dirty = useRef(false); // something changed the graph: tell the app when it is over
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -58,6 +57,8 @@ export function useLibrary({ onChange, focusBook = null }: { onChange?: () => vo
   /** Books, worlds and reading progress again (after an action; a poll refetches only the books). */
   const load = useCallback(async () => { await Promise.all([loadBooks(), loadWorlds()]); }, [loadBooks, loadWorlds]);
   useEffect(() => { void load(); }, [load]);
+  // Set-up started from a card's Process (the app's flow) shows here as soon as it is read.
+  useEffect(() => subscribeBookStatus(setData), []);
 
   const watch = useCallback((id: string) => setStarted((cur) => ({ ...cur, [id]: { left: START_CYCLES, seen: false } })), []);
   useEffect(() => { if (focusBook) { watch(focusBook); dirty.current = true; } }, [focusBook, watch]);
@@ -81,7 +82,7 @@ export function useLibrary({ onChange, focusBook = null }: { onChange?: () => vo
       return changed ? next : cur;
     });
   }, [data]);
-  const anyRunning = !!data?.books.some((b) => b.job?.state === "running") || Object.keys(started).length > 0;
+  const anyRunning = !!data?.books.some(isWorking) || Object.keys(started).length > 0;
   const flush = useCallback(() => { if (dirty.current) { dirty.current = false; notify.current?.(); } }, []);
   useEffect(() => { if (!anyRunning) flush(); }, [anyRunning, flush]);
   useEffect(() => () => flush(), [flush]);
@@ -160,17 +161,6 @@ export function useLibrary({ onChange, focusBook = null }: { onChange?: () => vo
     return result;
   }, [load]);
 
-  /** The sample book: copied in whole on the server (already processed), so everything refetches at once. */
-  const addSample = useCallback(async () => {
-    setAddingSample(true); setSampleError(null);
-    const r = await api.addSample();
-    if (!alive.current) return;
-    setAddingSample(false);
-    if (isError(r)) setSampleError(r.error.message || LIBRARY.sampleFailed);
-    await load();
-    if (!isError(r)) notify.current?.();
-  }, [load]);
-
   /** A world change (create, rename, delete). Resolves the server's reason when refused, else null. */
   const changeWorld = useCallback(async (call: () => Promise<unknown>): Promise<string | null> => {
     const r = await call();
@@ -192,7 +182,7 @@ export function useLibrary({ onChange, focusBook = null }: { onChange?: () => vo
     [data, worlds, positions, active]);
   const books: LibraryBook[] = data?.books ?? [];
   return { data, books, entries, worlds, failed, now, busy, errors, queued: new Set(queue), active, go, process, move, remove,
-    addSample, addingSample, sampleError, world: worldActions, reload: load };
+    world: worldActions, reload: load };
 }
 
 export type Library = ReturnType<typeof useLibrary>;

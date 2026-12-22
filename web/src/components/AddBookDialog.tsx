@@ -18,11 +18,12 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-d
 
 // Add a book: pick or drop the file, choose its world (the suggestion first), upload it with a progress bar, then
 // processing starts on the server. Or, on the "Free classics" tab (when the server offers it), pick a public-domain
-// book from Project Gutenberg's catalogue, which the server fetches and adds the same way. `multi`: the multi-user app, which has no terminal to offer. `onUploaded`: a book
+// book from Project Gutenberg's catalogue, which the server fetches and adds the same way. `multi`: the multi-user app, which has no terminal to offer.
+// An added book opens in Read (`onRead`) at once, unless there is something to say about its processing first. `onUploaded`: a book
 // was added (the page refetches its books and worlds). `onOpenBook`: open the Library at that book.
-export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = [], multi = false, onUploaded, onOpenBook }:
+export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = [], multi = false, onUploaded, onOpenBook, onRead }:
   { open: boolean; tab?: AddBookTab; onClose: () => void; worlds?: World[]; multi?: boolean; onUploaded?: (r: UploadResult) => void;
-    onOpenBook?: (bookId: string) => void }) {
+    onOpenBook?: (bookId: string) => void; onRead?: (r: UploadResult) => void }) {
   const [file, setFile] = useState<File | null>(null);
   // The world the book goes to: an existing world's id (as a string) or NEW_WORLD with a name. Starts at the suggestion.
   const [target, setTarget] = useState(NEW_WORLD);
@@ -91,8 +92,7 @@ export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = 
     abort.current = null;
     setSending(false);
     if ("error" in r) { setFailure(r); return; }
-    setDone(r);
-    onUploaded?.(r);
+    added(r);
   };
   const cancel = () => {
     abort.current?.abort(); abort.current = null;
@@ -101,6 +101,7 @@ export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = 
   const pct = progress && progress.total > 0 ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : 0;
   const nextText = (r: UploadResult) => {
     const p = r.processing;
+    if (!p) return null;
     if (p.state === "needs_confirm")
       return ESTIMATE.text(p.estimate.input_tokens + p.estimate.output_tokens, p.estimate.estimated_cost_usd);
     if (p.state === "waiting")
@@ -113,7 +114,13 @@ export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = 
     setConfirmed(isError(r) ? "failed" : "started");
   };
   const openBook = (id: string) => onOpenBook?.(id);
-  const added = (r: UploadResult) => { setDone(r); onUploaded?.(r); };
+  const read = (r: UploadResult) => { onClose(); onRead?.(r); };
+  const added = (r: UploadResult) => {
+    onUploaded?.(r);
+    const p = r.processing;
+    const quiet = !p || ((p.state === "processing" || p.state === "queued") && !p.big_book);
+    if (quiet && onRead) read(r); else setDone(r);
+  };
   const moveTab = (e: React.KeyboardEvent, i: number) => {
     const next = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i + TABS.length - 1) % TABS.length : -1;
     if (next < 0) return;
@@ -127,22 +134,23 @@ export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = 
         <h2 id="add-title">{UPLOAD.title}</h2>
         {done ? (
           <div className="upload-done" role="status">
-            <strong>{done.processing.state === "waiting" || (done.processing.state === "needs_confirm" && confirmed !== "started")
+            <strong>{!done.processing || done.processing.state === "waiting" || (done.processing.state === "needs_confirm" && confirmed !== "started")
               ? UPLOAD.waitingTitle : UPLOAD.started}</strong>
             <p className="hint">{UPLOAD.addedTo(done.title, done.world?.name ?? null)}</p>
             {done.gutenberg && (
               <p className="hint"><a href={done.gutenberg.url} target="_blank" rel="noopener noreferrer"
                 aria-label={CLASSICS.sourceLabel(done.title)}>{CLASSICS.source}</a></p>)}
             <p className="hint">{confirmed === "started" ? UPLOAD.next.queued : nextText(done)}</p>
-            {"big_book" in done.processing && done.processing.big_book && (
+            {done.processing && "big_book" in done.processing && done.processing.big_book && (
               <p className="hint upload-big" role="note">{bigBookNote(done.processing.big_book, Date.now())}</p>)}
-            {done.processing.state === "needs_confirm" && confirmed !== "started" && (
+            {done.processing && done.processing.state === "needs_confirm" && confirmed !== "started" && (
               <button className="tbtn primary" type="button" disabled={confirmed === "starting"}
                 onClick={() => confirm(done.book_id)}>{ESTIMATE.confirm}</button>)}
             {confirmed === "failed" && <p className="hint" role="alert">{UPLOAD.startFailed}</p>}
             <div className="row-end">
               <button className="tbtn" type="button" onClick={reset}>{UPLOAD.another}</button>
-              <button className="tbtn primary" type="button" onClick={() => openBook(done.book_id)}>{UPLOAD.openLibrary}</button>
+              <button className="tbtn" type="button" onClick={() => openBook(done.book_id)}>{UPLOAD.openLibrary}</button>
+              {onRead && <button className="tbtn primary" type="button" onClick={() => read(done)}>{UPLOAD.readNow}</button>}
             </div>
           </div>
         ) : (<>

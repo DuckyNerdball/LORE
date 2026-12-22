@@ -5,7 +5,7 @@ import { closeLibrary, openLibrary, useIsLibrary } from "../libraryRoute";
 import { SHELL } from "../messages";
 import { SETTINGS_BUTTON_ID } from "./SettingsDialog";
 import type { Mode } from "../readerStore";
-import type { Book, Quota, World } from "../types";
+import type { Book, Quota, UploadResult, World } from "../types";
 import { AddBookDialog } from "./AddBookDialog";
 import type { NavState } from "../useNav";
 import { Nav } from "./Nav";
@@ -13,16 +13,17 @@ import { Icon } from "./icons";
 import { ScopeMenu } from "./ScopeMenu";
 import { SettingsDialog } from "./SettingsDialog";
 import { QuotaChip } from "./QuotaChip";
-import { SampleNotice } from "./SampleNotice";
 import { isMulti } from "../routing";
 import type { Depth } from "../types";
 
 export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refreshKey, worlds = [], world = "all", onWorldChange = () => {}, onLibraryChange, onPositionChange, onLimited, libraryKey = 0, positionKey = 0,
-  depth, onDepth, onShowInternals, mode, onMode, chatOpen, onToggleChat, readBook = null, nav, onSlot }:
+  depth, onDepth, onShowInternals, onReadAdded, mode, onMode, chatOpen, onToggleChat, readBook = null, nav, onSlot }:
   { books: Book[]; hiddenBooks: Set<string>; onBooksChange: (s: Set<string>) => void; showInternals: boolean; refreshKey: number;
     worlds?: World[]; world?: string; onWorldChange?: (w: string) => void; onLibraryChange?: () => void; onPositionChange?: () => void;
     onLimited?: (limited: boolean) => void; libraryKey?: number; positionKey?: number;
     depth?: Depth; onDepth?: (d: Depth) => void; onShowInternals?: (on: boolean) => void;
+    // A book just added: open it in Read.
+    onReadAdded?: (r: UploadResult) => void;
     readBook?: string | null; nav: NavState; onSlot?: (el: HTMLElement | null) => void; mode?: Mode; onMode?: (m: Mode) => void; chatOpen?: boolean; onToggleChat?: () => void }) {
   const multi = isMulti();
   const [adding, setAdding] = useState(false);
@@ -48,9 +49,8 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
       <SettingsDialog worlds={worlds} world={world} onWorldChange={onWorldChange} depth={depth} onDepth={onDepth}
         showInternals={showInternals} onShowInternals={onShowInternals}
         onPositionSynced={() => { onLibraryChange?.(); onPositionChange?.(); }} />
-      {multi && <SampleNotice refreshKey={libraryKey} onAdd={() => setAdding(true)} />}
       <AddBookDialog open={adding} tab={addTab} onClose={() => setAdding(false)} worlds={worlds} multi={multi}
-        onUploaded={() => onLibraryChange?.()}
+        onUploaded={() => onLibraryChange?.()} onRead={onReadAdded}
         onOpenBook={(id) => { setAdding(false); openLibrary({ focus: id }); }} />
     </header>
     <Nav nav={nav} mode={mode} onMode={onMode && ((m) => { closeLibrary(); onMode(m); })} library={library} multi={multi}
