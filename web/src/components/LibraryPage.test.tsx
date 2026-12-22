@@ -456,7 +456,7 @@ test("a book shows its series, its world and where the reader is; the server's p
   worlds = [worldRow(1, "Alpha Saga")];
   positions["1"] = [{ id: "a", title: "Book a", series: "S", series_index: 2, chapters: 20, state: "reading", progress_chapter: 7, order: "current",
     sections: Array.from({ length: 20 }, (_, i) => ({ seq: i + 1, number: i + 1, heading: null })) },
-    { id: "b", title: "Book b", series: null, series_index: null, chapters: 5, state: "finished", progress_chapter: 0, order: "unknown" },
+    { id: "b", title: "Book b", series: null, series_index: null, chapters: 5, state: "finished", progress_chapter: 0, order: "unknown", marked_finished: true },
     { id: "c", title: "Book c", series: null, series_index: null, chapters: 5, state: "not_started", progress_chapter: 0, order: "unknown" }];
   status = { gemini, books: [book("a", null, "graphed", "Alpha Saga", "The Series", 2), book("b", null), book("c", null)] };
   await open();

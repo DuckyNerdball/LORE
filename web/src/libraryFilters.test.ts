@@ -4,7 +4,7 @@ import type { LibraryEntry } from "./libraryModel";
 
 const entry = (id: string, o: Partial<LibraryEntry> & { title?: string; author?: string | null; series?: string | null; index?: number | null } = {}): LibraryEntry => ({
   book: { id, title: o.title ?? `Book ${id}`, author: o.author ?? null, status: "graphed", world: null, series: o.series ?? null, series_index: o.index ?? null, job: null },
-  worldId: o.worldId ?? null, reading: o.reading ?? null, processing: o.processing ?? "ready", lastRead: o.lastRead ?? null, added: o.added ?? null,
+  worldId: o.worldId ?? null, reading: o.reading ?? { state: "not_started", chapter: 0, chapters: 0 }, processing: o.processing ?? "ready", lastRead: o.lastRead ?? null, added: o.added ?? null,
 });
 const q = (o: Partial<LibraryQuery> = {}): LibraryQuery => ({ ...DEFAULT_QUERY, ...o });
 const ids = (es: LibraryEntry[]) => es.map((e) => e.book.id);

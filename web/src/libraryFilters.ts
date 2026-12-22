@@ -81,7 +81,7 @@ export function filterEntries(entries: LibraryEntry[], q: LibraryQuery): Library
   return entries.filter((e) =>
     matches(e, words)
     && (q.world === ALL_WORLDS || (q.world === NO_WORLD ? e.worldId === null : String(e.worldId) === q.world))
-    && (!q.reading.length || (e.reading !== null && q.reading.includes(e.reading.state)))
+    && (!q.reading.length || q.reading.includes(e.reading.state))
     && (!q.processing.length || q.processing.includes(e.processing))
     && (!q.series || e.book.series === q.series)
     && (!q.author || e.book.author === q.author));

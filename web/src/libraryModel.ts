@@ -1,11 +1,15 @@
 // What the Library page knows about each book: the server's book row joined with its world, its reading progress
-// (the per-world list the server stores) and when it was last read in this browser. Pure: the page, its filters and
+// (the per-world list the server stores and the place saved in this browser) and when it was last read here. Pure: the page, its filters and
 // its sort all work on these entries.
 import { chapterOf, storyOf } from "./progress";
 import { LIBPAGE } from "./messages";
+import type { BookPlace } from "./readerStore";
 import type { LibraryBook, PositionBook, ProgressState, ReadingPositionData, World } from "./types";
 
 export type ReadingState = ProgressState;
+// A saved place this far through the last chapter has reached the end.
+const READ_TO_THE_END = 0.95;
+
 export type ProcessingState = "ready" | "processing" | "attention" | "not_processed";
 
 export interface BookReading { state: ReadingState; chapter: number; chapters: number }
@@ -14,7 +18,7 @@ export interface LibraryEntry {
   book: LibraryBook;
   /** The world's id; null for a book in no world. */
   worldId: number | null;
-  reading: BookReading | null;
+  reading: BookReading;
   processing: ProcessingState;
   /** Seconds since the epoch; null when never opened in Read here, or unknown. */
   lastRead: number | null;
@@ -38,35 +42,45 @@ export function addedTime(value: string | null | undefined): number | null {
   return Number.isFinite(t) ? Math.floor(t / 1000) : null;
 }
 
-function readingOf(book: PositionBook): BookReading {
-  return { state: book.state, chapter: book.state === "reading" ? chapterOf(book, book.progress_chapter) : 0, chapters: storyOf(book).length };
+/** How far the reader is, for the Library. The server's progress list calls every book finished until told otherwise
+ *  (nothing is held back), so here a book is finished only when the reader said so or their place is past its end;
+ *  with a place in it, it is being read; otherwise it was never started. */
+function readingOf(book: PositionBook | undefined, place: BookPlace | null): BookReading {
+  const story = book ? storyOf(book) : [];
+  const end = story.at(-1)?.seq ?? Infinity;
+  const at = (state: ReadingState, chapter = 0): BookReading => ({ state, chapter, chapters: story.length });
+  if (book?.marked_finished) return at("finished");
+  if (book?.state === "not_started") return at("not_started");
+  if (place && (place.seq > end || (place.seq === end && place.scroll >= READ_TO_THE_END))) return at("finished");
+  // The server's chapter is the last one read through, so the story's last one means the end.
+  if (book?.state === "reading") return book.progress_chapter >= end ? at("finished") : at("reading", chapterOf(book, book.progress_chapter));
+  return place ? at("reading", book ? chapterOf(book, place.seq) : 0) : at("not_started");
 }
 
 export function buildEntries(books: LibraryBook[], worlds: World[], positions: ReadingPositionData[],
-  lastRead: (bookId: string) => number | null, active: ReadonlySet<string> = new Set()): LibraryEntry[] {
+  placeOf: (bookId: string) => BookPlace | null, active: ReadonlySet<string> = new Set()): LibraryEntry[] {
   const worldId = new Map(worlds.map((w) => [w.name, w.id]));
-  const place = new Map(positions.flatMap((p) => p.books.map((b) => [b.id, b] as const)));
+  const progress = new Map(positions.flatMap((p) => p.books.map((b) => [b.id, b] as const)));
   return books.map((book) => {
-    const position = place.get(book.id);
+    const place = placeOf(book.id);
     return {
       book, worldId: book.world ? worldId.get(book.world) ?? null : null,
-      reading: position ? readingOf(position) : null,
-      processing: processingState(book, active), lastRead: lastRead(book.id), added: addedTime(book.added_at),
+      reading: readingOf(progress.get(book.id), place),
+      processing: processingState(book, active), lastRead: place?.at ?? null, added: addedTime(book.added_at),
     };
   });
 }
 
-/** "Ch. 12 · 34%", "Finished", "Not started"; null where the server has no progress for the book. */
-export function readingLine(r: BookReading | null): string | null {
-  if (!r) return null;
+/** "Ch. 12 · 34%", "Reading" (no chapter known), "Finished" or "Not started". */
+export function readingLine(r: BookReading): string {
   if (r.state === "finished") return LIBPAGE.finished;
   if (r.state === "not_started") return LIBPAGE.readingStart;
+  if (r.chapter === 0) return LIBPAGE.readingStates.reading;
   return LIBPAGE.chapter(r.chapter, r.chapters > 0 ? Math.min(100, Math.round((r.chapter / r.chapters) * 100)) : null);
 }
 
-/** The share read, 0 to 1, for a progress bar; null where there is nothing to show. */
-export function readingFraction(r: BookReading | null): number | null {
-  if (!r) return null;
+/** The share read, 0 to 1, for a progress bar; null where it is not known. */
+export function readingFraction(r: BookReading): number | null {
   if (r.state === "finished") return 1;
   if (r.state === "not_started") return 0;
   return r.chapters > 0 ? Math.min(1, r.chapter / r.chapters) : null;

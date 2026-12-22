@@ -188,7 +188,7 @@ export function useLibrary({ onChange, focusBook = null }: { onChange?: () => vo
 
   const active = useMemo(() => new Set([...Object.keys(started), ...queue]), [started, queue]);
   const entries: LibraryEntry[] = useMemo(
-    () => buildEntries(data?.books ?? [], worlds, positions, (id) => loadPlace(id)?.at ?? null, active),
+    () => buildEntries(data?.books ?? [], worlds, positions, loadPlace, active),
     [data, worlds, positions, active]);
   const books: LibraryBook[] = data?.books ?? [];
   return { data, books, entries, worlds, failed, now, busy, errors, queued: new Set(queue), active, go, process, move, remove,

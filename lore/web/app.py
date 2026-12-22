@@ -47,6 +47,7 @@ from lore.central.models import KIND_MOVE, KIND_PROCESS
 from lore import sample, tracing
 from lore.config import LoreConfig, with_saved_llm
 from lore.db.sqlite import open_db
+from lore.ingest import cover
 from lore.ingest.registry import book_rows, list_books, story_chapters
 from lore.mcp import tools
 from lore.orchestrator import jobs, runner
@@ -809,6 +810,9 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                        "state": states[b].state,
                        "progress_chapter": states[b].chapter,
                        "forced": states[b].forced,
+                       # Finished because the reader said so, not only because every book is until then.
+                       **({"marked_finished": True} if b in progress.finished
+                          and states[b].state == visible.FINISHED else {}),
                        # KOReader progress sync: whether the book is linked.
                        **({"sync": synced[b]} if b in synced else {})}
                       for b in order],
@@ -1483,6 +1487,24 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
         if found is None:
             return _api_error(404, "not_found", f"no chapter {seq} in book {book_id!r}")
         return found
+
+    # From the reader's own library only, like the chapters; a 404 makes the Library draw its own card.
+    @api.get("/api/books/{book_id}/cover")
+    def book_cover(book_id: str, request: Request, config: LoreConfig = Depends(user_config)):
+        conn = open_db(config.sqlite_path)
+        try:
+            row = conn.execute("SELECT file_path FROM books WHERE id = ?", (book_id,)).fetchone()
+        finally:
+            conn.close()
+        source = reader.stored_file(config.inbox_dir, row[0]) if row else None
+        found = cover.cover_file(config.data_dir, book_id, source) if source else None
+        if found is None:
+            return _api_error(404, "not_found", f"no cover for book {book_id!r}")
+        path, version = found
+        headers = {"Cache-Control": "private, max-age=2592000", "ETag": f'"{version}"'}
+        if request.headers.get("if-none-match") == headers["ETag"]:
+            return Response(status_code=304, headers=headers)
+        return FileResponse(path, media_type=cover.TYPES[path.suffix[1:]], headers=headers)
 
     # The reading position lives in each library's own lore.db, so it is per user.
     @api.get("/api/reading-position")

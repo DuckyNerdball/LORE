@@ -6,6 +6,9 @@ const clock = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "
 const stageName = (stage: string, provider?: string | null) =>
   provider ? LIBRARY.stageOn(stage, PROVIDERS.names[provider] ?? provider) : LIBRARY.stage(stage);
 
+// Why a book stopped: cut to two lines, the whole of it on hover.
+const reason = (text: string, role?: "alert") => <span className="hint clamp" role={role} title={text}>{text}</span>;
+
 /** A book's processing: a progress bar while it runs, when and why it paused, why it failed, or that it is ready, with
  *  the button that moves it on (Continue, Retry, Process). The one place this is drawn, in the grid and in the list. */
 export function BookStatus({ book, now, busy, onGo }: { book: LibraryBook; now: number; busy: boolean; onGo: () => void }) {
@@ -42,14 +45,14 @@ export function BookStatus({ book, now, busy, onGo }: { book: LibraryBook; now: 
       : enabled ? LIBRARY.resumesSoon(LIBRARY.inHM(left)) : LIBRARY.resumesAfter(clock(at), LIBRARY.inHM(left));
     body = (<>
       <span className="lib-state">{LIBRARY.paused}</span>
-      <span className="hint">{job.stopped_reason || (job.state === "waiting_key" ? LIBRARY.pausedKey : LIBRARY.pausedDefault)}</span>
+      {reason(job.stopped_reason || (job.state === "waiting_key" ? LIBRARY.pausedKey : LIBRARY.pausedDefault))}
       {until && <span className="hint">{until}</span>}
       {btn(LIBRARY.continue, !enabled)}
     </>);
   } else if (job?.state === "failed") {
     body = (<>
       <span className="lib-state">{LIBRARY.failed}</span>
-      <span className="hint" role="alert">{job.stopped_reason || LIBRARY.failedDefault}</span>
+      {reason(job.stopped_reason || LIBRARY.failedDefault, "alert")}
       {btn(LIBRARY.retry)}
     </>);
   } else if (job?.state === "done" || (!job && book.status === "graphed")) {
@@ -62,7 +65,7 @@ export function BookStatus({ book, now, busy, onGo }: { book: LibraryBook; now: 
       <div className="book-status">{body}</div>
       {job?.state === "running" && job.plan && <Steps plan={job.plan} />}
       {job && job.state !== "done" && job.plan?.free_tier && (
-        <p className="hint lib-free-tier">{freeTierLine(job.plan.free_tier, job.plan.seconds_left, now)}</p>
+        <p className="hint lib-free-tier clamp" title={freeTierLine(job.plan.free_tier, job.plan.seconds_left, now)}>{freeTierLine(job.plan.free_tier, job.plan.seconds_left, now)}</p>
       )}
     </>
   );

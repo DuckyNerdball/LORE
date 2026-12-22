@@ -657,8 +657,9 @@ a.tbtn.primary{color:var(--panel)}
 .classics-item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line)}
 .classics-item:last-child{border-bottom:0}
 .classics-text{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
-.classics-text .meta,.lib-source{font:11px var(--f-mono);color:var(--muted)}
-.classics-source,.lib-source{font-size:11px;color:var(--accent)}
+.classics-text .meta{font:11px var(--f-mono);color:var(--muted)}
+.classics-source{font-size:11px;color:var(--accent)}
+.lib-source{font-size:11px;color:var(--muted)}
 .classics-item .tbtn{flex:none}
 
 /* App shell: Explore | Read, and the collapsible chat panel. */
@@ -999,7 +1000,7 @@ a.tbtn.primary{color:var(--panel)}
 .amenu-item[aria-disabled="true"]{color:var(--muted);cursor:not-allowed}
 .amenu-item.danger:not([aria-disabled="true"]){color:var(--danger)}
 .shelf-books{list-style:none;margin:0;padding:0}
-.shelf-books.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:16px}
+.shelf-books.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));grid-auto-rows:1fr;gap:14px}
 .shelf-books.list{display:flex;flex-direction:column;gap:8px}
 .book{position:relative;display:flex;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:10px}
 .book.grid{flex-direction:column}
@@ -1007,16 +1008,16 @@ a.tbtn.primary{color:var(--panel)}
 .book.list .book-head{display:block}
 .book.list .amenu{position:absolute;top:8px;right:10px}
 .book.list .book-main{gap:2px}
-.book.selecting.grid .cover{padding-top:46px}
 .book.focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .book.selected{border-color:var(--accent);background:var(--accent-soft)}
 .book-cover{position:relative;cursor:pointer;flex:none}
 .book.grid .book-cover{aspect-ratio:2/3;border-radius:9px 9px 0 0;overflow:hidden}
+/* The menu sits on the cover's corner, so the title has the card's whole width. */
+.book.grid .amenu{position:absolute;top:6px;right:6px;z-index:2}
 .book.list .book-cover{width:40px;aspect-ratio:2/3;border-radius:4px;overflow:hidden}
-.cover{width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:14px 12px;color:#f6f1e7;font-family:var(--f-book);box-shadow:inset 6px 0 0 rgb(0 0 0 / .18)}
-.cover-title{font-weight:600;font-size:17px;line-height:1.2;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical}
-.cover-author{font-size:12px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.book.list .cover > span{display:none}
+.cover{display:block;width:100%;height:100%;object-fit:cover}
+.cover.plain{display:grid;place-items:center;color:#f6f1e7;font:600 28px var(--f-book);box-shadow:inset 6px 0 0 rgb(0 0 0 / .18)}
+.book.list .cover.plain{font-size:13px}
 .cover-read{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgb(0 0 0 / .4)}
 .cover-read span{display:block;height:100%;background:var(--glow)}
 .book-main{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
@@ -1032,6 +1033,11 @@ a.tbtn.primary{color:var(--panel)}
 .book-reading{color:var(--muted);font-variant-numeric:tabular-nums}
 .book-status{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .book-status .lib-bar{flex:1 1 90px}
+/* Grid cards are one height: a long reason is cut to two lines (its tooltip has it whole) and the button sits at the foot. */
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.book.grid .book-status{flex:1;flex-direction:column;align-items:flex-start}
+.book.grid .book-status .lib-bar{flex:none;width:100%}
+.book.grid .book-status .tbtn{margin-top:auto}
 .book-pick{position:absolute;top:6px;left:6px;z-index:2;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--panel);box-shadow:0 1px 4px rgb(0 0 0 / .25);cursor:pointer}
 .book.list .book-pick{position:static;flex:none;align-self:center;box-shadow:none;background:none}
 .bulk{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:8px 10px}

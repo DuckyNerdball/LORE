@@ -27,20 +27,39 @@ test("entries join each book with its world, its reading progress and when it wa
     ({ id, title: id, series: null, series_index: null, chapters: 4, order: "unknown", state, progress_chapter: chapter,
       sections: [1, 2, 3, 4].map((n) => ({ seq: n * 2, number: n, heading: null })) });
   const position = { world: { id: 7, name: "W" }, enabled: true, book_id: null, chapter: 0, read_books: [], books: [pb("b", "reading", 6), pb("c", "finished", 0)] } as ReadingPositionData;
-  const entries = buildEntries([book(), book({ id: "c" }), book({ id: "z", world: null, added_at: "2026-01-02 03:04:05" })], worlds, [position], (id) => (id === "b" ? 99 : null));
+  const entries = buildEntries([book(), book({ id: "c" }), book({ id: "z", world: null, added_at: "2026-01-02 03:04:05" })], worlds, [position], (id) => (id === "b" ? { seq: 2, scroll: 0, at: 99 } : null));
   expect(entries.map((e) => [e.book.id, e.worldId, e.lastRead])).toEqual([["b", 7, 99], ["c", 7, null], ["z", null, null]]);
   expect(entries[0].reading).toEqual({ state: "reading", chapter: 3, chapters: 4 });
-  expect(entries[2].reading).toBeNull();
+  expect(entries[2].reading).toEqual({ state: "not_started", chapter: 0, chapters: 0 });
   expect(entries[2].added).toBe(Date.UTC(2026, 0, 2, 3, 4, 5) / 1000);
 });
 
-test("the reading line: chapter and percent, finished, not started; nothing where the server has no progress", () => {
+test("finished only when marked or read past the end; reading with a place; else not started", () => {
+  const sections = [1, 2, 3, 4].map((n) => ({ seq: n * 2, number: n, heading: null }));
+  const state = (o: Partial<PositionBook>, place: { seq: number; scroll: number } | null = null) => {
+    const pb = { id: "b", title: "B", series: null, series_index: null, chapters: 4, order: "unknown", state: "finished", progress_chapter: 0, sections, ...o } as PositionBook;
+    const data = { world: { id: 7, name: "W" }, enabled: false, book_id: null, chapter: 0, read_books: [], books: [pb] } as ReadingPositionData;
+    const [e] = buildEntries([book()], [], [data], () => place);
+    return [e.reading.state, e.reading.chapter];
+  };
+  // The server's default "finished" says nothing about a book never opened.
+  expect(state({})).toEqual(["not_started", 0]);
+  expect(state({ marked_finished: true })).toEqual(["finished", 0]);
+  expect(state({}, { seq: 4, scroll: 0.5 })).toEqual(["reading", 2]);
+  expect(state({}, { seq: 8, scroll: 0.2 })).toEqual(["reading", 4]);
+  expect(state({}, { seq: 8, scroll: 1 })).toEqual(["finished", 0]);
+  expect(state({}, { seq: 9, scroll: 0 })).toEqual(["finished", 0]);
+  expect(state({ state: "reading", progress_chapter: 6 })).toEqual(["reading", 3]);
+  expect(state({ state: "reading", progress_chapter: 8 })).toEqual(["finished", 0]);
+  expect(state({ state: "not_started" }, { seq: 4, scroll: 0 })).toEqual(["not_started", 0]);
+});
+
+test("the reading line: chapter and percent, reading, finished, not started", () => {
   expect(readingLine({ state: "reading", chapter: 12, chapters: 35 })).toBe("Ch. 12 · 34%");
   expect(readingLine({ state: "reading", chapter: 1, chapters: 0 })).toBe("Ch. 1");
+  expect(readingLine({ state: "reading", chapter: 0, chapters: 0 })).toBe("Reading");
   expect(readingLine({ state: "finished", chapter: 0, chapters: 9 })).toBe("Finished");
   expect(readingLine({ state: "not_started", chapter: 0, chapters: 9 })).toBe("Not started");
-  expect(readingLine(null)).toBeNull();
   expect(readingFraction({ state: "reading", chapter: 5, chapters: 10 })).toBe(0.5);
   expect(readingFraction({ state: "finished", chapter: 0, chapters: 10 })).toBe(1);
-  expect(readingFraction(null)).toBeNull();
 });

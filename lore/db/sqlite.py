@@ -393,7 +393,21 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
             """,
         ],
     ),
+    # Titles and authors that came from a file name (lore/ingest/metadata.py), in books already in the library.
+    # Only the catalogue row changes: nothing is keyed by a title.
+    (22, [lambda conn: _migrate_titles(conn)]),
 ]
+
+
+def _migrate_titles(conn: sqlite3.Connection) -> None:
+    from lore.ingest.metadata import tidy_metadata
+
+    rows = conn.execute("SELECT id, title, author, series, series_index FROM books").fetchall()
+    for book_id, *had in rows:
+        now = tidy_metadata(*had)
+        if now != tuple(had):
+            conn.execute("UPDATE books SET title = ?, author = ?, series = ?, series_index = ?"
+                         " WHERE id = ?", (*now, book_id))
 
 
 def _migrate_reading_progress(conn: sqlite3.Connection) -> None:

@@ -18,7 +18,6 @@ export function BookItem({ entry, layout, now, busy, error, focus, queued, showW
   useEffect(() => { if (focus) ref.current?.scrollIntoView?.({ block: "nearest" }); }, [focus]);
   const running = entry.processing === "processing";
   const ready = entry.processing === "ready";
-  const reading = readingLine(entry.reading);
   const fraction = readingFraction(entry.reading);
   const items: MenuItem[] = [
     { id: "read", label: LIBPAGE.read, onSelect: actions.read },
@@ -36,7 +35,7 @@ export function BookItem({ entry, layout, now, busy, error, focus, queued, showW
       )}
       {/* A mouse shortcut for the title button below, which keyboards and screen readers use. */}
       <div className="book-cover" onClick={selecting ? onSelect : actions.read}>
-        <BookCover title={book.title} author={book.author} />
+        <BookCover id={book.id} title={book.title} />
         {fraction !== null && fraction > 0 && <span className="cover-read" aria-hidden="true"><span style={{ width: `${Math.round(fraction * 100)}%` }} /></span>}
       </div>
       <div className="book-main">
@@ -58,7 +57,7 @@ export function BookItem({ entry, layout, now, busy, error, focus, queued, showW
           {book.sync && KOSYNC.libraryTag[book.sync.status] && (
             <span className={`tag kosync-${book.sync.status}`} title={KOSYNC.statusHints[book.sync.status] ?? KOSYNC.sameFile}>
               {KOSYNC.libraryTag[book.sync.status]}</span>)}
-          {reading && <span className="book-reading">{reading}</span>}
+          <span className="book-reading">{readingLine(entry.reading)}</span>
         </div>
         <BookStatus book={book} now={now} busy={busy || queued} onGo={onGo} />
         {queued && book.job?.state !== "running" && <span className="hint">{LIBPAGE.queued}</span>}

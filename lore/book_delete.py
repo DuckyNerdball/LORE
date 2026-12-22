@@ -48,6 +48,7 @@ from datetime import datetime, timezone
 
 from lore import library_lock
 from lore.config import LoreConfig
+from lore.ingest import cover
 
 log = logging.getLogger(__name__)
 
@@ -150,6 +151,7 @@ def _delete_locked(config: LoreConfig, book_id: str, moment: datetime,
                 _drop_world(conn, world.id)
                 report.world_removed = True
         _prune_codex_cache(config, conn, touched)
+        cover.forget(config.data_dir, book_id)
         return report
     finally:
         conn.close()
@@ -165,7 +167,8 @@ def _leave_progress(conn: sqlite3.Connection, world_id: int, book_id: str) -> No
     if position.progress is not None:
         old = position.progress
         new = rp.Progress.of({b: c for b, c in old.reading if b != book_id},
-                             [b for b in old.unread if b != book_id])
+                             [b for b in old.unread if b != book_id],
+                             [b for b in old.finished if b != book_id])
         if new != old:
             rp.set_position(conn, rp.progress_position(world_id, new))
         return
