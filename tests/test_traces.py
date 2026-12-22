@@ -157,7 +157,7 @@ def _unprocessed_world(root):
     from lore.tenancy import config_for
     from lore.worlds import create_world
     from tests.worlds_fixtures import build_library
-    cfg = config_for(root, "alice", seed=True)
+    cfg = config_for(root, "alice")
     built = build_library(root.data_dir.parent / "built")
     shutil.rmtree(cfg.data_dir, ignore_errors=True)
     shutil.copytree(built.data_dir, cfg.data_dir)

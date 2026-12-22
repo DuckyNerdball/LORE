@@ -70,8 +70,9 @@ def build_library(tmp_path: Path, *, worlds: bool = True, beta_axis: int = 0,
     for book_id, title, world, series, index in BOOKS:
         world_id = ids.get(world if not one_world else ALPHA) if worlds else None
         conn.execute(
-            "INSERT INTO books (id, title, file_path, series, series_index, world_id)"
-            " VALUES (?, ?, 'x.txt', ?, ?, ?)", (book_id, title, series, index, world_id))
+            "INSERT INTO books (id, title, file_path, series, series_index, world_id, status)"
+            " VALUES (?, ?, 'x.txt', ?, ?, ?, 'graphed')",  # its graph is built below
+            (book_id, title, series, index, world_id))
     lance = LanceStore(config.lancedb_dir)
     rows = []
     for n, (book_id, _t, _w, _s, _i) in enumerate(BOOKS):

@@ -202,6 +202,7 @@ def test_upload_with_only_a_local_model_saved_processes_on_it(tmp_path, home):
                      upload_settings=UploadSettings(checks=Limits(max_pages=50)))
     c = TestClient(app, base_url="http://127.0.0.1:8766")
     assert c.put("/api/local-model", json={"base_url": BASE, "model": "q"}).status_code == 200
+    assert c.put("/api/prefs", json={"auto_process": True}).status_code == 200
     r = send(c, epub_bytes(tmp_path), "Book.epub", world="Local")
     assert r.status_code == 202, r.text
     assert wait_job(config, r.json()["book_id"]).state == jobs.DONE

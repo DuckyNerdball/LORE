@@ -1,6 +1,5 @@
-"""The sample book on a multi-user server: a new account's library starts as
-a copy of the template; an existing empty library can add it from the
-Library panel (POST /api/library/sample); nothing else is ever seeded."""
+"""The sample book on a multi-user server: never added by itself; a library
+that doesn't hold it can add it (POST /api/library/sample)."""
 from __future__ import annotations
 
 import shutil
@@ -57,33 +56,18 @@ def books(client, user):
     return r.json()
 
 
-def test_a_new_account_starts_with_the_sample_book(client, root) -> None:
+def test_a_new_account_starts_empty_and_is_offered_the_sample(client) -> None:
     out = books(client, "carol")
-    assert [(b["id"], b["title"], b["world"], b["status"]) for b in out["books"]] == [
-        (ONE, SAMPLE_TITLE, "Sherlock Holmes", "graphed")]
-    assert out["sample"] is False  # it has a book now
-    data = root.data_dir / "users" / "carol"
-    conn = open_db(data / "lore.db")
-    assert conn.execute("SELECT file_path FROM books").fetchone()[0] == str(
-        data / "inbox" / f"{ONE}-stored.epub")
-    conn.close()
-    graph = client.get("/api/worlds", headers={HEADER: "carol"})
-    assert graph.status_code == 200
-
-
-def test_an_existing_library_is_never_seeded(client, root) -> None:
-    _empty(root, "alice")
-    out = books(client, "alice")
     assert out["books"] == [] and out["sample"] is True
 
 
-def test_seeding_off_leaves_new_libraries_empty(client, monkeypatch) -> None:
+def test_the_sample_off_is_not_offered(client, monkeypatch) -> None:
     monkeypatch.setenv(sample.ENV_SAMPLE, "0")
     out = books(client, "carol")
     assert out["books"] == [] and out["sample"] is False
 
 
-def test_no_template_no_seed_no_offer(central, tmp_path) -> None:
+def test_no_template_no_offer(central, tmp_path) -> None:
     root = LoreConfig(data_dir=tmp_path / "bare")
     client = ActAsClient(make_app(root, central), central)
     out = books(client, "carol")
@@ -97,13 +81,13 @@ def test_an_empty_library_adds_the_sample_once(client, root) -> None:
     r = client.post("/api/library/sample", headers={HEADER: "alice"})
     assert r.status_code == 201, r.text
     assert r.json() == {"added": True, "book": {
-        "id": ONE, "title": SAMPLE_TITLE, "world": "Sherlock Holmes"}}
+        "id": ONE, "title": SAMPLE_TITLE, "world": "Sample"}}
     out = books(client, "alice")
     assert [b["id"] for b in out["books"]] == [ONE] and out["sample"] is False
     again = client.post("/api/library/sample", headers={HEADER: "alice"})
-    assert again.status_code == 409 and again.json()["error"]["code"] == "not_empty"
-    # bob's library is his own: untouched
-    assert books(client, "bob")["books"][0]["id"] == ONE  # bob is new: seeded
+    assert again.status_code == 409 and again.json()["error"]["code"] == "already_added"
+    # bob's library is its own: untouched
+    assert books(client, "bob")["books"] == []
 
 
 def test_adding_is_refused_while_an_upload_is_in_progress(client, root) -> None:
@@ -122,7 +106,7 @@ def test_adding_needs_the_csrf_token(app, central, root) -> None:
     assert books(ActAsClient(app, central), "alice")["books"] == []
 
 
-def test_local_mode_is_never_seeded_and_offers_nothing(root, tmp_path) -> None:
+def test_local_mode_offers_nothing(root, tmp_path) -> None:
     from fastapi.testclient import TestClient
 
     from lore.web.app import create_app
@@ -136,13 +120,19 @@ def test_local_mode_is_never_seeded_and_offers_nothing(root, tmp_path) -> None:
     assert not (root.data_dir / "users").exists()
 
 
+def add(client, user) -> None:
+    r = client.post("/api/library/sample", headers={HEADER: user})
+    assert r.status_code == 201, r.text
+
+
 def test_the_sample_book_is_marked_as_the_sample(client, root) -> None:
+    add(client, "carol")
     out = books(client, "carol")
     assert [(b["id"], b["is_sample"]) for b in out["books"]] == [(ONE, True)]
 
 
 def test_without_a_template_no_book_is_marked_sample(client, root) -> None:
-    books(client, "carol")  # seeded while the template exists
+    add(client, "carol")  # while the template exists
     shutil.rmtree(root.data_dir / "sample")
     assert [b["is_sample"] for b in books(client, "carol")["books"]] == [False]
 

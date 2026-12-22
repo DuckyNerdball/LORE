@@ -16,6 +16,7 @@ import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
+from lore.central import prefs
 from lore.central.models import Job
 from lore.config import LoreConfig
 from lore.db.sqlite import open_db
@@ -101,7 +102,14 @@ def local(tmp_path):
     ran: list = []
     app = create_app(cfg, stages_factory=lambda c: [FakeStage(ran)], clock=lambda: NOW,
                      upload_settings=UploadSettings(checks=Limits(max_pages=50)))
-    return TestClient(app, base_url="http://127.0.0.1:8766"), cfg, ran
+    client = TestClient(app, base_url="http://127.0.0.1:8766")
+    auto_process(client)
+    return client, cfg, ran
+
+
+def auto_process(client, on: bool = True):
+    """The reader's choice to have added books processed at once."""
+    assert client.put("/api/prefs", json={"auto_process": on}).status_code == 200
 
 
 def test_an_epub_upload_is_registered_and_processed_in_process(local, tmp_path):
@@ -406,6 +414,7 @@ def test_local_busy_runner_still_registers(tmp_path):
     cfg = LoreConfig(data_dir=tmp_path / "lib")
     app = create_app(cfg, stages_factory=lambda c: [Slow([])], clock=lambda: NOW)
     client = TestClient(app, base_url="http://127.0.0.1:8766")
+    auto_process(client)
     try:
         assert send(client, epub_bytes(tmp_path, "A")).json()["processing"]["state"] == "processing"
         r = send(client, epub_bytes(tmp_path, "B"))
@@ -431,6 +440,10 @@ def multi(tmp_path):
     sessions, _ = central_sessions(tmp_path, users=("alice", "bob", "carol"))
     for user in ("alice", "bob"):
         give_key(sessions, user)
+    with sessions() as s:
+        for user in ("alice", "bob"):
+            prefs.set_auto_process(s, user, True)
+        s.commit()
     calls: list = []
 
     def stages(cfg):  # processing must never run in the web process
@@ -501,12 +514,98 @@ def test_uploads_are_per_user(multi, tmp_path):
         config_for(base, "bob").data_dir)
 
 
-def test_a_user_without_a_key_is_told_first(multi, tmp_path):
+def test_a_user_without_a_key_gets_a_readable_book(multi, tmp_path):
     base, sessions, _, build = multi
     carol = sign_in(build(), sessions, "carol")
     r = send(carol, epub_bytes(tmp_path))
-    assert r.status_code == 409 and r.json()["error"]["code"] == "key_required"
-    assert inbox(config_for(base, "carol")) == []
+    assert r.status_code == 202, r.text
+    assert r.json()["processing"] is False and r.json()["reason"] == "no_key"
+    assert central_jobs(sessions) == []
+    (book,) = carol.get("/api/books").json()["books"]
+    assert book["status"] == "chunked" and book["job"] is None
+    assert carol.get(f"/api/books/{book['id']}/chapters").status_code == 200
+    # what calls a model still needs the key
+    for call in (carol.post(f"/api/books/{book['id']}/continue"),):
+        assert call.status_code == 409 and call.json()["error"]["code"] == "key_required"
+    # changing the world of a book that was never processed does not
+    r = carol.post(f"/api/books/{book['id']}/move", json={"world": "Mine", "create": True})
+    assert r.status_code == 202, r.text
+    assert books_of(config_for(base, "carol"))[0]["world"] == "Mine"
+    assert central_jobs(sessions) == []
+
+
+def test_auto_process_off_adds_without_processing_and_the_choice_is_kept(multi, tmp_path):
+    base, sessions, _, build = multi
+    alice = sign_in(build(), sessions, "alice")
+    assert alice.get("/api/prefs").json() == {
+        "provider": "ready", "auto_process": True, "asked": True}
+    assert alice.put("/api/prefs", json={"auto_process": False}).json()["auto_process"] is False
+    body = send(alice, epub_bytes(tmp_path)).json()
+    assert body["processing"] is False and body["reason"] == "not_requested"
+    assert central_jobs(sessions) == []
+    assert alice.post(f"/api/books/{body['book_id']}/continue").status_code == 202
+
+
+def test_a_new_account_has_not_chosen_so_nothing_starts(multi, tmp_path):
+    base, sessions, _, build = multi
+    give_key(sessions, "carol")
+    carol = sign_in(build(), sessions, "carol")
+    assert carol.get("/api/prefs").json() == {
+        "provider": "ready", "auto_process": False, "asked": False}
+    assert send(carol, epub_bytes(tmp_path)).json()["reason"] == "not_requested"
+
+
+def test_a_library_without_a_key_holds_fewer_books(multi, tmp_path):
+    base, sessions, _, build = multi
+    app = build(max_books_no_key=1)
+    carol = sign_in(app, sessions, "carol")
+    assert send(carol, epub_bytes(tmp_path, "A")).status_code == 202
+    r = send(carol, epub_bytes(tmp_path, "B"))
+    assert r.status_code == 409 and r.json()["error"]["code"] == "too_many_books_no_key"
+    assert "self-host" in r.json()["error"]["message"]
+    give_key(sessions, "carol")
+    assert send(carol, epub_bytes(tmp_path, "B")).status_code == 202
+
+
+def test_a_library_is_bounded_in_bytes(multi, tmp_path):
+    base, sessions, _, build = multi
+    first, second = epub_bytes(tmp_path, "A"), epub_bytes(tmp_path, "B")
+    alice = sign_in(build(max_library_bytes=len(first) + len(second) - 1), sessions, "alice")
+    assert send(alice, first).status_code == 202
+    r = send(alice, second)
+    assert r.status_code == 413 and r.json()["error"]["code"] == "library_full"
+    cfg = config_for(base, "alice")
+    assert len(books_of(cfg)) == 1 and len(inbox(cfg)) == 1  # nothing left behind
+
+
+def test_the_estimate_counts_requests_and_time(multi, tmp_path):
+    base, sessions, _, build = multi
+    alice = sign_in(build(), sessions, "alice")
+    alice.put("/api/prefs", json={"auto_process": False})
+    book = send(alice, epub_bytes(tmp_path)).json()["book_id"]
+    out = alice.get(f"/api/books/{book}/estimate").json()
+    assert out["mode"] == "free" and out["per_day"] > 0
+    assert out["requests"] >= out["chunks"] > 0 and out["seconds"] > 0
+
+
+def test_local_mode_processes_only_when_asked_and_carries_an_old_library_over(tmp_path):
+    cfg = LoreConfig(data_dir=tmp_path / "lib")
+    client = TestClient(create_app(cfg, stages_factory=lambda c: [], clock=lambda: NOW),
+                        base_url="http://127.0.0.1:8766")
+    assert client.get("/api/prefs").json() == {
+        "provider": "ready", "auto_process": False, "asked": False}
+    body = send(client, epub_bytes(tmp_path)).json()
+    assert body["processing"] is False and body["reason"] == "not_requested"
+
+    old = LoreConfig(data_dir=tmp_path / "old")
+    conn = open_db(old.sqlite_path)
+    conn.execute("INSERT INTO books (id, title, file_path, status)"
+                 " VALUES ('b', 'B', 'b.epub', 'graphed')")
+    conn.commit()
+    conn.close()
+    client = TestClient(create_app(old, stages_factory=lambda c: [], clock=lambda: NOW),
+                        base_url="http://127.0.0.1:8766")
+    assert client.get("/api/prefs").json()["auto_process"] is True
 
 
 def test_daily_upload_quota(multi, tmp_path):
@@ -638,7 +737,9 @@ def _free_tier_app(tmp_path, monkeypatch, rpd):
     monkeypatch.setattr("lore.orchestrator.pipeline.limits_for", limit)
     app = create_app(cfg, stages_factory=lambda c: [FakeStage([], "extract")], clock=lambda: NOW,
                      upload_settings=UploadSettings(checks=Limits(max_pages=50)))
-    return TestClient(app, base_url="http://127.0.0.1:8766"), cfg
+    client = TestClient(app, base_url="http://127.0.0.1:8766")
+    auto_process(client)
+    return client, cfg
 
 
 def test_a_book_that_will_not_fit_todays_free_requests_says_how_big_and_how_long(tmp_path, monkeypatch):

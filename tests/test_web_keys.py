@@ -220,8 +220,12 @@ def test_continue_without_a_key_is_key_required(alice, root):
     assert r.status_code == 409 and r.json()["error"]["code"] == "key_required"
 
 
-def test_move_without_a_key_is_key_required(alice, root):
+def test_moving_a_processed_book_without_a_key_is_key_required(alice, root):
     _add_book(root, "alice", "b1")
+    conn = open_db(config_for(root, "alice").sqlite_path)
+    conn.execute("UPDATE books SET status = 'graphed'")
+    conn.commit()
+    conn.close()
     r = alice.post("/api/books/b1/move", json={"world": "Elsewhere", "create": True})
     assert r.status_code == 409 and r.json()["error"]["code"] == "key_required"
 

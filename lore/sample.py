@@ -1,4 +1,4 @@
-"""The sample library: one ready-made book every new reader starts with.
+"""The sample library: one ready-made book a new reader can try.
 
 A template is a complete per-user library directory (the layout of
 `<root>/users/<id>/`: lore.db, kuzu/, lancedb/, codex/, beats/, extractions/
@@ -11,14 +11,13 @@ and the rest) holding exactly one processed book. It lives at
   artifacts and the reader's personal state, rebuilds the codex entries the
   removal dropped from the saved answers, compacts the stores so nothing of
   the removed books is left in their files, and checks the result.
-* `seed_new_library` copies it into a brand-new user's directory, once, the
-  first time that directory is made (lore.tenancy.user_data_dir).
-* `add_to_empty_library` copies it into an existing library that has no
-  books (the Library panel's "Add the sample book").
+* `add_to_library` puts it in a reader's library ("Try the sample book"), in
+  a world of its own (`worlds.SAMPLE_WORLD`), so it never merges with theirs.
+  A library with no books takes the whole copy; one with books has the
+  sample's rows, graph and vectors copied in beside them.
 
-Every copy goes to a temp directory beside its destination and is renamed
-into place, so a crash never leaves half a library. `LORE_SAMPLE_LIBRARY=0`
-switches seeding and the button off.
+Every copy goes to a temp directory beside its destination first, so a crash
+never leaves half a library. `LORE_SAMPLE_LIBRARY=0` switches the offer off.
 """
 from __future__ import annotations
 
@@ -34,6 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from lore import library_lock
 from lore.config import LoreConfig
 from lore.library_lock import LOCK_NAME
 
@@ -67,7 +67,7 @@ def template_dir(root: Path) -> Path:
 
 
 def available(root: Path) -> bool:
-    """Seeding is on and a template exists under this data root."""
+    """The sample is on and a template exists under this data root."""
     return enabled() and (template_dir(root) / "lore.db").is_file()
 
 
@@ -167,37 +167,6 @@ def _staging(dest: Path, tag: str) -> Path:
     return dest.parent / f".{dest.name}.{tag}-{uuid.uuid4().hex[:8]}"
 
 
-def seed_new_library(root: Path, dest: Path) -> bool:
-    """Copy the template to `dest`, a library directory that does not exist
-    yet. True when this call put it there. False (and nothing changed) when
-    seeding is off, there is no template, or `dest` appeared meanwhile:
-    another request for the same user won the race, and its copy stands.
-    Never raises: a failed copy leaves no trace and the caller makes an
-    empty library as before."""
-    if dest.exists() or not available(root):
-        return False
-    template = template_dir(root)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    staged = _staging(dest, "seed")
-    try:
-        _copy_library(template, staged)
-        _rehome_dir(staged, dest)
-        try:
-            # Atomic; refused when another seed already put a library there.
-            os.rename(staged, dest)
-        except OSError:
-            return False
-        _fsync_dir(dest.parent)
-        log.info("seeded %s with the sample library", dest.name)
-        return True
-    except Exception:  # never in the way of an account's first request
-        log.exception("seeding %s with the sample library failed", dest.name)
-        return False
-    finally:
-        if staged.exists():
-            shutil.rmtree(staged, ignore_errors=True)
-
-
 def _fsync_dir(path: Path) -> None:
     with contextlib.suppress(OSError):
         fd = os.open(path, os.O_RDONLY)
@@ -208,7 +177,11 @@ def _fsync_dir(path: Path) -> None:
 
 
 class LibraryNotEmpty(SampleError):
-    """The library has books (or work under way): the sample is not merged in."""
+    """The library has books or work under way."""
+
+
+class AlreadyAdded(SampleError):
+    """The library already holds the sample book."""
 
 
 @contextlib.contextmanager
@@ -289,6 +262,227 @@ def add_to_empty_library(root: Path, library: Path) -> str:
     return book_id
 
 
+def add_to_library(root: Path, library: Path) -> str:
+    """Put the sample book in `library`, empty or not. Returns its id. Raises
+    AlreadyAdded, LibraryNotEmpty("busy") while the library is being written,
+    or SampleError when there is no template."""
+    from lore.db.sqlite import open_db
+
+    library = Path(library)
+    if not available(root):
+        raise SampleError("no sample library on this server")
+    conn = open_db(library / "lore.db")
+    try:
+        held = {r[0] for r in conn.execute("SELECT id FROM books")}
+    finally:
+        conn.close()
+    if held & book_ids(root):
+        raise AlreadyAdded("the library already has the sample book")
+    if not held:
+        return add_to_empty_library(root, library)
+    try:
+        with _library_lock(library), library_lock.hold(library, exclusive=True):
+            return _add_beside(root, library)
+    except library_lock.LibraryBusy:
+        raise LibraryNotEmpty("busy") from None
+
+
+# The sample's rows, table by table (parents before children; one transaction);
+# the value is the entity id's column, when a table has one.
+_BOOK_TABLES: tuple[tuple[str, str | None], ...] = (
+    ("books", None), ("chunks", None), ("sections", None), ("chapter_anchors", None), ("beats", None),
+    ("beat_entities", "entity_id"), ("codex_summaries", "entity_id"),
+    ("codex_entries", "entity_id"), ("jobs", None), ("book_jobs", None),
+    ("book_kosync", None),
+)
+
+
+def _add_beside(root: Path, library: Path) -> str:
+    """Copy the sample book into a library that has books: its files, its
+    graph and vectors, then its rows. Its entities are only ever its own (its
+    own world), so one whose id a reader's entity already has gets the next
+    free id of the same chain."""
+    from lore.db.kuzu_store import KuzuStore
+    from lore.db.lance_store import LanceStore
+    from lore.db.sqlite import open_db
+    from lore.graph.remove import remove_book_from_graph
+
+    config = LoreConfig(data_dir=library)
+    staged = _staging(library, "sample")
+    try:
+        _copy_library(template_dir(root), staged)
+        source = LoreConfig(data_dir=staged)
+        src = open_db(source.sqlite_path)  # migrates an older template
+        conn = open_db(config.sqlite_path)
+        kuzu = lance = None
+        try:
+            row = src.execute("SELECT id FROM books ORDER BY created_at LIMIT 1").fetchone()
+            if row is None:
+                raise SampleError("the sample library has no book")
+            book_id = row[0]
+            kuzu = KuzuStore(config.kuzu_dir / "graph")
+            lance = LanceStore(config.lancedb_dir)
+            # What an interrupted earlier try left behind.
+            remove_book_from_graph(conn, kuzu, lance, book_id)
+            for path in (staged / "inbox").glob("*"):
+                config.inbox_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, config.inbox_dir / path.name)
+            ids = _copy_graph(source, kuzu)
+            _copy_vectors(source, lance, ids, src)
+            _copy_rows(src, conn, ids, book_id, library)
+        finally:
+            if kuzu is not None:
+                kuzu.close()
+            src.close()
+            conn.close()
+    finally:
+        shutil.rmtree(staged, ignore_errors=True)
+    return book_id
+
+
+def _copy_graph(source: LoreConfig, kuzu) -> dict[str, str]:
+    """The sample's graph into `kuzu`, in one transaction. Returns the entity
+    ids that had to change, old to new."""
+    from lore.db.kuzu_store import KuzuStore
+    from lore.graph.loader import _run_in_transaction
+    from lore.resolve.normalize import normalize_name
+    from lore.resolve.resolver import disambiguated_entity_id
+
+    src = KuzuStore(source.kuzu_dir / "graph")
+    try:
+        def read(query: str) -> list[dict]:
+            result = src.execute(query)
+            names = result.get_column_names()
+            return [dict(zip(names, values)) for values in result]
+
+        nodes = {
+            "Book": read("MATCH (n:Book) RETURN n.id AS id, n.title AS title, n.author AS author"),
+            "Chapter": read("MATCH (n:Chapter) RETURN n.id AS id, n.book_id AS book_id,"
+                            " n.seq AS seq, n.title AS title"),
+            "Chunk": read("MATCH (n:Chunk) RETURN n.id AS id, n.book_id AS book_id,"
+                          " n.chapter_seq AS chapter_seq"),
+            "Entity": read("MATCH (n:Entity) RETURN n.id AS id, n.name AS name,"
+                           " n.kind AS kind, n.aliases AS aliases, n.books AS books"),
+        }
+        theirs = {r[0] for r in kuzu.execute("MATCH (e:Entity) RETURN e.id")}
+        taken = theirs | {e["id"] for e in nodes["Entity"]}
+        ids: dict[str, str] = {}
+        for entity in nodes["Entity"]:
+            if entity["id"] in theirs:
+                new = disambiguated_entity_id(
+                    normalize_name(entity["name"]), entity["kind"], taken)
+                taken.add(new)
+                ids[entity["id"]] = entity["id"] = new
+        statements = [
+            (f"CREATE (:{table} {{{', '.join(f'{k}: ${k}' for k in row)}}})", row)
+            for table, rows in nodes.items() for row in rows]
+        for rel, start, end in (("HAS_CHAPTER", "Book", "Chapter"),
+                                ("HAS_CHUNK", "Chapter", "Chunk"),
+                                ("MENTIONS", "Chunk", "Entity"),
+                                ("ALIAS_OF", "Entity", "Entity"),
+                                ("REL", "Entity", "Entity")):
+            columns = [r[1] for r in src.execute(f"CALL table_info('{rel}') RETURN *")]
+            returns = "".join(f", r.{c} AS {c}" for c in columns)
+            props = ", ".join(f"{c}: ${c}" for c in columns)
+            props = f" {{{props}}}" if props else ""
+            for row in read(f"MATCH (a:{start})-[r:{rel}]->(b:{end})"
+                            f" RETURN a.id AS a_id, b.id AS b_id{returns}"):
+                if start == "Entity":
+                    row["a_id"] = ids.get(row["a_id"], row["a_id"])
+                if end == "Entity":
+                    row["b_id"] = ids.get(row["b_id"], row["b_id"])
+                statements.append((
+                    f"MATCH (a:{start} {{id: $a_id}}), (b:{end} {{id: $b_id}})"
+                    f" CREATE (a)-[:{rel}{props}]->(b)", row))
+        _run_in_transaction(kuzu, statements)
+    finally:
+        src.close()
+    return ids
+
+
+def _statement_ids(src: sqlite3.Connection, ids: dict[str, str]) -> dict[str, str]:
+    """Codex statement ids are made from the entity id: old to new."""
+    from lore.codex.store import statement_id
+
+    return {old: statement_id(ids[entity], position, text)
+            for old, entity, position, text in src.execute(
+                "SELECT id, entity_id, position, statement FROM codex_entries")
+            if entity in ids}
+
+
+def _copy_vectors(source: LoreConfig, lance, ids: dict[str, str],
+                  src: sqlite3.Connection) -> None:
+    import lancedb
+
+    db = lancedb.connect(str(source.lancedb_dir))
+    present = set(db.list_tables().tables)
+
+    def rows(table: str) -> list[dict]:
+        return db.open_table(table).to_arrow().to_pylist() if table in present else []
+
+    chunks = rows("chunks")
+    for row in chunks:
+        row["entity_ids"] = [ids.get(i, i) for i in row["entity_ids"] or []]
+    entities = rows("entities")
+    for row in entities:
+        row["entity_id"] = ids.get(row["entity_id"], row["entity_id"])
+    codex, statements = rows("codex"), _statement_ids(src, ids)
+    for row in codex:
+        row["id"] = statements.get(row["id"], row["id"])
+    if chunks:
+        lance.add_chunks(chunks)
+    if entities:
+        lance.delete_entities([r["entity_id"] for r in entities])
+        lance.add_entities(entities)
+    lance.upsert_beats(rows("beats"))
+    lance.upsert_codex(codex)
+
+
+def _copy_rows(src: sqlite3.Connection, conn: sqlite3.Connection, ids: dict[str, str],
+               book_id: str, library: Path) -> None:
+    from lore import worlds
+
+    statements = _statement_ids(src, ids)
+    name, n = worlds.SAMPLE_WORLD, 1
+    while ((world := worlds.get_world(conn, name)) is not None
+           and worlds.books_in(conn, world.id)):
+        n += 1
+        name = f"{worlds.SAMPLE_WORLD} {n}"
+    with conn:
+        world_id = world.id if world is not None else conn.execute(
+            "INSERT INTO worlds (name) VALUES (?)", (name,)).lastrowid
+        for table, entity_column in _BOOK_TABLES:
+            columns, found = _rows(src, table)
+            for values in found:
+                row = dict(zip(columns, values))
+                if table == "jobs":
+                    row.pop("id")  # the reader's own numbering
+                if entity_column:
+                    row[entity_column] = ids.get(row[entity_column], row[entity_column])
+                if table == "codex_entries":
+                    row["id"] = statements.get(row["id"], row["id"])
+                if "world_id" in row:
+                    row["world_id"] = world_id
+                if table == "books":
+                    row["file_path"] = str(library / "inbox" / Path(row["file_path"]).name)
+                conn.execute(
+                    f"INSERT OR REPLACE INTO {table} ({', '.join(row)})"  # noqa: S608
+                    f" VALUES ({', '.join('?' for _ in row)})", list(row.values()))
+
+
+def _name_sample_world(conn: sqlite3.Connection, book_id: str) -> None:
+    """The sample's world in a copied library is `worlds.SAMPLE_WORLD`."""
+    from lore import worlds
+
+    world = worlds.world_of(conn, book_id)
+    if world is None or world.name == worlds.SAMPLE_WORLD:
+        return
+    other = worlds.get_world(conn, worlds.SAMPLE_WORLD)
+    if other is not None:  # carried over empty from the reader's library
+        worlds.delete_world(conn, other.id)
+    worlds.rename_world(conn, world.id, worlds.SAMPLE_WORLD)
+
+
 def _rows(conn: sqlite3.Connection, table: str) -> tuple[list[str], list[tuple]]:
     cur = conn.execute(f"SELECT * FROM {table}")  # noqa: S608 - fixed names
     return [d[0] for d in cur.description], cur.fetchall()
@@ -315,6 +509,8 @@ def _merge_personal(staged: Path, library: Path, carried: dict,
                 conn.execute("INSERT OR IGNORE INTO worlds (name) VALUES (?)", (name,))
         rehome(conn, library, staged)
         row = conn.execute("SELECT id FROM books ORDER BY created_at LIMIT 1").fetchone()
+        if row is not None:
+            _name_sample_world(conn, row[0])
         conn.execute("PRAGMA journal_mode = DELETE")
     finally:
         conn.close()

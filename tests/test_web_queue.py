@@ -93,8 +93,17 @@ def test_continue_refuses_what_local_mode_refuses(env):
     assert central_jobs(sessions) == []
 
 
+def processed(base, user: str, book: str) -> None:
+    """Only a book that is in the graph has move stages to run."""
+    conn = open_db(config_for(base, user).sqlite_path)
+    with conn:
+        conn.execute("UPDATE books SET status = 'graphed' WHERE id = ?", (book,))
+    conn.close()
+
+
 def test_move_enqueues_with_the_target_world(env):
     client, base, sessions, calls = env
+    processed(base, "alice", "b1")
     r = client.post("/api/books/b1/move", headers={HEADER: "alice"},
                     json={"world": "Baker Street", "create": True})
     assert r.status_code == 202
@@ -145,6 +154,7 @@ def test_the_worker_then_runs_it_in_the_users_library(env):
 
 def test_the_move_through_the_worker(env):
     client, base, sessions, _ = env
+    processed(base, "alice", "b1")
     r = client.post("/api/books/b1/move", headers={HEADER: "alice"},
                     json={"world": "W", "create": True}).json()
     ran = []
