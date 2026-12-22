@@ -54,6 +54,13 @@ def test_the_manifest_cover_wins_over_the_first_page(tmp_path):
     assert cover.epub_cover(path) == (PNG, "png")
 
 
+def test_markup_with_entity_declarations_is_not_parsed(tmp_path):
+    bomb = make_epub(tmp_path / "b.epub", manifest=ITEM.format('properties="cover-image"'), files=IMAGES)
+    with zipfile.ZipFile(bomb, "a") as z:  # a later copy of the OPF, with an entity, is the one read
+        z.writestr("OPS/book.opf", '<!DOCTYPE p [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;">]><package/>')
+    assert cover.epub_cover(bomb) is None
+
+
 def test_no_cover(tmp_path, monkeypatch):
     assert cover.epub_cover(make_epub(tmp_path / "a.epub")) is None
     # Not an image whatever it is called, a path out of the zip, not a zip at all.

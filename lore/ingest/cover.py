@@ -76,8 +76,10 @@ def _candidates(z: zipfile.ZipFile):
     """Zip names that may be the cover, best first: the manifest's cover-image item, the `cover` meta, the guide's
     cover reference, then the first image of the first page."""
     def xml(name: str):
+        # A book added outside the upload check (CLI, folder) can hold entity declarations: refuse them, as
+        # upload_check does, rather than let the parser expand them.
         data = _read(z, name, _MAX_MARKUP_BYTES)
-        return None if data is None else ElementTree.fromstring(data)
+        return None if data is None or b"<!ENTITY" in data else ElementTree.fromstring(data)
 
     container = xml("META-INF/container.xml")
     rootfile = None if container is None else container.find(".//{*}rootfile")
