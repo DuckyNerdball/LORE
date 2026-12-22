@@ -607,7 +607,6 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
           </nav>
         )}
         <div className="reader-stage">
-          {shown && <ReaderOffer key={shown.id} book={shown} page={turned.book === shown.id ? turned.n : 0} />}
           {!range && !failed && <p className="note reader-note" role="status">{READER.loading}</p>}
           {failed && (
             <p className="note reader-note" role="alert">{READER.failed}{" "}
@@ -630,6 +629,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
             </div>
           )}
           {here && here.number ? <PositionPrompt chapter={here} worlds={worlds} onMoved={onPositionChange} /> : null}
+          {shown && <ReaderOffer key={shown.id} book={shown} page={turned.book === shown.id ? turned.n : 0} />}
           <div className="reader-foot" aria-hidden="true"><span className="reader-status" title={READER.statusPageHint}>{statusText}</span></div>
         </div>
       </div>

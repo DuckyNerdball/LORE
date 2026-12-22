@@ -6,7 +6,7 @@ import type { LibraryBook } from "../types";
 import { isWorking } from "../useProcessingWatch";
 import { ProcessOffer } from "./ProcessOffer";
 
-/** Under the reader's bar, for a book that isn't set up: the offer (once it is due), or how setting it up is going.
+/** Under the page (in the layout, so it covers no text and the app bar never covers it), for a book that isn't set up: the offer (once it is due), or how setting it up is going.
  *  `page` counts the reader's page turns in this book. */
 export function ReaderOffer({ book, page }: { book: LibraryBook; page: number }) {
   const unstarted = isUnstarted(book);

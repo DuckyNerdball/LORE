@@ -73,7 +73,8 @@ export function ChatPane({ attached = null, onDetach, onClose, ask, limited = fa
         <HistoryView {...history} onReplay={(id) => { history.onReplay(id); back(); }} onClose={back} />
       ) : (<>
       <div className="thread" aria-live="polite">
-        {!inChat && (
+        {!inChat && offer && !offer.processed && <ProcessOffer context="chat" book={offer} />}
+        {!inChat && !(offer && !offer.processed) && (
           <div className="empty">
             <p>{UI.emptyIntro}</p>
             {examples.length > 0 && (

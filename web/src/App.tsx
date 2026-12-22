@@ -176,7 +176,7 @@ function ReadingApp() {
   const closeFlow = useCallback(() => setFlow(undefined), []);
   // A Continue or a move answered key_required or key_invalid (an ask shows the offer in the answer's place).
   useEffect(() => (isMulti() ? onKeyProblem(() => setFlow((f) => (f === undefined ? null : f))) : undefined), []);
-  // A book just set up: said at once, but in Read only as the reader turns the page.
+  // A book just set up: said at once, but in Read only as the reader turns the page (and gone on the turn after).
   const [ready, setReady] = useState<{ title: string; shown: boolean } | null>(null);
   const inRead = mode === "read" && !inLibrary;
   const onReady = useCallback((b: LibraryBook) => {
@@ -184,7 +184,7 @@ function ReadingApp() {
     libraryChanged();
   }, [libraryChanged]);
   const started = useProcessingWatch(bookStatus, inLibrary, onReady);
-  const onPage = useCallback(() => setReady((r) => (r && !r.shown ? { ...r, shown: true } : r)), []);
+  const onPage = useCallback(() => setReady((r) => r && (r.shown ? null : { ...r, shown: true })), []);
   // What can't be answered about yet: the reader's book when nothing in scope is set up, else the sample (which needs
   // the reader's key to be asked about).
   const offer = useMemo((): OfferBook | null => {
@@ -247,7 +247,7 @@ function ReadingApp() {
         {mode === "read" && <Reader books={books} worlds={worlds ?? []} target={readerTarget} onAsk={askAbout} onWhat={whatIsThis} onPositionChange={positionChanged} onChrome={setBarHidden} chromeHidden={barHidden} barSlot={barSlot} onBook={setReadBook}
           status={bookStatus} onShelfChange={libraryChanged} onPage={onPage} />}
       </div>
-      {mode === "read" && !chatOpen && <button className="chat-fab" type="button" aria-label={READER.openChat} aria-keyshortcuts="Control+\ Meta+\" onClick={() => { setChat(true); focusAsk(); }}>{READER.openChatShort}</button>}
+      {mode === "read" && !chatOpen && graphed.length > 0 && <button className="chat-fab" type="button" aria-label={READER.openChat} aria-keyshortcuts="Control+\ Meta+\" onClick={() => { setChat(true); focusAsk(); }}>{READER.openChatShort}</button>}
       </ReaderLinkContext.Provider>
       </>)}
       {ready && (ready.shown || !inRead) && (

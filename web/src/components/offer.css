@@ -29,6 +29,7 @@
 .flow-body{display:flex;flex-direction:column;gap:14px}
 .flow-body p{margin:0}
 .flow-check{display:flex;align-items:center;gap:8px}
+.shelf-empty .mark-icon{width:72px;height:72px;margin:0}
 .reader-shelf{margin:auto;padding:24px 20px;align-items:center;text-align:center;max-width:460px}
 .reader-shelf .row-start{justify-content:center}
 .reader-shelf .lib-sample{align-items:center}

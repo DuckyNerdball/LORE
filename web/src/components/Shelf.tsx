@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { openAddBook } from "../addBook";
 import { api, isError } from "../api";
 import { LIBPAGE, LIBRARY } from "../messages";
+import { LoreMark } from "./LoreMark";
 
 /** "Try the sample book": put it in the library, in a world of its own. */
 export function SampleButton({ onAdded, lead = true }: { onAdded: () => void; lead?: boolean }) {
@@ -35,13 +36,13 @@ export function EmptyShelf({ sample = false, onSampleAdded, className = "" }:
   }, []);
   return (
     <div className={`shelf-empty ${className}`.trim()}>
+      <LoreMark />
       <h2>{LIBPAGE.emptyTitle}</h2>
       <p>{LIBPAGE.emptyLead}</p>
       <div className="row-start">
         <button className="tbtn primary" type="button" onClick={() => openAddBook()}>{LIBPAGE.add}</button>
         {classics && <button className="tbtn" type="button" onClick={() => openAddBook("classics")}>{LIBPAGE.emptyFreeButton}</button>}
       </div>
-      {classics && <p className="hint">{LIBPAGE.emptyFree}</p>}
       {sample && <SampleButton onAdded={onSampleAdded} />}
     </div>
   );
