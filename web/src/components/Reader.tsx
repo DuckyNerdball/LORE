@@ -1,6 +1,6 @@
 import { Icon } from "./icons";
 import { createPortal } from "react-dom";
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, isError } from "../api";
 import { READER } from "../messages";
 import { DEFAULT_TEXT, loadFill, loadLastBook, loadPlace, loadText, saveFill, savePlace, saveText, SIZE_MAX, SIZE_MIN, type FontFamily, type ReadMode, type TextSettings, type Width } from "../readerStore";
@@ -13,6 +13,7 @@ import { useKosync } from "../useKosync";
 import type { Book, ChapterRef, ChapterText, LibraryBook, LibraryStatus, MatterRef, World } from "../types";
 import { isUnstarted } from "../offer";
 import { ReaderOffer } from "./ReaderOffer";
+import { NoteSlot } from "./NoteSlot";
 import { SelectionPopover, type Pick } from "./SelectionPopover";
 import { EmptyShelf } from "./Shelf";
 
@@ -122,12 +123,14 @@ const stepOf = (clip: HTMLElement) => clip.clientWidth + (parseFloat(getComputed
  *  next chapter flows in as the reader nears the end of this one. Contents and the book picker only jump. The place is
  *  remembered per book. Reading is never limited (it is the reader's own book): the gentle prompt offers to move the
  *  spoiler limit when the chapter in view is past it, and never moves it by itself. */
-export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionChange, onChrome, onBook, chromeHidden = false, barSlot = null, status = null, onShelfChange, onPage }:
+export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionChange, onChrome, onBook, chromeHidden = false, barSlot = null, status = null, onShelfChange, onPage, note = null }:
   { books: Book[]; worlds?: World[]; target: ReaderTarget | null;
     onAsk: (s: ReadSelection) => void; onWhat: (s: ReadSelection) => void; onPositionChange?: () => void;
     onChrome?: (hidden: boolean) => void; onBook?: (bookId: string | null) => void; chromeHidden?: boolean; barSlot?: HTMLElement | null;
     // The library's book status (which books are set up, and how setting up goes), and the sample added to an empty one.
-    status?: LibraryStatus | null; onShelfChange?: () => void; onPage?: () => void }) {
+    status?: LibraryStatus | null; onShelfChange?: () => void; onPage?: () => void;
+    // Shown under the text in place of the book's own offer or chip.
+    note?: ReactNode }) {
   // Every book can be read, set up or not.
   const readable = books;
   const [bookId, setBookId] = useState<string | null>(() => target?.bookId ?? loadLastBook());
@@ -629,7 +632,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
             </div>
           )}
           {here && here.number ? <PositionPrompt chapter={here} worlds={worlds} onMoved={onPositionChange} /> : null}
-          {shown && <ReaderOffer key={shown.id} book={shown} page={turned.book === shown.id ? turned.n : 0} />}
+          <NoteSlot>{note ?? (shown && <ReaderOffer key={shown.id} book={shown} page={turned.book === shown.id ? turned.n : 0} />)}</NoteSlot>
           <div className="reader-foot" aria-hidden="true"><span className="reader-status" title={READER.statusPageHint}>{statusText}</span></div>
         </div>
       </div>

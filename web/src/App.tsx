@@ -7,6 +7,7 @@ import { ChatPane } from "./components/ChatPane";
 import { Modal } from "./components/Modal";
 import { ProcessFlow } from "./components/ProcessFlow";
 import { ReadyToast } from "./components/ReadyToast";
+import { NoteSlot } from "./components/NoteSlot";
 import { GraphPane } from "./components/GraphPane";
 import { QuickSwitcher } from "./components/QuickSwitcher";
 import { Reader, type ReadSelection } from "./components/Reader";
@@ -17,6 +18,7 @@ import { LibraryPage } from "./components/LibraryPage";
 import { TopBar } from "./components/TopBar";
 import { closeLibrary, useIsLibrary } from "./libraryRoute";
 import { HISTORY, OFFER, READER } from "./messages";
+import { scopeGroups } from "./scope";
 import { isUnstarted, offerBookOf, SetUpContext, type OfferBook } from "./offer";
 import { isMulti } from "./routing";
 import { applyMotion, loadInternals, loadMotion, saveInternals } from "./settings";
@@ -185,19 +187,19 @@ function ReadingApp() {
   }, [libraryChanged]);
   const started = useProcessingWatch(bookStatus, inLibrary, onReady);
   const onPage = useCallback(() => setReady((r) => r && (r.shown ? null : { ...r, shown: true })), []);
-  // What can't be answered about yet: the reader's book when nothing in scope is set up, else the sample (which needs
+  // What can't be answered about yet: when nothing in scope is set up, the reader's book; else the sample (which needs
   // the reader's key to be asked about).
   const offer = useMemo((): OfferBook | null => {
-    const last = loadLastBook();
-    const unstarted = books.filter((b) => b.status !== "graphed"
-      && (bookStatus?.books ?? []).every((s) => s.id !== b.id || isUnstarted(s)));
-    if (books.length && !books.some((b) => b.status === "graphed")) {
-      const b = unstarted.find((x) => x.id === last) ?? unstarted[0];
+    const scope = scopeGroups(books, worlds ?? [], world).flatMap((g) => g.books).filter((b) => !hiddenBooks.has(b.id));
+    if (scope.length && !scope.some((b) => b.status === "graphed")) {
+      const unstarted = scope.filter((b) => (bookStatus?.books ?? []).every((s) => s.id !== b.id || isUnstarted(s)));
+      const reading = readBook ?? loadLastBook();
+      const b = unstarted.find((x) => x.id === reading) ?? unstarted[0];
       return b ? offerBookOf(b) : null;
     }
     const sample = bookStatus?.books.find((s) => s.is_sample && books.some((b) => b.id === s.id));
     return sample ? offerBookOf(sample) : null;
-  }, [books, bookStatus, readBook]);
+  }, [books, bookStatus, readBook, worlds, world, hiddenBooks]);
   // "What is this?": asked at once, with the passage as context.
   const whatIsThis = useCallback((s: ReadSelection) => {
     setChat(true);
@@ -217,6 +219,9 @@ function ReadingApp() {
   }, [worlds, switchWorld, chooseMode, setChat]);
   const graphed = books.filter((b) => b.status === "graphed");
   const noBooks = graphed.length > 0 && graphed.every((b) => hiddenBooks.has(b.id));
+  const readyNote = ready && (ready.shown || !inRead) ? (
+    <ReadyToast title={ready.title} onClose={() => setReady(null)} onAsk={() => { setReady(null); closeLibrary(); setChat(true); focusAsk(); }} />
+  ) : null;
   if (chosenMode === null && !shelfRead) return <div className="app" aria-busy="true" />;
   return (
     <SetUpContext.Provider value={setUp}>
@@ -234,6 +239,7 @@ function ReadingApp() {
           <button className="tbtn" type="button" onClick={ask.declineImport}>{HISTORY.importNo}</button>
         </div>
       )}
+      {!inRead && readyNote && <NoteSlot>{readyNote}</NoteSlot>}
       {inLibrary ? (
         <LibraryPage showInternals={showInternals} onChange={libraryChanged}
           onRead={readBookFromLibrary} onAsk={(b) => focusOnBook(b, true)} onGraph={(b) => focusOnBook(b, false)} />
@@ -245,14 +251,11 @@ function ReadingApp() {
         <GraphPane key={ask.run} state={ask.state} hiddenBooks={hiddenBooks} hoverChunks={hoverChunks} noBooks={noBooks} books={books} overview={overview} world={world} positionVersion={positionVersion} onAsk={ask.ask}
           section={reading.run === ask.run ? reading.index : null} offer={offer} />
         {mode === "read" && <Reader books={books} worlds={worlds ?? []} target={readerTarget} onAsk={askAbout} onWhat={whatIsThis} onPositionChange={positionChanged} onChrome={setBarHidden} chromeHidden={barHidden} barSlot={barSlot} onBook={setReadBook}
-          status={bookStatus} onShelfChange={libraryChanged} onPage={onPage} />}
+          status={bookStatus} onShelfChange={libraryChanged} onPage={onPage} note={readyNote} />}
       </div>
       {mode === "read" && !chatOpen && graphed.length > 0 && <button className="chat-fab" type="button" aria-label={READER.openChat} aria-keyshortcuts="Control+\ Meta+\" onClick={() => { setChat(true); focusAsk(); }}>{READER.openChatShort}</button>}
       </ReaderLinkContext.Provider>
       </>)}
-      {ready && (ready.shown || !inRead) && (
-        <ReadyToast title={ready.title} onClose={() => setReady(null)} onAsk={() => { setReady(null); closeLibrary(); setChat(true); focusAsk(); }} />
-      )}
       {flow !== undefined && (
         <Modal title={OFFER.title} onClose={closeFlow} className="flow">
           <ProcessFlow book={flow} onClose={closeFlow} onStarted={(b) => started(b.id)} />

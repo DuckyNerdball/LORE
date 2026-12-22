@@ -3,6 +3,7 @@ import { scopeMenu, worldSelect, typeInto } from "./testUtils";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { OFFER, ONBOARD, PROVIDERS } from "./messages";
+import { WORLD_KEY } from "./worlds";
 
 const quota = vi.fn(() => Promise.resolve({ provider: "gemini", models: [], resets_at: "2026-10-08T07:00:00Z" }));
 const overview = vi.fn((_world?: string) => Promise.resolve({ nodes: [{ id: "h", name: "Holmes", kind: "Character", books: [] }], edges: [], truncated: false, depth: 0 }));
@@ -226,5 +227,23 @@ test("browser-only chats are offered for import in a banner; Import posts them a
     await waitFor(() => expect(screen.queryByText(/Import your 1 saved chat/)).toBeNull());
   } finally {
     chatList.mockImplementation(() => Promise.resolve({ error: { code: "unreachable", message: "" } }));
+  }
+});
+
+test("a scope with nothing set up gets that book's offer in the chat, though other books are ready", async () => {
+  const shelf = (id: string, title: string, status: string) => ({ id, title, author: null, status, chunk_count: 1, entity_count: 0 });
+  library.mockResolvedValue({ books: [shelf("d", "Dracula", "chunked"), shelf("e", "Emma", "graphed")], note: null } as never);
+  worlds[0].books = [{ id: "d", title: "Dracula" }] as never;
+  worlds[1].books = [{ id: "e", title: "Emma" }] as never;
+  localStorage.setItem(WORLD_KEY, "1");
+  try {
+    render(<App />);
+    expect(await screen.findByText(OFFER.chat("Dracula"))).toBeInTheDocument();
+    await userEvent.type(screen.getByPlaceholderText("Ask about your books…"), "who?{Enter}");
+    await screen.findByText("who?");
+    expect(screen.getByText(OFFER.chat("Dracula"))).toBeInTheDocument();
+  } finally {
+    worlds[0].books = []; worlds[1].books = [];
+    library.mockResolvedValue({ books: [], note: null });
   }
 });
