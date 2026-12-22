@@ -15,6 +15,11 @@ const PATHS = {
   close: <path d="M6 6l12 12M18 6L6 18" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   out: <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />,
+  grid: <><rect x="4" y="4" width="7" height="7" rx="1" /><rect x="13" y="4" width="7" height="7" rx="1" /><rect x="4" y="13" width="7" height="7" rx="1" /><rect x="13" y="13" width="7" height="7" rx="1" /></>,
+  list: <path d="M9 6h11M9 12h11M9 18h11M4 6h2M4 12h2M4 18h2" />,
+  search: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></>,
+  filter: <path d="M4 6h16M7 12h10M10 18h4" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
 };
 export type IconName = keyof typeof PATHS;
 

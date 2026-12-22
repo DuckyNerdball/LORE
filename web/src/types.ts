@@ -153,6 +153,8 @@ export interface StepPlan { steps: PlanStep[]; step: number; of: number; seconds
 // `processing`: running, or queued for the worker; the book can't be deleted until it is over.
 export interface LibraryBook { id: string; title: string; author: string | null; status: string;
   world: string | null; series: string | null; series_index: number | null; job: BookJob | null; processing?: boolean;
+  // When the book was added (UTC, "YYYY-MM-DD HH:MM:SS"); absent from an older server.
+  added_at?: string | null;
   // The sample book LORE gave a new account (multi mode); tagged in the Library.
   is_sample?: boolean;
   // A free classic: its source link (Project Gutenberg).
@@ -244,6 +246,8 @@ export type ProgressState = "finished" | "reading" | "not_started";
 export interface PositionBook { id: string; title: string; series: string | null; series_index: number | null; chapters: number;
   order: "current" | "before" | "after" | "unknown"; sections?: PositionSection[];
   state: ProgressState; progress_chapter: number; forced?: boolean;
+  // Finished because the reader said so (every book is "finished" until they say otherwise).
+  marked_finished?: boolean;
   // KOReader progress sync, when it is set up: whether the book is linked, and the device's last place.
   sync?: BookSync }
 export interface ReadingPositionData { world: WorldRef; enabled: boolean; book_id: string | null; chapter: number;

@@ -9,6 +9,7 @@ import { place, type Positions } from "../layout";
 import { EXPLORE, STEP_LABEL, UI, UNSTARTED, WORLDS } from "../messages";
 import { ReaderLinkContext } from "../readerLink";
 import type { Book, Depth, PathResult, SearchHit, SubgraphData, SubgraphLink } from "../types";
+import { HiddenBooks, lookupEntities, outOfScope } from "../scope";
 import { worldSlot } from "../worlds";
 import { ConnectionView, type Connection } from "./ConnectionView";
 import { EdgeView } from "./EdgeView";
@@ -22,10 +23,9 @@ type Mode = "answer" | "library";
 // Each drawing keeps its own layout: the library, the answer whole, and a big answer's focused view.
 type Layout = Mode | "focused";
 type Panel = { type: "entity"; id: string } | { type: "edge"; a: string; b: string };
-// Ids per /api/entities request: keeps the URL well under the server's request-line limit.
-const KIND_BATCH = 100;
 const KIND_DELAY_MS = 150;
 const BLANK = initialState();
+const noPositions = (): Record<Layout, Positions> => ({ answer: new Map(), library: new Map(), focused: new Map() });
 
 // The path as a small subgraph, drawn like an expansion so its nodes and links join the graph.
 function pathData(r: PathResult): SubgraphData {
@@ -70,7 +70,8 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
   const [focusChoice, setFocusChoice] = useState<FocusChoice>(() => loadFocus());
   const [kinds, setKinds] = useState<KindMap>({});
   const asked = useRef(new Set<string>());
-  const positions = useRef<Record<Layout, Positions>>({ answer: new Map(), library: new Map(), focused: new Map() });
+  const positions = useRef<Record<Layout, Positions>>(noPositions());
+  const laidFor = useRef(hiddenBooks);
   const bookTitles = useMemo(() => new Map(books.map((b) => [b.id, b.title])), [books]);
   const graphed = useMemo(() => books.filter((b) => b.status === "graphed"), [books]);
   // What the graph draws from: not the books still to be started. With only those shown, it says so.
@@ -87,7 +88,7 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
     lastWorld.current = world;
     setChosen("library"); setPanel(null); setConnection(null);
     setExpansions({ answer: [], library: [] });
-    positions.current = { answer: new Map(), library: new Map(), focused: new Map() };
+    positions.current = noPositions();
   }, [world]);
 
   const lastPosition = useRef(positionVersion);
@@ -96,7 +97,7 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
     lastPosition.current = positionVersion;
     setConnection(null);
     setExpansions({ answer: [], library: [] });
-    positions.current = { answer: new Map(), library: new Map(), focused: new Map() };
+    positions.current = noPositions();
   }, [positionVersion]);
 
   const libraryOverview = overview?.nodes.length ? overview : null;
@@ -115,15 +116,17 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
   const canFocus = mode === "answer" && focusable(whole);
   const view = useMemo(() => (canFocus && focusChoice === "focused" ? focusGraph(whole) : whole), [whole, canFocus, focusChoice]);
   const layout: Layout = view.focus ? "focused" : mode;
-  const uncategorized = useMemo(() => state.edges.reduce((a, pe) => a + (pe?.edges.filter((e) => e.predicate === UNCATEGORIZED).length ?? 0), 0), [state.edges]);
+  const uncategorized = useMemo(() => state.edges.reduce((a, pe) => a + (pe?.edges.filter((e) => e.predicate === UNCATEGORIZED && !hiddenBooks.has(e.book_id)).length ?? 0), 0), [state.edges, hiddenBooks]);
   const chooseFocus = (c: FocusChoice) => { setFocusChoice(c); saveFocus(c); };
   const anchor = pathSub ? pathSub.nodes[0]?.id : expansions[mode].at(-1)?.root ?? null;
   // An expansion or a path pins the camera, and with it every node already on screen.
   const pinned = expansions[mode].length > 0 || !!pathSub;
   const pos = useMemo(() => {
+    // A changed book selection is laid out afresh: what remains closes up rather than keeping the gaps.
+    if (laidFor.current !== hiddenBooks) { laidFor.current = hiddenBooks; positions.current = noPositions(); }
     positions.current[layout] = place(positions.current[layout], view, anchor ?? null, !!view.overview, pinned);
     return positions.current[layout];
-  }, [view, layout, anchor, pinned]);
+  }, [view, layout, anchor, pinned, hiddenBooks]);
   // A deep answer's section in view: its part stands out (after the layout, which it leaves alone).
   const sectioned = !!state.plan || state.sections.length > 0;
   const part = mode === "answer" && sectioned && section !== null && (state.seeds[section] || state.edges[section]) ? section : null;
@@ -132,8 +135,9 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
   const partHeading = part === null || drawn === view ? null
     : state.sections.find((x) => x.index === part)?.heading ?? state.plan?.sections.find((x) => x.index === part)?.heading ?? null;
 
-  // Search edges name their ends but not their kinds: look those up, once per id per ask.
-  const missing = unknownKinds(view).filter((id) => !asked.current.has(id) && !id.includes(","));
+  // Search edges name their ends but not their kinds: look those up, once per id per ask. Their books too: one left
+  // out of the selection for now may turn out to be in a selected book.
+  const missing = [...unknownKinds(view), ...(view.unscoped ?? [])].filter((id) => !asked.current.has(id) && !id.includes(","));
   const missingKey = missing.join(",");
   useEffect(() => {
     if (!missingKey) return;
@@ -141,12 +145,10 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
     const timer = setTimeout(() => {
       const ids = missingKey.split(",");
       ids.forEach((id) => asked.current.add(id));
-      for (let i = 0; i < ids.length; i += KIND_BATCH) {
-        api.entities(ids.slice(i, i + KIND_BATCH), world).then((r) => {
-          if (!mounted.current || isError(r) || !r.entities.length) return;
-          setKinds((k) => ({ ...k, ...Object.fromEntries(r.entities.map((e) => [e.id, { kind: e.kind, books: e.books, world: e.world }])) }));
-        });
-      }
+      lookupEntities(ids, world).then((found) => {
+        if (!mounted.current || !found.length) return;
+        setKinds((k) => ({ ...k, ...Object.fromEntries(found.map((e) => [e.id, { kind: e.kind, books: e.books, world: e.world }])) }));
+      });
     }, KIND_DELAY_MS);
     return () => clearTimeout(timer);
   }, [missingKey, world]);
@@ -178,11 +180,25 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
     const token = ++connectToken.current;
     setConnection({ from, to: target, status: "loading" });
     const r = await api.path(from.id, to.id, world);
+    // A path that leaves the selected books is no path in this graph.
+    const gone = !isError(r) && r.found ? await outOfScope(r.nodes.map((n) => n.id), world, hiddenBooks) : null;
     if (!mounted.current || token !== connectToken.current) return;
-    setConnection({ from, to: target, result: isError(r) ? undefined : r,
-      status: isError(r) ? "error" : r.found ? "found" : r.timed_out ? "timed_out" : "none" });
+    setConnection({ from, to: target, result: isError(r) || gone?.size ? undefined : r,
+      status: isError(r) ? "error" : r.found && !gone?.size ? "found" : r.timed_out ? "timed_out" : "none" });
   };
   const clearPath = () => { connectToken.current++; setConnection(null); };
+  // A changed selection: the camera fits what remains, the path goes, and so does a panel on what is no longer shown.
+  const fittedFor = useRef(hiddenBooks);
+  useEffect(() => {
+    if (fittedFor.current === hiddenBooks) return;
+    fittedFor.current = hiddenBooks;
+    setFitRequest((n) => n + 1);
+    clearPath();
+    if (!panel) return;
+    outOfScope(panel.type === "entity" ? [panel.id] : [panel.a, panel.b], world, hiddenBooks).then((gone) => {
+      if (mounted.current && gone.size) setPanel((p) => (p === panel ? null : p));
+    });
+  }, [hiddenBooks]);
   const changeFilters = (f: Filters) => { setFilters(f); saveFilters(f); };
 
   const running = state.steps.find((s) => s.state === "running");
@@ -194,6 +210,7 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
   const busy = state.status === "running";
   const seedIds = useMemo(() => new Set(state.seeds.flatMap((list) => list?.map((s) => s.id) ?? [])), [state.seeds]);
   return (
+    <HiddenBooks.Provider value={hiddenBooks}>
     <section className="pane graphpane" aria-label="Evidence graph">
       <div className="gbar">
         <span className="stage">{stage}</span>
@@ -236,7 +253,7 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
       </div>
       <div className="gtools">
         <EntitySearch world={world} label={EXPLORE.searchLabel} placeholder={EXPLORE.searchPlaceholder} onPick={(h) => openEntity(h.id)} />
-        <FilterBar filters={filters} onChange={changeFilters} books={started.map((b) => ({ id: b.id, title: b.title }))} hiddenCount={view.hiddenByFilters ?? 0}
+        <FilterBar filters={filters} onChange={changeFilters} books={started.filter((b) => !hiddenBooks.has(b.id)).map((b) => ({ id: b.id, title: b.title }))} hiddenCount={view.hiddenByFilters ?? 0}
           uncategorized={mode === "answer" && uncategorized > 0 ? uncategorized : undefined} />
         {!noBooks && view.nodes.length > 0 && narrow && <button className="tbtn fit-icon" type="button" aria-label={UI.fitGraph} title={UI.fitGraph} onClick={() => setFitRequest((n) => n + 1)}>{"\u2922"}</button>}
       </div>
@@ -262,5 +279,6 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
         )}
       </div>
     </section>
+    </HiddenBooks.Provider>
   );
 }

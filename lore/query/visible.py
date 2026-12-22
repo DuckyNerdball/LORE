@@ -304,6 +304,8 @@ def change_progress(world_books: Iterable[str], progress: Progress,
     shown = book_states(books, progress, infos)
     new = dict(shown)
     new[book_id] = BookState(state, max(0, int(chapter)) if state == READING else 0)
+    # What the reader has said is finished: this book, or the ones their choice implies.
+    marked = set(progress.finished) | ({book_id} if state == FINISHED else set())
     placed = _placeable(infos, books)
     if book_id in placed:
         key, index = placed[book_id]
@@ -312,10 +314,11 @@ def change_progress(world_books: Iterable[str], progress: Progress,
                 continue
             if i < index and state in (READING, FINISHED):
                 new[b] = BookState(FINISHED)
+                marked.add(b)
             elif i > index and state in (READING, NOT_STARTED):
                 new[b] = BookState(NOT_STARTED)
     after = Progress.of({b: s.chapter for b, s in new.items() if s.state == READING},
-                        [b for b, s in new.items() if s.state == NOT_STARTED])
+                        [b for b, s in new.items() if s.state == NOT_STARTED], marked)
     final = book_states(books, after, infos)
     filled = {b: s.state for b, s in final.items()
               if b != book_id and s.state != shown[b].state}

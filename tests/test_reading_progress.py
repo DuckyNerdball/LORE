@@ -11,7 +11,7 @@ from lore.db.sqlite import open_db, schema_version
 from lore.query import visible
 from lore.query.models import BookInfo
 from lore.query.scope import resolve_scopes
-from lore.query.visible import FINISHED, NOT_STARTED, READING, sees
+from lore.query.visible import FINISHED, NOT_STARTED, READING, change_progress, sees
 from lore.reading_position import (
     Progress, ReadingPosition, get_position, progress_position, set_position,
 )
@@ -261,3 +261,21 @@ def test_a_bad_change_is_refused(client):
                  {"change": {"book_id": "hb1", "state": "halfway"}}):
         r = client.put("/api/reading-position", params={"world": HOLLOW}, json=body)
         assert r.status_code in (400, 422), body
+
+
+def test_what_the_reader_marked_finished_is_told_from_the_default():
+    infos = {b: BookInfo(title=b, series="S", series_index=i) for i, b in enumerate(("a", "b"), 1)}
+    after, _ = change_progress(["a", "b"], Progress(), infos, "b", "finished")
+    assert after.finished == ("a", "b") and not after.limits()
+    assert Progress.from_json(after.to_json()) == after
+    # Read again, it is no longer finished; a list stored before the field has none.
+    again, _ = change_progress(["a", "b"], after, infos, "b", "reading", 1)
+    assert again.finished == ("a",)
+    assert Progress.from_json('{"reading": {}, "unread": []}') == Progress()
+
+
+def test_the_endpoint_marks_only_the_books_the_reader_finished(client):
+    got = client.get("/api/reading-position", params={"world": HOLLOW}).json()
+    assert not any("marked_finished" in b for b in got["books"])
+    got = change(client, "hb2", FINISHED)
+    assert [b.get("marked_finished", False) for b in got["books"]] == [True, True, False]
