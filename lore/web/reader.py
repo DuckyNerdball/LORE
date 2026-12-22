@@ -50,10 +50,11 @@ def chapter_list(conn: sqlite3.Connection, book_id: str,
         _settle_front_matter(conn, book_id, inbox_dir)
     story = story_chapters(conn, book_id)
     seqs = {c["seq"] for c in story}
-    matter = [{"seq": r.seq, "heading": r.heading, "matter": r.matter}
-              for r in section_rows(conn, book_id) if r.matter != STORY and r.seq not in seqs]
     # How long each is, in characters: the reader's page count is estimated from them.
     sizes = dict(chapter_sizes(conn, book_id))
+    # A section with no text of its own (a title page) has nothing to open, so it is not listed.
+    matter = [{"seq": r.seq, "heading": r.heading, "matter": r.matter}
+              for r in section_rows(conn, book_id) if r.matter != STORY and r.seq not in seqs and r.seq in sizes]
     return ([{**c, "chars": sizes.get(c["seq"], 0)} for c in story],
             sorted(({**m, "chars": sizes.get(m["seq"], 0)} for m in matter), key=lambda m: m["seq"]))
 

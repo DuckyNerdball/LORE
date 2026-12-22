@@ -207,6 +207,17 @@ def test_chapter_list_has_matter_apart(config):
     assert all(isinstance(c["chars"], int) for c in body["chapters"] + body["matter"])
 
 
+def test_a_section_with_no_text_is_not_listed(config):
+    conn = open_db(config.sqlite_path)
+    conn.execute("INSERT INTO sections (book_id, chapter_seq, matter, reason, heading) VALUES ('b1', 3, 'front', 'title', 'By Someone')")
+    conn.commit(); conn.close()
+    client = TestClient(create_app(config), base_url="http://127.0.0.1:8766")
+    body = client.get("/api/books/b1/chapters").json()
+    listed = [c["seq"] for c in body["chapters"] + body["matter"]]
+    assert 3 not in listed
+    assert all(client.get(f"/api/books/b1/chapters/{seq}").status_code == 200 for seq in listed)
+
+
 def test_matter_only_and_a_copyright_chapter_is_front_matter(tmp_path):
     from lore.web.reader import matter_only
     prose = "He walked on through the long grey morning, thinking of nothing at all. " * 12
