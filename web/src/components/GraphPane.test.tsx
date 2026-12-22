@@ -3,7 +3,8 @@ import { askReducer, initialState } from "../askReducer";
 import type { GraphView } from "../graphView";
 import type { AskEvent, Edge } from "../types";
 import { GraphPane } from "./GraphPane";
-import { UI } from "../messages";
+import { UI, UNSTARTED } from "../messages";
+import { ReaderLinkContext } from "../readerLink";
 
 const views: GraphView[] = [];
 const entities = vi.fn((ids: string[], _world?: string) => Promise.resolve({ entities: ids.filter((i) => i === "x").map((id) => ({ id, name: "X", kind: "Place", books: ["b1"] })) }));
@@ -80,4 +81,16 @@ test("the world is passed to the kind lookup", async () => {
   render(<GraphPane state={state} hiddenBooks={new Set()} hoverChunks={[]} noBooks={false} world="2" />);
   await waitFor(() => expect(entities).toHaveBeenCalled());
   expect(entities.mock.calls[0][1]).toBe("2");
+});
+
+test("with only books still to be started, the empty graph says why and links to reading it", () => {
+  const open = vi.fn();
+  const books = [{ id: "b1", title: "Scarlet", author: null, status: "graphed", chunk_count: 1, entity_count: 3, not_started: true }];
+  const { getByText, getByRole, queryByText } = render(<ReaderLinkContext.Provider value={open}>
+    <GraphPane state={initialState()} overview={null} books={books} hiddenBooks={new Set()} hoverChunks={[]} noBooks={false} />
+  </ReaderLinkContext.Provider>);
+  expect(getByText(UNSTARTED.one, { exact: false })).toBeInTheDocument();
+  expect(queryByText(UI.overviewHint)).toBeNull();
+  getByRole("button", { name: UNSTARTED.start }).click();
+  expect(open).toHaveBeenCalledWith({ bookId: "b1" });
 });

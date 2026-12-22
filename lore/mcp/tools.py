@@ -83,18 +83,22 @@ def _world_error(exc: UnknownWorld) -> dict:
 
 @_guarded
 def library(config: LoreConfig, world: int | str | None = None,
-            spoilers: bool = False) -> dict:
+            spoilers: bool = False, unread: bool = False) -> dict:
     """Every book (of one world, when `world` is given), from SQLite; entity
     counts from the graph if it opens.
 
     The graph is best-effort: between `lore ingest` and `lore graph load`,
     or while a load holds the lock, the books are still listed, with
     `entity_count` None (unknown, not zero) and a `note` saying why.
+
+    Books the reading position has not reached are left out; with `unread`
+    (the reader's own shelf in the app) they are listed, marked `not_started`.
     """
     with open_stores(config, kuzu=False, lance=False) as stores:
         books = list_books(stores.conn)
         try:
-            only = world_books(stores.conn, world, spoilers=spoilers)
+            only = world_books(stores.conn, world, spoilers=spoilers or unread)
+            used = world_books(stores.conn, world, spoilers=spoilers) if unread else None
         except UnknownWorld as exc:
             return _world_error(exc)
     if only is not None:
@@ -113,7 +117,9 @@ def library(config: LoreConfig, world: int | str | None = None,
         BookOut(id=b["id"], title=b["title"], author=b["author"],
                 status=b["status"], chunk_count=b["chunk_count"],
                 entity_count=None if counts is None else counts.get(b["id"], 0),
-                world=b.get("world")).model_dump()
+                world=b.get("world"),
+                not_started=used is not None and b["id"] not in used,
+                ).model_dump(exclude=None if unread else {"not_started"})
         for b in books
     ], "note": note}
 

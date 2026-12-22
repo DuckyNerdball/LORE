@@ -11,7 +11,7 @@ import { WorldSelector } from "./WorldSelector";
  *  got in them (the spoiler limit). The chip says it in a line; it opens all three. */
 export function ScopeMenu({ books, hiddenBooks, onBooksChange, worlds, world, onWorldChange, focusBook = null, refreshKey = 0, onPositionChange, onLimited }:
   { books: Book[]; hiddenBooks: Set<string>; onBooksChange: (s: Set<string>) => void; worlds: World[]; world: string; onWorldChange: (w: string) => void;
-    focusBook?: string | null; refreshKey?: number; onPositionChange?: () => void; onLimited?: (limited: boolean) => void }) {
+    focusBook?: string | null; refreshKey?: number | string; onPositionChange?: () => void; onLimited?: (limited: boolean) => void }) {
   const progress = useReadingProgress({ world, worlds, refreshKey, onChange: onPositionChange, onLimited });
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);

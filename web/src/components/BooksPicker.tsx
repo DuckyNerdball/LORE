@@ -33,7 +33,7 @@ export function BooksPicker({ groups, hidden, onChange }: { groups: BookGroup[];
                 return (
                   <li key={b.id}><label className={ok ? "" : "off"}>
                     <input type="checkbox" disabled={!ok} checked={ok && !hidden.has(b.id)} onChange={(e) => toggle(b.id, e.target.checked)} />
-                    <span>{b.title}<span className="meta">{[b.author, ok ? SCOPE.entities(b.entity_count ?? "?") : SCOPE.notGraphed].filter(Boolean).join(" \u00b7 ")}</span></span>
+                    <span>{b.title}<span className="meta">{[b.author, !ok ? SCOPE.notGraphed : b.not_started ? SCOPE.notStarted : SCOPE.entities(b.entity_count ?? "?")].filter(Boolean).join(" \u00b7 ")}</span></span>
                   </label></li>
                 );
               })}

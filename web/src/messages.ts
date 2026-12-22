@@ -1626,6 +1626,13 @@ export const KOSYNC = {
 
 // The app shell (Explore | Read, the chat panel) and Read mode.
 // The scope chip: which books and how much of them the app is using (see scope.ts).
+// Explore with nothing started: why the graph is empty, and the way out.
+export const UNSTARTED = {
+  one: "You haven\u2019t started this book yet, so there is nothing to show.",
+  many: "You haven\u2019t started any of these books yet, so there is nothing to show.",
+  start: "Start reading",
+};
+
 export const SCOPE = {
   open: "World, books and spoiler limit", dialog: "World, books and spoiler limit", worldHeading: "World", booksHeading: "Books shown",
   books: (n: number) => (n === 1 ? "1 book" : `${n} books`),
@@ -1635,6 +1642,7 @@ export const SCOPE = {
   worldsLimited: (k: number) => `limits on in ${k} ${k === 1 ? "world" : "worlds"}`, limitsOn: "limits on",
   filter: "Filter books", filterNone: (q: string) => `No book matches \u201c${q}\u201d.`,
   selectAll: "Select all", clear: "Clear",
+  notStarted: "Not started: not used in answers yet",
   notGraphed: "not graphed yet", entities: (n: number | string) => `${n} entities`,
   onlyGraphed: "Only graphed books can be searched. The rest are still processing.",
 };

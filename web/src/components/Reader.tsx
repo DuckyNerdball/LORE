@@ -193,7 +193,8 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
       const place = loadPlace(bookId);
       const first = list.find((e) => e.kind === "story") ?? list[0];
       const onFront = place ? list.find((e) => e.seq === place.seq)?.kind === "front" : false;
-      const start: Pending | null = t && t.bookId === bookId && list.some((e) => e.seq === t.seq) ? { seq: t.seq, chunkId: t.chunkId }
+      const cited = t && t.bookId === bookId ? list.find((e) => e.seq === t.seq) : undefined;
+      const start: Pending | null = cited ? { seq: cited.seq, chunkId: t?.chunkId }
         : place && !onFront && list.some((e) => e.seq === place.seq) ? { seq: place.seq, frac: place.scroll }
         : first ? { seq: first.seq, story: true } : null;
       startAt.current = start;
@@ -216,7 +217,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     if (!target || target.nonce === lastNonce.current) return;
     lastNonce.current = target.nonce;
     if (target.bookId !== bookId) { firstTarget.current = target; setBookId(target.bookId); return; }
-    go({ seq: target.seq, chunkId: target.chunkId });
+    if (target.seq !== undefined) go({ seq: target.seq, chunkId: target.chunkId });
   }, [target]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // Where the view is now: the chapter under the reading line and how far through it (and the page, in Pages).

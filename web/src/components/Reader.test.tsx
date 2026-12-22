@@ -143,6 +143,18 @@ describe("Reader", () => {
     expect(screen.queryByText(/move your spoiler limit/)).toBeNull();
   });
 
+  it("lists a book not started, opens it, and reading into it offers to mark it Reading there", async () => {
+    const shelf = [...books, { ...books[0], id: "b2", title: "The Eye of the World", not_started: true }];
+    const both = [{ ...worlds[0], books: [...worlds[0].books, { id: "b2", title: "The Eye of the World", series: null, series_index: null }] }];
+    position.mockResolvedValue({ books: [{ id: "b2", state: "not_started", progress_chapter: 0 }] });
+    open({ books: shelf, worlds: both, target: { bookId: "b2", nonce: 1 } });
+    expect(await screen.findByRole("combobox", { name: "Book" })).toHaveValue("b2");
+    expect(chapters).toHaveBeenCalledWith("b2");
+    expect(await screen.findByText("First block of 1.")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Move it here" }));
+    expect(setPosition).toHaveBeenCalledWith("1", { change: { book_id: "b2", state: "reading", chapter: expect.any(Number) } });
+  });
+
   it("citation: opens the cited chapter, scrolls to the passage and flashes it", async () => {
     open({ target: { bookId: "b1", seq: 2, chunkId: "b1:2:1", nonce: 7 } });
     const para = await screen.findByText("The game is afoot.", { selector: ".sent" });

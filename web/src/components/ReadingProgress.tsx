@@ -16,7 +16,7 @@ const storyFirst = (book: PositionBook) => storyOf(book)[0]?.seq ?? 0;
  *  graph, the panels and the book list refetch, and `onLimited` says whether anything is held back (the ask box
  *  offers its one-question override then). */
 export function useReadingProgress({ world, worlds = [], refreshKey = 0, onChange = () => {}, onLimited }:
-  { world: string; worlds?: World[]; refreshKey?: number; onChange?: () => void; onLimited?: (limited: boolean) => void }) {
+  { world: string; worlds?: World[]; refreshKey?: number | string; onChange?: () => void; onLimited?: (limited: boolean) => void }) {
   const ids = world === ALL_WORLDS ? worlds.map((w) => String(w.id)) : [world];
   const key = ids.join(",");
   const [data, setData] = useState<Record<string, ReadingPositionData>>({});

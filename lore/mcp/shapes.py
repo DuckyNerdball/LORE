@@ -289,6 +289,9 @@ class BookOut(BaseModel):
     entity_count: int | None
     # The world's name; None for a library from before worlds.
     world: str | None = None
+    # Only in the app's shelf (`library(unread=True)`): the reading position
+    # keeps this book out of answers and the graph.
+    not_started: bool = False
 
 
 class JobOut(BaseModel):

@@ -17,11 +17,11 @@ import { SampleNotice } from "./SampleNotice";
 import { isMulti } from "../routing";
 import type { Depth } from "../types";
 
-export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refreshKey, worlds = [], world = "all", onWorldChange = () => {}, onLibraryChange, onPositionChange, onLimited, libraryKey = 0,
+export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refreshKey, worlds = [], world = "all", onWorldChange = () => {}, onLibraryChange, onPositionChange, onLimited, libraryKey = 0, positionKey = 0,
   depth, onDepth, onShowInternals, mode, onMode, chatOpen, onToggleChat, readBook = null, nav, onSlot }:
   { books: Book[]; hiddenBooks: Set<string>; onBooksChange: (s: Set<string>) => void; showInternals: boolean; refreshKey: number;
     worlds?: World[]; world?: string; onWorldChange?: (w: string) => void; onLibraryChange?: () => void; onPositionChange?: () => void;
-    onLimited?: (limited: boolean) => void; libraryKey?: number;
+    onLimited?: (limited: boolean) => void; libraryKey?: number; positionKey?: number;
     depth?: Depth; onDepth?: (d: Depth) => void; onShowInternals?: (on: boolean) => void;
     readBook?: string | null; nav: NavState; onSlot?: (el: HTMLElement | null) => void; mode?: Mode; onMode?: (m: Mode) => void; chatOpen?: boolean; onToggleChat?: () => void }) {
   const multi = isMulti();
@@ -40,7 +40,7 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
       {mode === "read" && !library && <span className="bar-slot" ref={onSlot} />}
       <span className="spacer" />
       <ScopeMenu books={books} hiddenBooks={hiddenBooks} onBooksChange={onBooksChange} worlds={worlds} world={world} onWorldChange={onWorldChange}
-        focusBook={readBook} refreshKey={libraryKey} onPositionChange={onPositionChange} onLimited={onLimited} />
+        focusBook={readBook} refreshKey={`${libraryKey}:${positionKey}`} onPositionChange={onPositionChange} onLimited={onLimited} />
       {onToggleChat && !library && (
         <button className="tbtn" type="button" aria-label={SHELL.chat} aria-pressed={chatOpen} aria-keyshortcuts="Control+\ Meta+\"
           title={SHELL.chatToggleHint(Boolean(chatOpen))} onClick={onToggleChat}><Icon name="chat" size={16} /><span className="lbl">{SHELL.chat}</span></button>
