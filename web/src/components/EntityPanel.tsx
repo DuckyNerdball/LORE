@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { api, isError } from "../api";
 import { EXPLORE, PROFILE } from "../messages";
-import type { Beat, Depth, EntityProfile, Relation, SearchHit, SubgraphData, Timeline } from "../types";
+import { HiddenBooks, outOfScope } from "../scope";
+import type { Beat, ChapterRef, Depth, EntityProfile, Relation, SearchHit, SubgraphData, Timeline } from "../types";
 import { EntitySearch } from "./EntitySearch";
 import { QuoteChip } from "./QuoteChip";
 import { useLoad } from "./useLoad";
@@ -28,6 +29,7 @@ export function EntityPanel({ id, world, bookTitles, seed = false, busy = false,
   const [expanding, setExpanding] = useState(false);
   const [problem, setProblem] = useState("");
   const uid = useId();
+  const hidden = useContext(HiddenBooks);
   const profile = useLoad<EntityProfile>(() => api.profile(id, world), [id, world, positionVersion]);
   const current = useRef<string | null>(id);
   useEffect(() => { current.current = id; return () => { current.current = null; }; }, [id]);
@@ -54,7 +56,7 @@ export function EntityPanel({ id, world, bookTitles, seed = false, busy = false,
       {profile.status === "ok" && (<>
         <span className="kind">{[EXPLORE.kindLabel[profile.data.kind] ?? profile.data.kind, seed ? EXPLORE.startingEntity : null].filter(Boolean).join(" · ")}</span>
         <h3>{profile.data.name}</h3>
-        <span className="mono">{profile.data.books.map((b) => bookTitles?.get(b) ?? b).join(", ") || "—"}</span>
+        <span className="mono">{profile.data.books.filter((b) => !hidden.has(b)).map((b) => bookTitles?.get(b) ?? b).join(", ") || "—"}</span>
         <div>
           <button className="btn" type="button" disabled={expanding} onClick={expand}>{expanding ? EXPLORE.expanding : EXPLORE.expand}</button>
           {problem && <span className="note">{` ${problem}`}</span>}
@@ -102,8 +104,10 @@ function useIntro(id: string, world: string | undefined, profile: EntityProfile)
 
 function ProfileTab({ id, world, profile, bookTitles }: { id: string; world?: string; profile: EntityProfile; bookTitles?: Map<string, string> }) {
   const intro = useIntro(id, world, profile);
-  const empty = !profile.summary && !intro && profile.aspects.length === 0;
-  const aspects = [...profile.aspects].sort((a, b) => aspectRank(a.aspect) - aspectRank(b.aspect));
+  const hidden = useContext(HiddenBooks);
+  const shown = profile.aspects.map((a) => ({ ...a, statements: a.statements.filter((s) => !hidden.has(s.book_id)) })).filter((a) => a.statements.length > 0);
+  const empty = !profile.summary && !intro && shown.length === 0;
+  const aspects = shown.sort((a, b) => aspectRank(a.aspect) - aspectRank(b.aspect));
   return (
     <div className="stack">
       <span className="mono">{EXPLORE.counts(profile.counts)}</span>
@@ -130,7 +134,8 @@ function ProfileTab({ id, world, profile, bookTitles }: { id: string; world?: st
 // An entity without a codex entry: the facts the graph holds about it, straight from its edges.
 function RawFacts({ id, world, bookTitles }: { id: string; world?: string; bookTitles?: Map<string, string> }) {
   const card = useLoad((() => api.entity(id, world)), [id, world]);
-  const edges = card.status === "ok" ? [...card.data.edges_out, ...card.data.edges_in].slice(0, 8) : [];
+  const hidden = useContext(HiddenBooks);
+  const edges = card.status === "ok" ? [...card.data.edges_out, ...card.data.edges_in].filter((e) => !hidden.has(e.book_id)).slice(0, 8) : [];
   return (
     <section>
       <p className="note">{EXPLORE.noProfile}</p>
@@ -165,13 +170,15 @@ function groupBeats(beats: Beat[]) {
 
 function TimelineTab({ id, world, version = 0, bookTitles, onSelect }: { id: string; world?: string; version?: number; bookTitles?: Map<string, string>; onSelect: (id: string) => void }) {
   const t = useLoad<Timeline>(() => api.timeline(id, world), [id, world, version]);
+  const hidden = useContext(HiddenBooks);
   if (t.status === "loading") return <p className="hint">{EXPLORE.loading}</p>;
   if (t.status === "error") return <p className="note">{t.message}</p>;
-  if (!t.data.beats.length) return <p className="hint">{EXPLORE.noBeats}</p>;
+  const beats = t.data.beats.filter((b) => !hidden.has(b.book_id));
+  if (!beats.length) return <p className="hint">{EXPLORE.noBeats}</p>;
   return (
     <div className="stack">
       {t.data.order_note && <p className="hint">{t.data.order_note}</p>}
-      {groupBeats(t.data.beats).map((book) => (
+      {groupBeats(beats).map((book) => (
         <section key={book.key}>
           <h4>{book.title}</h4>
           {book.chapters.map((ch) => (
@@ -202,10 +209,21 @@ function TimelineTab({ id, world, version = 0, bookTitles, onSelect }: { id: str
   );
 }
 
+// The relationships with entities of the selected books, quoting only those books.
+async function scopedRelations(id: string, world: string | undefined, hidden: ReadonlySet<string>) {
+  const r = await api.relations(id, world);
+  if (isError(r) || hidden.size === 0) return r;
+  const gone = await outOfScope(r.relations.map((x) => x.other.id), world, hidden);
+  const read = (c: ChapterRef | null) => (c && !hidden.has(c.book_id) ? c : null);
+  return { ...r, relations: r.relations.filter((x) => !gone.has(x.other.id)).map((x) => ({ ...x,
+    evidence: x.evidence.filter((q) => !hidden.has(q.book_id)), first_chapter: read(x.first_chapter), last_chapter: read(x.last_chapter) })) };
+}
+
 function RelationsTab({ id, name, world, version = 0, bookTitles, onOpenEdge, onConnect }:
   { id: string; name: string; world?: string; version?: number; bookTitles?: Map<string, string>; onOpenEdge: (a: string, b: string) => void;
     onConnect: (from: { id: string; name: string }, to: SearchHit) => void }) {
-  const r = useLoad(() => api.relations(id, world), [id, world, version]);
+  const hidden = useContext(HiddenBooks);
+  const r = useLoad(() => scopedRelations(id, world, hidden), [id, world, version, hidden]);
   const [picking, setPicking] = useState(false);
   return (
     <div className="stack">

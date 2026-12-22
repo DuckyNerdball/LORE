@@ -13,6 +13,7 @@ from xml.etree import ElementTree
 import ebooklib
 from ebooklib import epub
 
+from lore.ingest.metadata import tidy_metadata
 from lore.ingest.models import IngestError, ParsedBook, ParsedChapter
 
 _BLOCK_TAGS = {
@@ -555,10 +556,11 @@ def parse_epub(path: Path) -> ParsedBook:
                                       spine_index=spine.get(docs[doc].get_id())))
     if not chapters:
         raise IngestError(f"EPUB {path.name} contains no readable chapters")
-    series, series_index = _series(path)
+    title, author, series, series_index = tidy_metadata(
+        _metadata(book, "title") or path.stem, _metadata(book, "creator"), *_series(path))
     return ParsedBook(
-        title=_metadata(book, "title") or path.stem,
-        author=_metadata(book, "creator"),
+        title=title,
+        author=author,
         chapters=chapters,
         series=series,
         series_index=series_index,

@@ -27,18 +27,23 @@ from typing import Iterable, Mapping
 @dataclass(frozen=True)
 class Progress:
     """The books not finished: in progress (with the chapter_seq reached) or
-    not started. Every other book of the world is finished."""
+    not started. Every other book of the world is finished. `finished` are
+    those of them the reader said they finished (the Library tells them from
+    the ones that are finished only by default; it limits nothing)."""
 
     reading: tuple[tuple[str, int], ...] = ()
     unread: tuple[str, ...] = ()
+    finished: tuple[str, ...] = ()
 
     @classmethod
     def of(cls, reading: Mapping[str, int] | Iterable[tuple[str, int]] = (),
-           unread: Iterable[str] = ()) -> "Progress":
+           unread: Iterable[str] = (),
+           finished: Iterable[str] = ()) -> "Progress":
         pairs = dict(reading.items() if isinstance(reading, Mapping) else reading)
         pairs = {str(b): max(0, int(c)) for b, c in pairs.items() if b}
-        return cls(tuple(sorted(pairs.items())),
-                   tuple(sorted({str(b) for b in unread if b and b not in pairs})))
+        unread = {str(b) for b in unread if b and b not in pairs}
+        done = {str(b) for b in finished if b and b not in pairs and b not in unread}
+        return cls(tuple(sorted(pairs.items())), tuple(sorted(unread)), tuple(sorted(done)))
 
     @property
     def chapters(self) -> dict[str, int]:
@@ -48,7 +53,10 @@ class Progress:
         return bool(self.reading or self.unread)
 
     def to_json(self) -> str:
-        return json.dumps({"reading": dict(self.reading), "unread": list(self.unread)})
+        data = {"reading": dict(self.reading), "unread": list(self.unread)}
+        if self.finished:
+            data["finished"] = list(self.finished)
+        return json.dumps(data)
 
     @classmethod
     def from_json(cls, text: str | None) -> "Progress | None":
@@ -56,7 +64,8 @@ class Progress:
             return None
         try:
             data = json.loads(text) or {}
-            return cls.of(data.get("reading") or {}, data.get("unread") or ())
+            return cls.of(data.get("reading") or {}, data.get("unread") or (),
+                          data.get("finished") or ())
         except (TypeError, ValueError, AttributeError):
             return cls()
 

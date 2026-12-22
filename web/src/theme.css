@@ -334,11 +334,6 @@ ul.plain li,ol.plain li{overflow-wrap:anywhere}
 .steps .lens-group ul{padding-left:14px;color:var(--muted)}
 .steps li.lens{display:flex}
 details.evidence{margin-top:8px;border-top:1px solid var(--line);padding-top:6px} details.evidence summary{cursor:pointer;color:var(--muted);font-size:13px}
-.dialog.library{width:min(620px,100%);max-height:85vh;overflow:auto}
-.lib-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.lib-row{border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
-.lib-title{display:flex;flex-direction:column;gap:2px}
-.lib-body{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .lib-state{font-size:12px;font-weight:600}
 .lib-bar{flex:1 1 120px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .lib-bar span{display:block;height:100%;background:var(--accent)}
@@ -358,13 +353,7 @@ details.evidence{margin-top:8px;border-top:1px solid var(--line);padding-top:6px
 .lib-foot{border-top:1px solid var(--line);padding-top:8px}
 .lib-sample{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 
-.lib-world{display:flex;flex-direction:column;gap:8px}
-.lib-whead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:4px}
-.lib-wtitle{display:flex;flex-direction:column;gap:0}
-.lib-wtitle h3{margin:0;font:600 15px var(--f-book)}
-.lib-wactions,.lib-wform{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.lib-wform input,.lib-move input,.lib-move select,.dialog select,.dialog input[type=text]{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 10px;font:inherit;color:var(--ink)}
-.lib-move{display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line);padding-top:8px}
+.dialog select,.dialog input[type=text],.filters select,.filters input[type=text],.shelf-sort select{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 10px;font:inherit;color:var(--ink)}
 .addworld{display:flex;flex-direction:column;gap:6px}
 
 /* history: always a drawer over the page, never a layout column */
@@ -529,7 +518,6 @@ ul.processing-note{padding-left:18px}
 .upload-cli summary{cursor:pointer;font-size:12px;color:var(--muted)}
 .upload-cli[open]{display:flex;flex-direction:column;gap:6px}
 .linkbtn{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font:inherit;text-decoration:underline}
-.lib-row.focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 
 /* AI providers (ProviderSettings, UsagePanel, the onboarding cards): theme tokens only. */
 .provider-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0}
@@ -669,8 +657,9 @@ a.tbtn.primary{color:var(--panel)}
 .classics-item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line)}
 .classics-item:last-child{border-bottom:0}
 .classics-text{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
-.classics-text .meta,.lib-source{font:11px var(--f-mono);color:var(--muted)}
-.classics-source,.lib-source{font-size:11px;color:var(--accent)}
+.classics-text .meta{font:11px var(--f-mono);color:var(--muted)}
+.classics-source{font-size:11px;color:var(--accent)}
+.lib-source{font-size:11px;color:var(--muted)}
 .classics-item .tbtn{flex:none}
 
 /* App shell: Explore | Read, and the collapsible chat panel. */
@@ -972,3 +961,109 @@ a.tbtn.primary{color:var(--panel)}
 .reader-scroll .chapter-head:not(.front){margin-top:40vh;padding-top:2.5em;border-top:1px solid var(--line)}
 .reader-scroll .chapter:first-child > .chapter-head:first-child{margin-top:0;padding-top:0;border-top:0}
 .pane.chat .hist{flex:1;border:0;border-radius:0;background:transparent}
+
+/* The Library page (components/LibraryPage.tsx): search and tools on top, the filters beside, the books in a grid or a list. */
+.shelf{min-height:0;min-width:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding-bottom:24px}
+.shelf-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.shelf-top h1{margin:0 6px 0 0;font:600 24px var(--f-book)}
+.shelf-search{flex:1 1 220px;min-width:0;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 10px;color:var(--muted)}
+.shelf-search:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.shelf-search input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;padding:7px 0;outline:none}
+.shelf-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.shelf-sort select{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+.tbtn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.shelf-body{display:grid;grid-template-columns:248px minmax(0,1fr);gap:24px;align-items:start}
+.shelf-side{position:sticky;top:0;max-height:calc(100dvh - 140px);overflow:auto;padding-right:6px}
+.shelf-main{display:flex;flex-direction:column;gap:12px;min-width:0}
+.shelf-bar{display:flex;gap:12px;align-items:baseline}
+.shelf-count{margin:0;font-size:13px;color:var(--muted)}
+.filters{display:flex;flex-direction:column;gap:18px}
+.filter-group{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.filter-group h3,.filter-group legend{margin:0;padding:0;font:600 11px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.filter-head{display:flex;justify-content:space-between;align-items:baseline}
+.check{display:flex;gap:8px;align-items:center;min-height:28px;font-size:14px;cursor:pointer}
+.check input,.book-pick input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.world-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.world-row{display:flex;align-items:center;gap:2px}
+.world-btn{flex:1;min-width:0;display:flex;justify-content:space-between;gap:8px;align-items:center;border:0;background:none;padding:6px 8px;border-radius:8px;cursor:pointer;color:var(--ink);text-align:left;font-size:14px}
+.world-btn:hover{background:var(--sunk)}
+.world-btn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.world-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.world-count{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.world-form{display:flex;flex-wrap:wrap;gap:6px}
+.world-form input{flex:1 1 120px;min-width:0}
+.amenu{position:relative;flex:none}
+.amenu-btn{padding:4px 6px}
+.menu.amenu-list{right:0;top:calc(100% + 4px);width:auto;min-width:210px;padding:6px;gap:2px;z-index:25}
+.amenu-item{border:0;background:none;text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer;min-height:36px;color:var(--ink);white-space:nowrap}
+.amenu-item:hover,.amenu-item:focus-visible{background:var(--sunk)}
+.amenu-item[aria-disabled="true"]{color:var(--muted);cursor:not-allowed}
+.amenu-item.danger:not([aria-disabled="true"]){color:var(--danger)}
+.shelf-books{list-style:none;margin:0;padding:0}
+.shelf-books.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));grid-auto-rows:1fr;gap:14px}
+.shelf-books.list{display:flex;flex-direction:column;gap:8px}
+.book{position:relative;display:flex;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:10px}
+.book.grid{flex-direction:column}
+.book.list{flex-direction:row;gap:12px;padding:8px 52px 8px 10px;align-items:flex-start;min-height:62px}
+.book.list .book-head{display:block}
+.book.list .amenu{position:absolute;top:8px;right:10px}
+.book.list .book-main{gap:2px}
+.book.focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.book.selected{border-color:var(--accent);background:var(--accent-soft)}
+.book-cover{position:relative;cursor:pointer;flex:none}
+.book.grid .book-cover{aspect-ratio:2/3;border-radius:9px 9px 0 0;overflow:hidden}
+/* The menu sits on the cover's corner, so the title has the card's whole width. */
+.book.grid .amenu{position:absolute;top:6px;right:6px;z-index:2}
+.book.list .book-cover{width:40px;aspect-ratio:2/3;border-radius:4px;overflow:hidden}
+.cover{display:block;width:100%;height:100%;object-fit:cover}
+.cover.plain{display:grid;place-items:center;color:#f6f1e7;font:600 28px var(--f-book);box-shadow:inset 6px 0 0 rgb(0 0 0 / .18)}
+.book.list .cover.plain{font-size:13px}
+.cover-read{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgb(0 0 0 / .4)}
+.cover-read span{display:block;height:100%;background:var(--glow)}
+.book-main{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+.book.grid .book-main{padding:10px 12px 12px}
+.book-head{display:flex;gap:4px;align-items:flex-start;justify-content:space-between}
+.book-title{border:0;background:none;padding:0;text-align:left;font:600 15px/1.3 var(--f-book);color:var(--ink);cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.book-title:hover{text-decoration:underline;text-underline-offset:2px}
+.book.grid .book-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.book-meta{display:flex;flex-wrap:wrap;gap:0 10px;font-size:12px;color:var(--muted)}
+.book-tags{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12px}
+.book-tags .tag{margin-left:0}
+.world-tag{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--sunk);font-size:11px;font-weight:600}
+.book-reading{color:var(--muted);font-variant-numeric:tabular-nums}
+.book-status{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.book-status .lib-bar{flex:1 1 90px}
+/* Grid cards are one height: a long reason is cut to two lines (its tooltip has it whole) and the button sits at the foot. */
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.book.grid .book-status{flex:1;flex-direction:column;align-items:flex-start}
+.book.grid .book-status .lib-bar{flex:none;width:100%}
+.book.grid .book-status .tbtn{margin-top:auto}
+.book-pick{position:absolute;top:6px;left:6px;z-index:2;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--panel);box-shadow:0 1px 4px rgb(0 0 0 / .25);cursor:pointer}
+.book.list .book-pick{position:static;flex:none;align-self:center;box-shadow:none;background:none}
+.bulk{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:8px 10px}
+.bulk-count{font-weight:600;font-size:13px;margin-right:auto}
+.shelf-note{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;border:1px solid var(--line);background:var(--sunk);border-radius:8px;padding:8px 12px;font-size:13px}
+.shelf-note ul{flex-basis:100%;margin:0;padding-left:18px;color:var(--danger)}
+.shelf-empty{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:32px 0}
+.shelf-empty h2{margin:0;font:600 20px var(--f-book)}
+.shelf-empty p{margin:0;color:var(--muted)}
+.row-start{display:flex;flex-wrap:wrap;gap:8px}
+.overlay.sheet-overlay{align-items:end;padding:0}
+.dialog.sheet{width:100%;max-height:88dvh;border-radius:16px 16px 0 0;border-bottom:0;padding:16px;overflow:hidden;animation:sheet-up .22s ease-out}
+.sheet-body{overflow:auto;min-height:0;flex:1}
+@keyframes sheet-up{from{transform:translateY(100%)}to{transform:none}}
+:root[data-motion="reduce"] .dialog.sheet{animation:none}
+@media (max-width:900px){.shelf{overflow:visible}.shelf-side{position:static;max-height:none}}
+@media (max-width:640px){
+  .shelf-body{grid-template-columns:minmax(0,1fr)}
+  .shelf-top h1{flex:1;margin:0}
+  .shelf-search{order:2;flex-basis:100%}
+  .shelf-tools{order:3;width:100%}
+  .shelf-books.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .check{min-height:44px}
+  .check input,.book-pick input{width:22px;height:22px}
+  .book-pick{width:44px;height:44px}
+  .world-btn{min-height:44px}
+  .amenu-btn{min-width:44px;justify-content:center}
+  .menu.amenu-list{min-width:min(240px,calc(100vw - 32px))}
+}

@@ -22,7 +22,7 @@ const worlds = [
 const openNav = { open: true, setOpen: () => {} };
 const bar = (extra = {}) => render(<TopBar books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} showInternals={false} refreshKey={0}
   worlds={worlds} world="all" onWorldChange={() => {}} nav={openNav} {...extra} />);
-beforeEach(() => { document.documentElement.removeAttribute("data-theme"); localStorage.clear(); });
+beforeEach(() => { document.documentElement.removeAttribute("data-theme"); localStorage.clear(); window.history.replaceState(null, "", "/"); });
 
 test("add dialog: zone focused on open, keyboard opens picker, Escape returns focus", async () => {
   bar();
@@ -178,7 +178,21 @@ test("after an upload the page refetches, and the success link opens the Library
   await act(async () => xhr.onload!());
   expect(onLibraryChange).toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Open it in the Library" }));
-  expect(screen.getByRole("dialog", { name: "Library" })).toBeInTheDocument();
+  // The Library is a page now: the address says so, and names the book to watch.
+  expect(window.location.search).toBe("?view=library&focus=b9");
   expect(screen.queryByRole("dialog", { name: "Add a book" })).toBeNull();
   vi.unstubAllGlobals();
+});
+
+test("Library in the navigation opens the Library page and is marked as the current view; Explore returns", async () => {
+  const onMode = vi.fn();
+  bar({ mode: "explore", onMode });
+  const nav = screen.getByRole("navigation", { name: "Main" });
+  await userEvent.click(within(nav).getByRole("button", { name: "Library" }));
+  expect(window.location.search).toBe("?view=library");
+  expect(within(nav).getByRole("button", { name: "Library" })).toHaveAttribute("aria-current", "page");
+  expect(within(nav).getByRole("button", { name: "Explore" })).not.toHaveAttribute("aria-current");
+  await userEvent.click(within(nav).getByRole("button", { name: "Explore" }));
+  expect(window.location.search).toBe("");
+  expect(onMode).toHaveBeenCalledWith("explore");
 });

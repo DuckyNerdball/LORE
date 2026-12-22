@@ -77,6 +77,8 @@ def test_get_books_shape_for_an_unprocessed_book(config):
     assert body["sample"] is False  # local mode: never offered
     assert body["usage"] == {"mode": "free", "provider": "gemini"}
     first = body["books"][0]
+    added = first.pop("added_at")  # the registry's created_at; its value is the clock of the test run
+    assert isinstance(added, str) and len(added) == 19
     assert first == {"id": "b1", "title": "A Study in Scarlet", "author": None,
                      "status": "registered", "world": None, "series": None,
                      "series_index": None, "is_sample": False,  # local mode: never the sample
@@ -84,6 +86,17 @@ def test_get_books_shape_for_an_unprocessed_book(config):
     g = body["gemini"]
     assert set(g) == {"used_today", "limit", "answer_reserve"}
     assert g["used_today"] == 0 and g["limit"] > 0 and g["answer_reserve"] == 60
+
+
+def test_get_books_says_when_each_book_was_added_in_the_order_it_was_registered(config):
+    conn = open_db(config.sqlite_path)
+    with conn:
+        conn.execute("UPDATE books SET created_at = '2026-01-02 03:04:05' WHERE id = 'b1'")
+        conn.execute("UPDATE books SET created_at = '2026-02-03 04:05:06' WHERE id = 'b2'")
+    conn.close()
+    books = _client(config, []).get("/api/books").json()["books"]
+    assert {b["id"]: b["added_at"] for b in books} == {
+        "b1": "2026-01-02 03:04:05", "b2": "2026-02-03 04:05:06"}
 
 
 def test_get_books_job_shape_while_paused(config):

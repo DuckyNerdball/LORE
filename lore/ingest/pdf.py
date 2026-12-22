@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pymupdf
 
+from lore.ingest.metadata import tidy_metadata
 from lore.ingest.models import IngestError, ParsedBook, ParsedChapter
 
 _FALLBACK_PAGES_PER_CHAPTER = 15
@@ -110,9 +111,13 @@ def parse_pdf(path: Path) -> ParsedBook:
                     )
         if not chapters:
             raise IngestError(f"PDF {path.name} produced no chapters")
+        title, author, series, series_index = tidy_metadata(
+            (doc.metadata or {}).get("title") or path.stem, (doc.metadata or {}).get("author") or None)
         return ParsedBook(
-            title=(doc.metadata or {}).get("title") or path.stem,
-            author=(doc.metadata or {}).get("author") or None,
+            title=title,
+            author=author,
+            series=series,
+            series_index=series_index,
             chapters=chapters,
         )
     finally:
