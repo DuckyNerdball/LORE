@@ -1,9 +1,13 @@
-import { useEffect, useId, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import { api, isError } from "../api";
 import { EXPLORE } from "../messages";
+import { HiddenBooks, inScope } from "../scope";
 import type { SearchHit } from "../types";
 
 const DELAY_MS = 150;
+const SHOWN = 8;
+// With books unselected some hits are dropped here, so more are asked for.
+const SCOPED_LIMIT = 50;
 
 /** A search box with autocomplete over the world's entity names and aliases (/api/search).
  *  Arrow keys move through the results, Enter picks one, Escape closes the list. */
@@ -16,6 +20,7 @@ export function EntitySearch({ world, label, placeholder, onPick, exclude, autoF
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const uid = useId();
+  const hidden = useContext(HiddenBooks);
   const listId = `${uid}-list`;
   const term = q.trim();
   useEffect(() => {
@@ -23,15 +28,15 @@ export function EntitySearch({ world, label, placeholder, onPick, exclude, autoF
     let live = true;
     setState("loading");
     const timer = setTimeout(() => {
-      api.search(term, world).then((r) => {
+      api.search(term, world, ...(hidden.size ? [SCOPED_LIMIT] : [])).then((r) => {
         if (!live) return;
         if (isError(r)) { setHits([]); setState("error"); return; }
-        setHits(r.results.filter((h) => h.id !== exclude));
+        setHits(r.results.filter((h) => h.id !== exclude && inScope(h.books, hidden)).slice(0, SHOWN));
         setState("done"); setActive(-1);
       });
     }, DELAY_MS);
     return () => { live = false; clearTimeout(timer); };
-  }, [term, world, exclude]);
+  }, [term, world, exclude, hidden]);
   const pick = (hit: SearchHit) => {
     onPick(hit);
     setOpen(false); setActive(-1);

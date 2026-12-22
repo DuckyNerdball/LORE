@@ -1,10 +1,33 @@
 // The scope chip's logic: which books the shown world holds, and the chip's text in three lengths (the bar shows the
 // longest that fits its screen). All of it comes from the app's real state: the worlds (which books each holds), the
 // books' filter and the reading progress the server stores per world.
+// Also what the selection shows: what is in none of the selected books is not in the graph or the explorer's panels.
+import { createContext } from "react";
+import { api, isError } from "./api";
 import { POSITION, SCOPE, WORLDS } from "./messages";
 import { bookLabel, chapterOf, storyOf, topBarLabel } from "./progress";
-import type { Book, PositionBook, ReadingPositionData, World } from "./types";
+import type { Book, EntityKind, PositionBook, ReadingPositionData, World } from "./types";
 import { ALL_WORLDS } from "./worlds";
+
+/** The books the reader has unselected, for the panels inside the graph pane. */
+export const HiddenBooks = createContext<ReadonlySet<string>>(new Set());
+
+/** Whether something in these books is shown: one of them is selected. With no known book it is shown. */
+export const inScope = (books: string[], hidden: ReadonlySet<string>) => books.length === 0 || books.some((b) => !hidden.has(b));
+
+// Ids per /api/entities request: keeps the URL well under the server's request-line limit.
+const LOOKUP_BATCH = 100;
+export async function lookupEntities(ids: string[], world?: string): Promise<EntityKind[]> {
+  const batches = [];
+  for (let i = 0; i < ids.length; i += LOOKUP_BATCH) batches.push(api.entities(ids.slice(i, i + LOOKUP_BATCH), world));
+  return (await Promise.all(batches)).flatMap((r) => (isError(r) ? [] : r.entities));
+}
+
+/** Which of these entities are in none of the selected books (nothing is asked while every book is selected). */
+export async function outOfScope(ids: string[], world: string | undefined, hidden: ReadonlySet<string>): Promise<Set<string>> {
+  if (hidden.size === 0) return new Set();
+  return new Set((await lookupEntities(ids, world)).filter((e) => !inScope(e.books, hidden)).map((e) => e.id));
+}
 
 export interface BookGroup { world: World | null; books: Book[] }
 

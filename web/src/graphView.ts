@@ -1,5 +1,6 @@
 import type { AskState } from "./askReducer";
 import { EDGE_LABEL, WORLDS, shownPredicate } from "./messages";
+import { inScope } from "./scope";
 import { edgeKey, type Edge, type SubgraphData, type WorldRef } from "./types";
 
 export type NodeState = "shown" | "dim";
@@ -21,9 +22,12 @@ export interface ViewLink { id: string; source: string; target: string; label: s
 // `hiddenUncategorized`: how many relationships were left out as "uncategorized" (the extractor's catch-all).
 // `focus`: set on a big answer's focused view (graphFocus.ts): how many nodes the full view has.
 export interface GraphView { nodes: ViewNode[]; links: ViewLink[]; shownEdges: number; totalEdges: number; overview?: boolean; hiddenByFilters?: number;
-  hiddenUncategorized?: number; focus?: { total: number } }
+  hiddenUncategorized?: number; focus?: { total: number };
+  // Nodes left out of the selected books whose kind, and so full book list, has not been looked up yet.
+  unscoped?: string[] }
 export type KindMap = Record<string, { kind: string; books: string[]; world?: WorldRef }>;
-export interface ViewOptions { hiddenBooks: Set<string>; hoverChunks: string[]; expansions: SubgraphData[]; kinds?: KindMap;
+// `hiddenBooks`: the books not selected. Their relationships are left out, and so is every entity in none of the others.
+export interface ViewOptions { hiddenBooks: ReadonlySet<string>; hoverChunks: string[]; expansions: SubgraphData[]; kinds?: KindMap;
   // The library overview, drawn before any question: like an expansion, but it marks no node expanded.
   overview?: SubgraphData | null;
   // The entity open in the panel; the pair whose edge view is open; the path being shown (node ids, and its hops' ends).
@@ -86,6 +90,7 @@ export function deriveGraph(state: AskState, options: ViewOptions): GraphView {
   }));
 
   // Grouped by unordered pair: a→b and b→a become one link.
+  const hidden = options.hiddenBooks;
   const groups = new Map<string, { source: string; target: string; rows: Edge[]; part: number | null; parts: number[] }>();
   const hideUnc = !!options.hideUncategorized;
   let hiddenUncategorized = 0;
@@ -93,6 +98,7 @@ export function deriveGraph(state: AskState, options: ViewOptions): GraphView {
     if (hideUnc && e.predicate === UNCATEGORIZED) { hiddenUncategorized++; return; }
     const source = touch(e.subject_id, e.subject, undefined, [e.book_id]).id;
     const target = touch(e.object_id, e.object, undefined, [e.book_id]).id;
+    if (hidden.has(e.book_id)) return;
     const id = pairKey(source, target);
     const g = groups.get(id) ?? { source, target, rows: [], part, parts: [] };
     g.rows.push(e);
@@ -106,8 +112,6 @@ export function deriveGraph(state: AskState, options: ViewOptions): GraphView {
     for (const c of state.result.claims) { const chunk = byN.get(c.passage); if (chunk) cited.add(chunk); }
   }
   const kept = state.evidence ? new Set(state.evidence.edgeKeys) : null;
-  const hidden = options.hiddenBooks;
-  const allHidden = (books: string[]) => books.length > 0 && books.every((b) => hidden.has(b));
 
   const links: ViewLink[] = [];
   for (const [id, g] of groups) {
@@ -124,7 +128,6 @@ export function deriveGraph(state: AskState, options: ViewOptions): GraphView {
     let linkState: LinkState = "shown";
     if (state.result) linkState = chunkIds.some((c) => cited.has(c)) ? "cited" : "faint";
     else if (kept) linkState = g.rows.some((r) => kept.has(edgeKey(r))) ? "shown" : "cut";
-    if (allHidden(books)) linkState = "faint";
     links.push({ id, source: g.source, target: g.target, label: pairLabel((fwd ?? back)!, fwd && back),
       count: g.rows.length, chunkIds, part: g.part, parts: g.parts, state: linkState,
       hot: chunkIds.some((c) => options.hoverChunks.includes(c)), books, both: !!(fwd && back), picked: false, onPath: false });
@@ -173,8 +176,6 @@ export function deriveGraph(state: AskState, options: ViewOptions): GraphView {
     if (k.world && !n.world) n.world = k.world;
   }
 
-  for (const n of nodes.values()) n.state = allHidden(n.books) ? "dim" : "shown";
-
   // The highlights: the open entity, the open edge and the path (a link's id is its pair, whichever way it points).
   const pathNodes = new Set(options.path?.nodes ?? []);
   const pathPairs = new Set((options.path?.hops ?? []).map((h) => pairKey(h.from, h.to)));
@@ -182,20 +183,24 @@ export function deriveGraph(state: AskState, options: ViewOptions): GraphView {
   for (const n of nodes.values()) { n.selected = n.id === options.selected; n.onPath = pathNodes.has(n.id); }
   for (const l of links) { l.picked = l.id === edgePair; l.onPath = pathPairs.has(l.id); }
 
+  // The selection: what is in none of its books goes, even the open entity, with the links to it.
+  const scoped = [...nodes.values()].filter((n) => inScope(n.books, hidden));
+  const within = new Set(scoped.map((n) => n.id));
+  const unscoped = [...nodes.values()].filter((n) => !within.has(n.id) && n.kind === "Other").map((n) => n.id);
+
   // The filters: a node is hidden by its kind, or when every book it is in is hidden.
-  let shownNodes = [...nodes.values()], shownLinks = links, hiddenByFilters = 0;
+  let shownNodes = scoped, shownLinks = links.filter((l) => within.has(l.source) && within.has(l.target));
+  let hiddenByFilters = 0;
   const f = options.filters;
   if (f && (f.kinds.size > 0 || f.books.size > 0)) {
-    const keep = (n: ViewNode) => n.selected || n.onPath
-      || !(f.kinds.has(n.kind) || (n.books.length > 0 && n.books.every((b) => f.books.has(b))));
-    shownNodes = shownNodes.filter(keep);
-    hiddenByFilters = nodes.size - shownNodes.length;
+    const keep = (n: ViewNode) => n.selected || n.onPath || !(f.kinds.has(n.kind) || !inScope(n.books, f.books));
+    shownNodes = scoped.filter(keep);
+    hiddenByFilters = scoped.length - shownNodes.length;
     const ids = new Set(shownNodes.map((n) => n.id));
-    shownLinks = links.filter((l) => ids.has(l.source) && ids.has(l.target)
-      && (l.picked || l.onPath || !(l.books.length > 0 && l.books.every((b) => f.books.has(b)))));
+    shownLinks = shownLinks.filter((l) => ids.has(l.source) && ids.has(l.target) && (l.picked || l.onPath || inScope(l.books, f.books)));
   }
   return {
-    nodes: shownNodes, links: shownLinks, overview: !!options.overview, hiddenByFilters, hiddenUncategorized,
+    nodes: shownNodes, links: shownLinks, overview: !!options.overview, hiddenByFilters, hiddenUncategorized, unscoped,
     shownEdges: state.edges.reduce((a, pe) => a + (pe?.edges.length ?? 0), 0),
     totalEdges: state.edges.reduce((a, pe) => a + (pe?.total ?? 0), 0),
   };

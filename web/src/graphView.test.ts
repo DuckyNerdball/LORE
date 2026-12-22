@@ -49,10 +49,33 @@ test("after the answer, cited links glow and the rest fade; hover marks hot", ()
   expect(v.links.find((l) => l.target === "x")!.state).toBe("faint");
 });
 
-test("hiding a book dims its nodes and links", () => {
+test("a book left out takes its relationships, and the entities found only in it, off the graph", () => {
   const v = deriveGraph(stateWith(base), { ...opts, hiddenBooks: new Set(["b2"]) });
-  expect(v.links.find((l) => l.target === "x")!.state).toBe("faint");
-  expect(v.nodes.find((n) => n.id === "h")!.state).toBe("shown");
+  expect(v.nodes.map((n) => n.id).sort()).toEqual(["d", "h"]);
+  expect(v.links.map((l) => l.id)).toEqual(["d<->h"]);
+  // Its books are only those of the left-out relationship so far: they are still looked up.
+  expect(v.unscoped).toEqual(["x"]);
+  expect(deriveGraph(stateWith(base), opts).nodes.map((n) => n.id)).toContain("x");
+});
+
+test("an entity also in a selected book stays; a link needs both ends and evidence in a selected book", () => {
+  const lib: SubgraphData = { truncated: false, depth: 0,
+    nodes: [{ id: "holmes", name: "Holmes", kind: "Character", books: ["b1", "b2"] }, { id: "ferrier", name: "Ferrier", kind: "Character", books: ["b1"] },
+      { id: "mary", name: "Mary", kind: "Character", books: ["b2"] }],
+    edges: [{ subject: "", subject_id: "holmes", object: "", object_id: "ferrier", count: 1, predicates: { KNOWS: 1 } },
+      { subject: "", subject_id: "holmes", object: "", object_id: "mary", count: 1, predicates: { KNOWS: 1 } }] };
+  const hiddenBooks = new Set(["b1"]);
+  const v = deriveGraph(initialState(), { ...opts, overview: lib, hiddenBooks, selected: "ferrier" });
+  expect(v.nodes.map((n) => n.id)).toEqual(["holmes", "mary"]);
+  expect(v.links.map((l) => l.id)).toEqual(["holmes<->mary"]);
+  expect(v.hiddenByFilters).toBe(0);
+  // Both ends in b2, but the only evidence is from b1.
+  const events: AskEvent[] = [base[0], { type: "seeds", t: 0, part: 0, entities: [{ id: "h", name: "Hope", kind: "Character", books: ["b1", "b2"], score: 0 },
+    { id: "d", name: "Drebber", kind: "Character", books: ["b1", "b2"], score: 0 }] },
+    { type: "edges", t: 0, part: 0, template: "neighbours", total: 1, edges: [edge("h", "d", "c1", "b1")] }];
+  const cut = deriveGraph(stateWith(events), { ...opts, hiddenBooks });
+  expect(cut.nodes.map((n) => n.id)).toEqual(["h", "d"]);
+  expect(cut.links).toEqual([]);
 });
 
 test("a recorded answer derives without throwing", () => {
@@ -76,21 +99,6 @@ test("expansion marks root, adds part-null shown links, search link wins", () =>
   const hz = v.links.find((l) => l.target === "z")!;
   expect(hz.part).toBeNull();
   expect(hz.state).toBe("shown");
-});
-
-test("a node with every book hidden is dim", () => {
-  const v = deriveGraph(stateWith(base), { ...opts, hiddenBooks: new Set(["b2"]) });
-  expect(v.nodes.find((n) => n.id === "x")!.state).toBe("dim");
-  expect(v.nodes.find((n) => n.id === "d")!.state).toBe("shown");
-});
-
-test("hidden book forces faint even on a cited link", () => {
-  const result = { answer: "", mode: "graph", template: null, note: null, model: null, selection_model: null, sub_questions: ["a", "b"],
-    claims: [{ text: "t", passage: 1, quote: "q" }], passages: [{ n: 1, chunk_id: "c3", book_id: "b2", book_title: null, chapter_seq: 1, text: "" }],
-    edges: [], seeds: [] };
-  const s = stateWith([...base, { type: "answer", t: 1, result }]);
-  expect(deriveGraph(s, opts).links.find((l) => l.target === "x")!.state).toBe("cited");
-  expect(deriveGraph(s, { ...opts, hiddenBooks: new Set(["b2"]) }).links.find((l) => l.target === "x")!.state).toBe("faint");
 });
 
 const answerFor = (chunk: string) => ({ answer: "", mode: "graph", template: null, note: null, model: null, selection_model: null,

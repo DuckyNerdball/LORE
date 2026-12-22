@@ -215,3 +215,24 @@ test("a one-click question from the panel goes through onAsk, with depth for Dee
   await userEvent.click(screen.getByRole("button", { name: "Deep dive on Hope" }));
   expect(onAsk).toHaveBeenCalledWith("Deep dive on Hope", "deep");
 });
+
+test("unselecting a book takes its entities off the graph, closes their panel and leaves them out of search and relationships", async () => {
+  m(api.entities).mockResolvedValue({ entities: [{ id: "w", name: "Wren", kind: "Character", books: ["b2"] }] });
+  m(api.relations).mockResolvedValue({ order_note: null, relations: [{ other: { id: "w", name: "Wren", kind: "Character" }, predicates: [],
+    evidence: [], first_chapter: null, last_chapter: null }] });
+  m(api.search).mockResolvedValue({ results: [{ id: "w", name: "Wren", kind: "Character", books: ["b2"], matched_alias: null }] });
+  const { rerender } = render(<GraphPane state={initialState()} {...base} />);
+  act(() => last().onNodeClick("w"));
+  expect(await screen.findByRole("heading", { name: "Wren" })).toBeInTheDocument();
+  rerender(<GraphPane state={initialState()} {...base} hiddenBooks={new Set(["b2"])} />);
+  expect(ids()).toEqual(["h", "p"]);
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Wren" })).toBeNull());
+  typeInto(screen.getByRole("combobox", { name: EXPLORE.searchLabel }), "wre");
+  await waitFor(() => expect(api.search).toHaveBeenCalledWith("wre", "1", 50));
+  expect(screen.queryByRole("option", { name: /Wren/ })).toBeNull();
+  act(() => last().onNodeClick("h"));
+  await userEvent.click(await screen.findByRole("tab", { name: "Relationships" }));
+  expect(await screen.findByText(EXPLORE.noRelations)).toBeInTheDocument();
+  rerender(<GraphPane state={initialState()} {...base} />);
+  expect(ids()).toEqual(["h", "p", "w"]);
+});
