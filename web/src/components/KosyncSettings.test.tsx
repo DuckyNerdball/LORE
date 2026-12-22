@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { KOSYNC, KOSYNC_GUIDE } from "../messages";
 import { KosyncSettings } from "./KosyncSettings";
+import { typeInto } from "../testUtils";
 
 // A fake server for /api/kosync (GET, PUT, DELETE), /api/kosync/test and /api/kosync/sync.
 const empty = { configured: false, hosted: false, settings: null, last_sync_at: null, last_error: null, books: [] };
@@ -33,9 +34,9 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 async function fill() {
   render(<KosyncSettings />);
-  await userEvent.type(await screen.findByLabelText(KOSYNC.addressLabel), "http://nas.lan:7200");
-  await userEvent.type(screen.getByLabelText(KOSYNC.userLabel), "ann");
-  await userEvent.type(screen.getByLabelText(KOSYNC.passwordLabel), "pw");
+  typeInto(await screen.findByLabelText(KOSYNC.addressLabel), "http://nas.lan:7200");
+  typeInto(screen.getByLabelText(KOSYNC.userLabel), "ann");
+  typeInto(screen.getByLabelText(KOSYNC.passwordLabel), "pw");
 }
 
 test("explains the same-file rule and that LORE only reads progress", async () => {

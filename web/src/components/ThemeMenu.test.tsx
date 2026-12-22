@@ -1,10 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeGrid } from "./ThemeMenu";
-import { applyTheme } from "../theme";
+import { saveTheme } from "../theme";
 import { THEMES } from "../themes";
 
-beforeEach(() => { localStorage.clear(); applyTheme("system"); localStorage.clear(); });
+beforeEach(() => { localStorage.clear(); document.documentElement.removeAttribute("data-theme"); });
 
 test("the grid offers every theme: System, Light and Dark first, then the dark and the light themes", () => {
   render(<ThemeGrid />);
@@ -30,13 +30,13 @@ test("choosing applies the theme to <html> and persists it", async () => {
   render(<ThemeGrid onChange={onChange} />);
   await userEvent.click(screen.getByRole("radio", { name: /Dracula/ }));
   expect(document.documentElement.dataset.theme).toBe("dracula");
-  expect(localStorage.getItem("lore-theme-v2")).toBe("dracula");
+  expect(localStorage.getItem("lore-theme-v3")).toBe("dracula");
   expect(screen.getByRole("radio", { name: /Dracula/ })).toHaveAttribute("aria-checked", "true");
   expect(onChange).toHaveBeenCalledWith("dracula");
 });
 
 test("keyboard: only the current card is in the tab order, arrows move and choose, Home and End jump", async () => {
-  applyTheme("nord");
+  saveTheme("nord");
   render(<ThemeGrid />);
   const nord = screen.getByRole("radio", { name: /Nord/ });
   expect(nord).toHaveAttribute("tabindex", "0");
@@ -44,7 +44,7 @@ test("keyboard: only the current card is in the tab order, arrows move and choos
   nord.focus();
   await userEvent.keyboard("{Home}");
   expect(screen.getByRole("radio", { name: /^System/ })).toHaveFocus();
-  expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+  expect(document.documentElement.dataset.theme).toBe("system");
   await userEvent.keyboard("{ArrowRight}");
   expect(screen.getByRole("radio", { name: /^Light/ })).toHaveFocus();
   expect(document.documentElement.dataset.theme).toBe("light");
@@ -56,9 +56,10 @@ test("keyboard: only the current card is in the tab order, arrows move and choos
   expect(screen.getByRole("radio", { name: /Rosé Pine Dawn/ })).toHaveFocus();
 });
 
-test("choosing System removes the attribute", async () => {
-  applyTheme("monokai");
+test("choosing System marks <html> to follow the OS", async () => {
+  saveTheme("monokai");
   render(<ThemeGrid />);
   await userEvent.click(screen.getByRole("radio", { name: /^System/ }));
-  expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+  expect(document.documentElement.dataset.theme).toBe("system");
+  expect(localStorage.getItem("lore-theme-v3")).toBe("system");
 });

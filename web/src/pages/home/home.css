@@ -13,7 +13,7 @@
   color-scheme:light;
   min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.55 var(--f-ui);overflow-x:clip;
 }
-@media (prefers-color-scheme:dark){.lh{
+@media (prefers-color-scheme:dark){:root[data-theme="system"] .lh{
   --bg:#0E141A;--panel:#151D25;--sunk:#1B252F;--ink:#E3E9EF;--muted:#8C99A6;--line:#26323D;
   --accent:#78AEEA;--accent-soft:#1D3047;--glow:#EBAA3C;--glow-soft:#3A2D14;--ok:#6CC596;--cut:#F2867E;color-scheme:dark}}
 html:has(.lh){scroll-behavior:smooth;scroll-padding-top:calc(68px + 12px)}

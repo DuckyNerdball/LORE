@@ -92,7 +92,9 @@ export type AskEvent =
   // The reader pressed Stop: the server's last event when it ends the run, and what the page records at once.
   | { type: "stopped"; t: number };
 export interface Book { id: string; title: string; author: string | null; status: string;
-  chunk_count: number; entity_count: number | null; world?: string | null }
+  chunk_count: number; entity_count: number | null; world?: string | null;
+  // The reading position has not reached it: readable, but not used in answers or the graph.
+  not_started?: boolean }
 // Set on nodes and entities only when several worlds are shown together (the "all worlds" view).
 export interface WorldRef { id: number; name: string }
 export interface WorldBook { id: string; title: string; series: string | null; series_index: number | null }
@@ -325,3 +327,20 @@ export interface KosyncState { configured: boolean; hosted: boolean; settings: K
   // Sync now only: the books it moved, and an error in plain words.
   moved?: { id: string; title: string; state: ProgressState; chapter: number }[]; sync_error?: string | null }
 export interface KosyncBody { base_url?: string; username?: string; password?: string; mode?: KosyncMode; hash_method?: KosyncHash }
+
+// The reader (Read mode): a book's story chapters, and one chapter as blocks in reading order (one per stored passage,
+// the overlap between passages taken off). `seq` is the raw section number a reading position and a citation carry.
+export interface ChapterRef { seq: number; number: number; heading: string | null; chars?: number }
+export interface MatterRef { seq: number; heading: string | null; matter: "front" | "back"; chars?: number }
+/** The book's place on the reader's KOReader sync server; `linked: false` without sync or a link. */
+export type SyncedPlace = { linked: false } | { linked: true; seq: number; frac: number; percentage: number; device: string | null; timestamp: number | null };
+export interface BookChapters { book_id: string; book_title: string | null; chapters: ChapterRef[]; matter?: MatterRef[] }
+export interface ChapterBlock { chunk_id: string; text: string; scene_break: boolean }
+// The book's own paragraphs (null when only the passages are known) and where each passage starts in them.
+export interface ChapterParagraph { text: string; scene_break: boolean }
+export interface ChapterAnchor { chunk_id: string; paragraph: number; offset: number }
+// `story_start`: the paragraph where the story begins in a chapter that opens with a copyright page.
+export interface ChapterText { story_start?: number; paragraphs?: ChapterParagraph[] | null; anchors?: ChapterAnchor[]; book_id: string; book_title: string; seq: number; number: number | null; heading: string | null;
+  prev: number | null; next: number | null; blocks: ChapterBlock[] }
+// A passage the reader selected, sent with a question (`chapter`: the reader's chapter number).
+export interface AskContext { quote: string; book_id?: string; chapter?: number; chunk_id?: string }

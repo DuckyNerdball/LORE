@@ -1,9 +1,11 @@
+import type { ComponentProps } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { api } from "../api";
-import { POSITION } from "../messages";
+import { POSITION, SCOPE } from "../messages";
 import type { PositionBook, ProgressState, ReadingPositionBody, ReadingPositionData } from "../types";
-import { ReadingProgress } from "./ReadingProgress";
+import { ScopeMenu } from "./ScopeMenu";
+import type { World } from "../types";
 
 vi.mock("../api", () => ({
   api: { readingPosition: vi.fn(), setReadingPosition: vi.fn() },
@@ -20,6 +22,10 @@ const WORLDS: Record<string, PositionBook[]> = {
     book("s3", "The Hound", "Holmes", 3, 15), book("x", "A Standalone", null, null, 5)],
   "2": [book("o1", "Other Solo", null, null, 3)],
 };
+const WORLD_LIST: World[] = [{ id: 1, name: "Sherlock Holmes", books: [] }, { id: 2, name: "Other Realm", books: [] }];
+// The progress list lives in the scope menu: render that, with no books filter in play.
+const ReadingProgress = (p: { world: string } & Partial<ComponentProps<typeof ScopeMenu>>) =>
+  <ScopeMenu books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} worlds={WORLD_LIST} onWorldChange={() => {}} {...p} />;
 const NAMES: Record<string, string> = { "1": "Sherlock Holmes", "2": "Other Realm" };
 
 // A tiny server with the series fill-in of lore/query/visible.py: states per world, every book finished at first.
@@ -49,11 +55,11 @@ beforeEach(() => {
   m(api.setReadingPosition).mockReset().mockImplementation(async (w: string, body: ReadingPositionBody) => put(w, body));
 });
 
-const button = (name: string) => screen.findByRole("button", { name: POSITION.buttonLabel(name) });
-const open = async (label = POSITION.allRead) => { await userEvent.click(await button(label)); return screen.findByRole("dialog"); };
+const button = (name: string) => screen.findByRole("button", { name: new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) });
+const open = async (label = SCOPE.limitOff) => { await userEvent.click(await button(label)); return screen.findByRole("dialog"); };
 const group = (title: string) => screen.getByRole("radiogroup", { name: title });
 
-test("every book starts finished: the button says All read and the list says LORE uses them all", async () => {
+test("every book starts finished: the chip says the spoiler limit is off and the list says LORE uses them all", async () => {
   render(<ReadingProgress world="1" />);
   const dialog = await open();
   expect(within(dialog).getByRole("heading", { name: POSITION.heading("Sherlock Holmes") })).toBeInTheDocument();
@@ -65,12 +71,12 @@ test("every book starts finished: the button says All read and the list says LOR
   expect(screen.getByText(POSITION.usesAll)).toBeInTheDocument();
   // no limit switch any more
   expect(screen.queryByRole("switch")).toBeNull();
-  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.queryByRole("combobox", { name: POSITION.chapterLabelFor("A Study in Scarlet") })).toBeNull();
 });
 
 test("Reading shows a chapter picker of the book's real chapters, and the line says where answers stop", async () => {
   const onChange = vi.fn();
-  render(<ReadingProgress world="1" onChange={onChange} />);
+  render(<ReadingProgress world="1" onPositionChange={onChange} />);
   await open();
   await userEvent.click(within(group("The Sign of the Four")).getByRole("radio", { name: POSITION.states.reading }));
   expect(api.setReadingPosition).toHaveBeenCalledWith("1", { change: { book_id: "s2", state: "reading" } });
@@ -80,7 +86,7 @@ test("Reading shows a chapter picker of the book's real chapters, and the line s
   expect(api.setReadingPosition).toHaveBeenLastCalledWith("1", { change: { book_id: "s2", state: "reading", chapter: 8 } });
   expect(await screen.findByText(POSITION.stopAt([{ chapter: 7, title: "The Sign of the Four" }]))).toBeInTheDocument();
   expect(screen.getByText("Answers, graph and profiles stop at chapter 7 of The Sign of the Four.")).toBeInTheDocument();
-  expect(await button("Ch. 7 · The Sign of the Four")).toHaveClass("on");
+  expect(await button("Ch. 7 · Heading 7 · The Sign of the Four")).toHaveClass("on");
   expect(onChange).toHaveBeenCalledTimes(2);
 });
 
@@ -102,7 +108,7 @@ test("series order fills itself in, and a small note says which books it marked"
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
 });
 
-test("the top-bar label: the chapter being read, All read, or how many are read", async () => {
+test("the chip: the chapter being read, or how many books are read", async () => {
   states["1"] = { s1: { state: "reading", chapter: 4 } };
   const { unmount } = render(<ReadingProgress world="1" />);
   expect(await button("Ch. 3 · A Study in Scarlet")).toBeInTheDocument();  // section 4 is story chapter 3
@@ -121,16 +127,16 @@ test("All worlds: the rows are grouped by world and each change goes to its own 
   expect(within(other).getByRole("radiogroup", { name: "Other Solo" })).toBeInTheDocument();
   await userEvent.click(within(other).getByRole("radio", { name: POSITION.states.not_started }));
   expect(api.setReadingPosition).toHaveBeenCalledWith("2", { change: { book_id: "o1", state: "not_started" } });
-  expect(await button("4 of 5 read")).toBeInTheDocument();
+  expect(await button(SCOPE.worldsLimited(1))).toBeInTheDocument();
   expect(within(other).getByText(POSITION.usesNone)).toBeInTheDocument();
   expect(within(dialog).getByRole("region", { name: "Sherlock Holmes" })).toHaveTextContent(POSITION.usesAll);
 });
 
-test("keyboard: opening focuses the first book's state, arrows move within its group, Escape returns to the button", async () => {
+test("keyboard: arrows move within its group, Escape returns to the button", async () => {
   render(<ReadingProgress world="1" />);
   await open();
   const first = within(group("A Study in Scarlet")).getByRole("radio", { name: POSITION.states.finished });
-  await waitFor(() => expect(first).toHaveFocus());
+  first.focus();
   await userEvent.keyboard("{ArrowRight}");
   await waitFor(() => expect(api.setReadingPosition).toHaveBeenCalledWith("1", { change: { book_id: "s1", state: "reading" } }));
   await userEvent.keyboard("{Escape}");
@@ -164,7 +170,7 @@ test("a book linked to KOReader says where the device last was", async () => {
       sync: { status: "linked", percentage: 0.31, device: "Kobo", checked_at: null, synced_at: null } } : b)) };
   });
   render(<ReadingProgress world="1" />);
-  await userEvent.click(await screen.findByRole("button", { name: /Reading progress/ }));
+  await userEvent.click(await screen.findByRole("button", { name: /spoiler limit/ }));
   expect(await screen.findByText(KOSYNC.synced("31%", "Kobo"))).toBeInTheDocument();
   expect(screen.getAllByText(/Synced from KOReader/)).toHaveLength(1);
 });

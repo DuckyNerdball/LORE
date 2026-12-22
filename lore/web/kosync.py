@@ -15,7 +15,12 @@
   the books it moved (`moved`) and the pass's error in plain words
   (`sync_error`; never `error`, which the web client reads as a refusal).
 
-Pull only: nothing here ever writes progress to the server.
+- GET /api/books/{id}/kosync: the book's place on the sync server, pulled
+  when the reader opens it (the sync pass for that book runs first, so LORE's
+  own position follows as always): {linked, seq, frac, percentage, device,
+  timestamp}; {linked: false} without sync or a link for the book.
+- PUT /api/books/{id}/kosync {seq, frac}: the web reader's place, pushed to the
+  server (percentage of the book's text, and the chapter's spine item or page).
 """
 from __future__ import annotations
 
@@ -24,17 +29,21 @@ import time
 from collections.abc import Callable
 
 from fastapi import APIRouter, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from lore.config import LoreConfig
 from lore.db.sqlite import open_db
+from lore.ingest.registry import anchors_of, chapter_sizes
 from lore.kosync import links as link_store
+from lore.kosync import mapping
 from lore.kosync.client import AUTH_MODES, STANDARD, Account, SyncError, auth_key
 from lore.kosync.guard import AddressRefused
 from lore.kosync.hashing import BINARY, HASH_METHODS
 from lore.kosync.service import SYNC_NOW_EVERY_S, KosyncService
 
 NO_STORE = {"Cache-Control": "no-store"}
+PUSH_DEVICE, PUSH_DEVICE_ID = "LORE", "lore-web-reader"
 
 
 def _error(status: int, code: str, message: str) -> JSONResponse:
@@ -193,6 +202,82 @@ def build_kosync_router(service_of: Callable[[], KosyncService],
         except SyncError as exc:
             return JSONResponse({"ok": False, "message": exc.message}, headers=NO_STORE)
         return JSONResponse({"ok": True}, headers=NO_STORE)
+
+    def book_link(request: Request, book_id: str):
+        """(account, link, hash) of a linked book, else None."""
+        service, owner, cfg = service_of(), owner_of(request), config_of(request)
+        stored = service.store.get(owner)
+        if stored is None:
+            return None
+        conn = open_db(cfg.sqlite_path)
+        try:
+            link_store.ensure_hashed(conn)
+            link = link_store.links(conn).get(book_id)
+        finally:
+            conn.close()
+        document = link.document(stored.account.hash_method) if link else None
+        return (service, owner, cfg, stored.account, document) if document else None
+
+    @router.get("/api/books/{book_id}/kosync")
+    def get_book_progress(request: Request, book_id: str):
+        found = book_link(request, book_id)
+        if found is None:
+            return JSONResponse({"linked": False}, headers=NO_STORE)
+        service, owner, cfg, _account, _document = found
+        service.sync(owner, cfg.sqlite_path, book_ids=[book_id])
+        conn = open_db(cfg.sqlite_path)
+        try:
+            link = link_store.links(conn).get(book_id)
+            sizes = chapter_sizes(conn, book_id)
+        finally:
+            conn.close()
+        at = mapping.place_at(sizes, link.percentage) if link and link.status == link_store.LINKED \
+            and link.percentage is not None else None
+        if at is None:
+            return JSONResponse({"linked": False}, headers=NO_STORE)
+        return JSONResponse({"linked": True, "seq": at[0], "frac": at[1], "percentage": link.percentage,
+                             "device": link.device, "timestamp": link.server_ts}, headers=NO_STORE)
+
+    @router.put("/api/books/{book_id}/kosync")
+    async def put_book_progress(request: Request, book_id: str):
+        # The work is blocking (sqlite, an HTTP push to the sync server): off the event loop, which streams answers.
+        return await run_in_threadpool(push_book_progress, request, book_id, await _json(request))
+
+    def push_book_progress(request: Request, book_id: str, raw: dict):
+        seq, frac = raw.get("seq"), raw.get("frac")
+        if not isinstance(seq, int) or isinstance(seq, bool) or not isinstance(frac, (int, float)):
+            return _error(400, "bad_request", "Send the chapter and how far through it.")
+        found = book_link(request, book_id)
+        if found is None:
+            return JSONResponse({"linked": False}, headers=NO_STORE)
+        service, _owner, cfg, account, document = found
+        conn = open_db(cfg.sqlite_path)
+        try:
+            sizes = chapter_sizes(conn, book_id)
+            kind, anchors = anchors_of(conn, book_id)
+        finally:
+            conn.close()
+        percentage = mapping.fraction_at(sizes, seq, float(frac))
+        if percentage is None:
+            return _error(400, "bad_request", "That chapter is not in the book.")
+        unit = mapping.unit_of_chapter(anchors, seq)
+        progress = (f"/body/DocFragment[{unit}]" if kind == "spine" else str(unit) if kind == "page" else "") \
+            if unit is not None else ""
+        try:
+            with service.client(account) as client:
+                stamp = client.push(document, percentage=round(percentage, 4), progress=progress,
+                                    device=PUSH_DEVICE, device_id=PUSH_DEVICE_ID)
+        except SyncError as exc:
+            return JSONResponse({"linked": True, "pushed": False, "message": exc.message}, headers=NO_STORE)
+        conn = open_db(cfg.sqlite_path)
+        stamp = stamp or int(service.now().timestamp())
+        try:  # what was just sent is now the server's place: the next pull does not take it back as news
+            link_store.record(conn, book_id, link_store.LINKED, service.now(), server_ts=stamp,
+                              percentage=percentage, progress=progress, device=PUSH_DEVICE, seen=True)
+        finally:
+            conn.close()
+        # `timestamp` is the sync server's clock, the same one GET returns: the reader compares only these.
+        return JSONResponse({"linked": True, "pushed": True, "timestamp": stamp}, headers=NO_STORE)
 
     @router.post("/api/kosync/sync")
     def sync_now(request: Request):

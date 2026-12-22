@@ -1,4 +1,4 @@
-// The history drawer and the Ctrl+K quick switcher open a whole chat thread from the server.
+// The history view and the Ctrl+K quick switcher open a whole chat thread from the server.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
@@ -39,10 +39,10 @@ const expectThread = async () => {
   expect(screen.getByPlaceholderText(CHAT.followupPlaceholder)).toBeInTheDocument();
 };
 
-test("the drawer lists a chat under its first question and opens the whole thread", async () => {
+test("the history view lists a chat under its first question and opens the whole thread", async () => {
   render(<App />);
   await userEvent.click(await screen.findByRole("button", { name: HISTORY.open }));
-  const drawer = await screen.findByRole("dialog", { name: HISTORY.title });
+  const drawer = await screen.findByRole("region", { name: HISTORY.title });
   await userEvent.click(await within(drawer).findByText("Who is Ren Ashby?"));
   await expectThread();
   expect(get).toHaveBeenCalledWith("c1");

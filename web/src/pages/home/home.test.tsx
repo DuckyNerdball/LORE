@@ -4,6 +4,7 @@ import Router from "../../Router";
 import { HOME, LEGAL } from "../../messages";
 import Home from "./Home";
 import Legal from "./Legal";
+import { typeInto } from "../../testUtils";
 
 type Call = { url: string; method: string; body: any };
 function serve(answer: (url: string) => { status?: number; body?: unknown } | "offline") {
@@ -165,9 +166,9 @@ describe("the pinned answer scene", () => {
 
 describe("the waitlist form", () => {
   const fill = async (email: string, { honeypot = "" } = {}) => {
-    await userEvent.type(screen.getByLabelText(HOME.emailLabel), email);
-    await userEvent.type(screen.getByLabelText(new RegExp(HOME.readingLabel.replace("?", "\\?"))), "Dune");
-    if (honeypot) await userEvent.type(document.querySelector('input[name="website"]') as HTMLInputElement, honeypot);
+    typeInto(screen.getByLabelText(HOME.emailLabel), email);
+    typeInto(screen.getByLabelText(new RegExp(HOME.readingLabel.replace("?", "\\?"))), "Dune");
+    if (honeypot) typeInto(document.querySelector('input[name="website"]') as HTMLInputElement, honeypot);
     await userEvent.click(screen.getByRole("button", { name: HOME.submit }));
   };
 

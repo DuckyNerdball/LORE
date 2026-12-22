@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { AddBookDialog } from "./AddBookDialog";
 import { CLASSICS, UPLOAD } from "../messages";
 import { worldForTitle } from "./FreeClassics";
+import { typeInto } from "../testUtils";
 
 const worlds = [{ id: 1, name: "Alpha Saga", books: [] }];
 const status = { enabled: true, state: "ready", books: 3, languages: [{ code: "en", count: 2 }, { code: "fr", count: 1 }] };
@@ -65,7 +66,7 @@ test("the tabs work from the keyboard", async () => {
 
 test("a search lists title, author and language with the Project Gutenberg link", async () => {
   await open();
-  await userEvent.type(await toClassics(), "frank");
+  typeInto(await toClassics(), "frank");
   const item = await screen.findByText(frank.title);
   expect(screen.getByText("Mary Wollstonecraft Shelley · English")).toBeInTheDocument();
   const link = screen.getByRole("link", { name: CLASSICS.sourceLabel(frank.title) });
@@ -89,7 +90,7 @@ test("Add fetches the book with its world, shows progress, then the upload's don
   let release: (() => void) | null = null;
   routes["/api/classics/add"] = () => ({ status: 202, body: added });
   const props = await open();
-  await userEvent.type(await toClassics(), "frank");
+  typeInto(await toClassics(), "frank");
   const add = await screen.findByRole("button", { name: CLASSICS.addLabel(frank.title) });
   const realFetch = globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
   vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => url === "/api/classics/add"
@@ -113,7 +114,7 @@ test("an existing world is sent by id; a refusal reads clearly next to the book"
   const props = await open();
   await toClassics();
   await userEvent.selectOptions(screen.getByRole("combobox", { name: CLASSICS.worldLabel }), "1");
-  await userEvent.type(screen.getByRole("searchbox"), "frank");
+  typeInto(screen.getByRole("searchbox"), "frank");
   await userEvent.click(await screen.findByRole("button", { name: CLASSICS.addLabel(frank.title) }));
   expect(await screen.findByRole("alert")).toHaveTextContent("That book is already in your library.");
   expect(JSON.parse(String(calls.find((c) => c.url === "/api/classics/add")!.init!.body))).toEqual({ id: 84, world: "1" });
@@ -124,7 +125,7 @@ test("an existing world is sent by id; a refusal reads clearly next to the book"
 test("the mirror being down has its own message", async () => {
   routes["/api/classics/add"] = () => ({ status: 502, body: { error: { code: "mirror_unavailable", message: "" } } });
   await open();
-  await userEvent.type(await toClassics(), "frank");
+  typeInto(await toClassics(), "frank");
   await userEvent.click(await screen.findByRole("button", { name: CLASSICS.addLabel(frank.title) }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Project Gutenberg's mirror didn't answer");
 });
@@ -132,14 +133,14 @@ test("the mirror being down has its own message", async () => {
 test("a catalogue still being prepared says so", async () => {
   routes["/api/classics/search"] = () => ({ body: { state: "preparing", results: [] } });
   await open();
-  await userEvent.type(await toClassics(), "frank");
+  typeInto(await toClassics(), "frank");
   expect(await screen.findByText(CLASSICS.preparing)).toBeInTheDocument();
 });
 
 test("no results, and a title's subtitle stays out of the new world's name", async () => {
   routes["/api/classics/search"] = () => ({ body: { state: "ready", results: [] } });
   await open();
-  await userEvent.type(await toClassics(), "zzzz");
+  typeInto(await toClassics(), "zzzz");
   expect(await screen.findByText(CLASSICS.noResults)).toBeInTheDocument();
   expect(worldForTitle("Frankenstein; Or, The Modern Prometheus")).toBe("Frankenstein");
   expect(worldForTitle("The Iliad")).toBe("The Iliad");
@@ -156,7 +157,7 @@ test("a book not fetched yet shows the bytes received while the server fetches i
     : { status: 202, body: added });
   routes["/api/classics/fetch/84"] = () => ({ body: states.shift() ?? { id: 84, state: "ready" } });
   const props = await open();
-  await userEvent.type(await toClassics(), "frank");
+  typeInto(await toClassics(), "frank");
   await userEvent.click(await screen.findByRole("button", { name: CLASSICS.addLabel(frank.title) }));
   expect(await screen.findByText("1.0 MB of 4.0 MB received", {}, { timeout: 3000 })).toBeInTheDocument();
   expect(screen.getByRole("progressbar", { name: CLASSICS.fetchLabel })).toHaveAttribute("aria-valuenow", "25");
@@ -169,7 +170,7 @@ test("a fetch that fails says why", async () => {
   routes["/api/classics/add"] = () => ({ status: 202, body: { fetching: { id: 84, received: 0, total: null } } });
   routes["/api/classics/fetch/84"] = () => ({ body: { id: 84, state: "failed", error: { code: "not_on_mirror", message: "" } } });
   await open();
-  await userEvent.type(await toClassics(), "frank");
+  typeInto(await toClassics(), "frank");
   await userEvent.click(await screen.findByRole("button", { name: CLASSICS.addLabel(frank.title) }));
   expect(await screen.findByRole("alert", {}, { timeout: 3000 })).toHaveTextContent("That book has no EPUB edition to add.");
   expect(screen.getByRole("button", { name: CLASSICS.addLabel(frank.title) })).toBeEnabled();

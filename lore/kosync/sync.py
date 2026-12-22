@@ -77,12 +77,10 @@ def _key(state: str, chapter: int) -> tuple[int, int]:
 
 def _book_facts(conn: sqlite3.Connection, book_id: str):
     """(anchor kind, anchors, chapter sizes, last story chapter_seq)."""
-    from lore.ingest.registry import anchors_of, story_chapters
+    from lore.ingest.registry import anchors_of, chapter_sizes, story_chapters
 
     kind, anchors = anchors_of(conn, book_id)
-    sizes = [(int(r[0]), int(r[1] or 0)) for r in conn.execute(
-        "SELECT chapter_seq, SUM(LENGTH(text)) FROM chunks WHERE book_id = ?"
-        " GROUP BY chapter_seq ORDER BY chapter_seq", (book_id,))]
+    sizes = chapter_sizes(conn, book_id)
     story = story_chapters(conn, book_id)
     return kind, anchors, sizes, (story[-1]["seq"] if story else None)
 

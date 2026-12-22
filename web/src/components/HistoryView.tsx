@@ -4,15 +4,13 @@ import { filterHistory, groupHistory, isDeep, timeLabel } from "../historyView";
 import { HISTORY, QUICK } from "../messages";
 import type { World } from "../types";
 
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
-
 export const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform ?? "");
 
-/** Earlier questions, grouped by day, searchable. Always a modal drawer over the page: it traps focus, closes on
- *  Escape or a click outside and gives focus back to what opened it. */
-export function HistorySidebar({ items, current, world = "all", worlds = [], now, onReplay, onDelete, onClear, onNew, onClose }:
+/** Earlier questions, grouped by day, searchable: the view the chat panel shows in place of the conversation.
+ *  Back (or Escape) returns to the conversation. */
+export function HistoryView({ items, current, world = "all", worlds = [], now, onReplay, onDelete, onClear, onClose }:
   { items: HistoryItem[]; current: string | null; world?: string; worlds?: World[]; now?: Date;
-    onReplay: (id: string) => void; onDelete: (id: string) => void; onClear: () => void; onNew: () => void; onClose: () => void }) {
+    onReplay: (id: string) => void; onDelete: (id: string) => void; onClear: () => void; onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState(false);
   const root = useRef<HTMLElement>(null);
@@ -22,28 +20,11 @@ export function HistorySidebar({ items, current, world = "all", worlds = [], now
   // A badge only for an entry from a different world than the one selected now.
   const worldName = (w?: string) => (!w || w === world ? null : w === "all" ? HISTORY.allWorlds : worlds.find((x) => String(x.id) === w)?.name ?? null);
   useEffect(() => { if (items.length === 0) setConfirming(false); }, [items.length]);
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    root.current?.querySelector<HTMLElement>("button")?.focus();
-    return () => opener?.focus?.();
-  }, []);
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") { e.stopPropagation(); onClose(); return; }
-    if (e.key !== "Tab") return;
-    const nodes = [...(root.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((n) => !n.closest("[hidden]"));
-    if (!nodes.length) return;
-    const first = nodes[0], last = nodes[nodes.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-  };
-  const body = (
-    <aside ref={root} id="history-panel" className="hist drawer" aria-label={HISTORY.title}
-      role="dialog" aria-modal="true" onKeyDown={onKeyDown}>
-      <div className="hist-head">
-        <h2>{HISTORY.title}</h2>
-        <button className="tbtn icon" type="button" aria-label={HISTORY.close} onClick={onClose}>{"×"}</button>
-      </div>
-      <button className="btn-new" type="button" title={HISTORY.newQuestionHint} onClick={onNew}>{HISTORY.newQuestion}</button>
+  // Focus starts inside the panel, so Escape (which returns to the chat) works from the first key.
+  useEffect(() => { (root.current?.querySelector<HTMLElement>(".hist-search") ?? root.current)?.focus(); }, []);
+  const onKeyDown = (e: React.KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+  return (
+    <section ref={root} id="history-panel" className="hist" tabIndex={-1} aria-label={HISTORY.title} onKeyDown={onKeyDown}>
       <div className="hist-hint" title={HISTORY.quickHintLabel(mac)}><span>{QUICK.title}</span><kbd className="kbd" aria-label={HISTORY.quickHintLabel(mac)}>{HISTORY.quickHint(mac)}</kbd></div>
       {items.length > 0 && (
         <input type="search" className="hist-search" aria-label={HISTORY.search} placeholder={HISTORY.searchPlaceholder} autoComplete="off"
@@ -91,9 +72,8 @@ export function HistorySidebar({ items, current, world = "all", worlds = [], now
           ) : <button className="linkbtn" type="button" onClick={() => setConfirming(true)}>{HISTORY.clear}</button>}
         </div>
       )}
-    </aside>
+    </section>
   );
-  return <div className="hist-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>{body}</div>;
 }
 
 function DeepIcon() {

@@ -228,6 +228,13 @@ def _write_anchors(conn: sqlite3.Connection, book_id: str,
          if kind in ("spine", "page") and start > 0])
 
 
+def chapter_sizes(conn: sqlite3.Connection, book_id: str) -> list[tuple[int, int]]:
+    """(chapter_seq, characters of its chunks) in chapter order: the book's text by chapter."""
+    return [(int(r[0]), int(r[1] or 0)) for r in conn.execute(
+        "SELECT chapter_seq, SUM(LENGTH(text)) FROM chunks WHERE book_id = ?"
+        " GROUP BY chapter_seq ORDER BY chapter_seq", (book_id,))]
+
+
 def anchors_of(conn: sqlite3.Connection, book_id: str) -> tuple[str | None, list[tuple[int, int]]]:
     """(kind, [(chapter_seq, start)] in chapter order) of a book's chapter
     starts; (None, []) for a book ingested before they were recorded."""

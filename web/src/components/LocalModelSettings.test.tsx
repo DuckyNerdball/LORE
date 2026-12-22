@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LOCAL_MODEL } from "../messages";
 import { LocalModelSettings } from "./LocalModelSettings";
+import { typeInto } from "../testUtils";
 
 // A fake local server for GET/PUT/DELETE /api/local-model and POST /api/local-model/test.
 const toml = { provider: "gemini", model: null, fast_model: null, base_url: null };
@@ -34,8 +35,8 @@ async function fill(model = "qwen", key = "") {
   render(<LocalModelSettings />);
   const address = await screen.findByLabelText(LOCAL_MODEL.addressLabel);
   expect(address).toHaveValue("http://localhost:8080/v1");  // the default address
-  await userEvent.type(screen.getByLabelText(LOCAL_MODEL.modelLabel), model);
-  if (key) await userEvent.type(screen.getByLabelText(LOCAL_MODEL.keyLabel), key);
+  typeInto(screen.getByLabelText(LOCAL_MODEL.modelLabel), model);
+  if (key) typeInto(screen.getByLabelText(LOCAL_MODEL.keyLabel), key);
 }
 
 test("says what runs now (lore.toml) and offers the Local model with an optional key", async () => {

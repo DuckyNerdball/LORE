@@ -52,7 +52,7 @@ describe.each(THEMES.map((t) => [t.name, t] as const))("%s", (_name, theme) => {
 test("generated css has a block per theme and the OS-dark default for system", () => {
   const out = themeCss();
   for (const t of THEMES) expect(out).toContain(`:root[data-theme="${t.id}"]{`);
-  expect(out).toMatch(/@media \(prefers-color-scheme: dark\)\{:root:not\(\[data-theme\]\)\{--bg:#0E141A/);
+  expect(out).toMatch(/@media \(prefers-color-scheme: dark\)\{:root\[data-theme="system"\]\{--bg:#0E141A/);
   expect(out).toContain("color-scheme:dark");
 });
 

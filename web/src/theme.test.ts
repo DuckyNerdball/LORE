@@ -1,36 +1,42 @@
-import { applyTheme, loadTheme } from "./theme";
+import { applyTheme, loadTheme, saveTheme } from "./theme";
 
-beforeEach(() => { localStorage.clear(); applyTheme("system"); localStorage.clear(); });
+beforeEach(() => { localStorage.clear(); document.documentElement.removeAttribute("data-theme"); });
 
-test("system removes data-theme; a theme sets it and persists under lore-theme-v2", () => {
-  applyTheme("dark");
-  expect(document.documentElement.dataset.theme).toBe("dark");
-  expect(localStorage.getItem("lore-theme-v2")).toBe("dark");
-  expect(loadTheme()).toBe("dark");
-  applyTheme("tokyo-night");
+test("with nothing chosen the default is light, and applying it stores nothing", () => {
+  expect(loadTheme()).toBe("light");
+  applyTheme(loadTheme());
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(localStorage.length).toBe(0);
+});
+
+test("a saved choice sets data-theme and persists under lore-theme-v3; System is saved as a choice too", () => {
+  saveTheme("tokyo-night");
   expect(document.documentElement.dataset.theme).toBe("tokyo-night");
+  expect(localStorage.getItem("lore-theme-v3")).toBe("tokyo-night");
   expect(loadTheme()).toBe("tokyo-night");
-  applyTheme("system");
-  expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+  saveTheme("system");
+  expect(document.documentElement.dataset.theme).toBe("system");
   expect(loadTheme()).toBe("system");
 });
 
-test.each(["light", "dark", "system"])("the old lore-theme value %s migrates to lore-theme-v2", (old) => {
-  localStorage.setItem("lore-theme", old);
-  expect(loadTheme()).toBe(old);
-  expect(localStorage.getItem("lore-theme-v2")).toBe(old);
+test.each(["lore-theme-v2", "lore-theme"])("a real theme in %s carries over", (key) => {
+  localStorage.setItem(key, "dark");
+  expect(loadTheme()).toBe("dark");
+  expect(localStorage.getItem("lore-theme-v3")).toBe("dark");
 });
 
-test("an unknown stored id falls back to system; v2 wins over the old key", () => {
-  localStorage.setItem("lore-theme-v2", "no-such-theme");
-  expect(loadTheme()).toBe("system");
-  localStorage.setItem("lore-theme-v2", "nord");
-  localStorage.setItem("lore-theme", "dark");
+test("an old stored system was written on first visit, not chosen, so it becomes light", () => {
+  localStorage.setItem("lore-theme-v2", "system");
+  expect(loadTheme()).toBe("light");
+  expect(localStorage.getItem("lore-theme-v3")).toBeNull();
+});
+
+test("an unknown id falls back to light; v3 wins over older keys", () => {
+  localStorage.setItem("lore-theme-v3", "no-such-theme");
+  expect(loadTheme()).toBe("light");
+  localStorage.setItem("lore-theme-v3", "nord");
+  localStorage.setItem("lore-theme-v2", "dark");
   expect(loadTheme()).toBe("nord");
-});
-
-test("applying an unknown id behaves as system", () => {
-  applyTheme("dracula");
   applyTheme("bogus");
-  expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+  expect(document.documentElement.dataset.theme).toBe("light");
 });

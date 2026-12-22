@@ -7,6 +7,7 @@ import { ACCOUNT_DELETE, ADMIN, ADMIN_USERS, errorMessage } from "./messages";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { openSettings } from "./settings";
 import { Admin } from "./pages/Admin";
+import { typeInto } from "./testUtils";
 
 type Call = { url: string; method: string; body: any };
 function serve(handler: (url: string, method: string) => { status?: number; body: unknown }) {
@@ -33,10 +34,10 @@ test("Delete my account needs the email typed, then posts it and leaves", async 
   const confirm = screen.getByRole("button", { name: ACCOUNT_DELETE.confirm });
   expect(confirm).toBeDisabled();
   const field = screen.getByLabelText(ACCOUNT_DELETE.confirmLabel("me@example.org"));
-  await userEvent.type(field, "someone@else.org");
+  typeInto(field, "someone@else.org");
   expect(confirm).toBeDisabled();
   await userEvent.clear(field);
-  await userEvent.type(field, "Me@Example.org");
+  typeInto(field, "Me@Example.org");
   await userEvent.click(confirm);
   const post = calls.find((c) => c.url === "/api/me/delete")!;
   expect(post.method).toBe("POST");

@@ -62,19 +62,43 @@ def page_number(progress) -> int | None:
     return n if n >= 1 else None
 
 
-def chapter_at_fraction(sizes: Sequence[tuple[int, int]], fraction: float) -> int | None:
-    """The chapter_seq holding `fraction` of the book's text; `sizes` is
-    (chapter_seq, characters) in story order."""
+def place_at(sizes: Sequence[tuple[int, int]], fraction: float) -> tuple[int, float] | None:
+    """(chapter_seq, how far through it, 0-1) at `fraction` of the book's text;
+    `sizes` is (chapter_seq, characters) in story order."""
     total = sum(max(0, n) for _, n in sizes)
     if not sizes or total <= 0:
         return None
     point = min(max(fraction, 0.0), 1.0) * total
     run = 0
     for seq, n in sizes:
-        run += max(0, n)
-        if point < run:
-            return seq
-    return sizes[-1][0]
+        n = max(0, n)
+        if point < run + n:
+            return seq, (point - run) / n
+        run += n
+    return sizes[-1][0], 1.0
+
+
+def chapter_at_fraction(sizes: Sequence[tuple[int, int]], fraction: float) -> int | None:
+    """The chapter_seq holding `fraction` of the book's text."""
+    at = place_at(sizes, fraction)
+    return at[0] if at else None
+
+
+def fraction_at(sizes: Sequence[tuple[int, int]], seq: int, within: float) -> float | None:
+    """The inverse of `place_at`: the share of the book's text before a point
+    `within` (0-1) of chapter `seq`; None for a chapter the book lacks."""
+    total = sum(max(0, n) for _, n in sizes)
+    before = 0
+    for s, n in sizes:
+        if s == seq:
+            return (before + min(max(within, 0.0), 1.0) * max(0, n)) / total if total > 0 else None
+        before += max(0, n)
+    return None
+
+
+def unit_of_chapter(anchors: Sequence[tuple[int, int]], seq: int) -> int | None:
+    """The spine item (or page) a chapter starts in."""
+    return next((start for s, start in anchors if s == seq), None)
 
 
 def chapter_in_unit(anchors: Sequence[tuple[int, int]], unit: int,

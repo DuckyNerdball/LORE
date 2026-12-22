@@ -139,6 +139,7 @@ export const POSITION = {
   allRead: "All read",
   someRead: (finished: number, total: number) => `${finished} of ${total} read`,
   buttonLabel: (summary: string) => `Reading progress: ${summary}`,
+  chapterName: (n: number, heading: string | null) => (heading ? `Ch. ${n} \u00b7 ${heading}` : `Ch. ${n}`),
   // The ask box: one question with everything.
   spoilerToggle: "Show spoilers for this question",
   // An empty answer the reading position held back: the books further on answer it.
@@ -556,8 +557,7 @@ export const EXPLORE = {
 
 // The history sidebar: earlier questions, grouped by when they were asked.
 export const HISTORY = {
-  title: "History", open: "History", close: "Close history",
-  toggleLabel: (open: boolean) => (open ? "Hide history" : "Show history"),
+  title: "History", open: "History", back: "Back to chat",
   newQuestion: "New chat", newQuestionHint: "Start a new conversation: clear the answer, show the library and focus the ask box.",
   search: "Search history", searchPlaceholder: "Search questions\u2026",
   groups: { today: "Today", yesterday: "Yesterday", week: "This week", earlier: "Earlier" },
@@ -977,7 +977,6 @@ export const SETTINGS = {
     admin: "Waitlist, invites, users and reports.",
   } as Record<string, string>,
   // Account
-  accountMenu: "Account menu",
   name: "Name", email: "Email", noName: "Not set",
   methods: "Sign-in methods",
   methodNames: { google: "Google", github: "GitHub", email: "Email link" } as Record<string, string>,
@@ -1560,4 +1559,62 @@ export const KOSYNC = {
   libraryTag: { linked: "KOReader: linked", not_found: "KOReader: not found", unhashable: "KOReader: can't link" } as
     Partial<Record<"linked" | "not_found" | "unhashable" | "unchecked" | "error", string>>,
   privacy: "LORE stores the server address, your user name, the password (or only its hash), and for each book its KOReader id and the last position it read.",
+};
+
+// The app shell (Explore | Read, the chat panel) and Read mode.
+// The scope chip: which books and how much of them the app is using (see scope.ts).
+// Explore with nothing started: why the graph is empty, and the way out.
+export const UNSTARTED = {
+  one: "You haven\u2019t started this book yet, so there is nothing to show.",
+  many: "You haven\u2019t started any of these books yet, so there is nothing to show.",
+  start: "Start reading",
+};
+
+export const SCOPE = {
+  open: "World, books and spoiler limit", dialog: "World, books and spoiler limit", worldHeading: "World", booksHeading: "Books shown",
+  books: (n: number) => (n === 1 ? "1 book" : `${n} books`),
+  booksOf: (shown: number, total: number) => (shown === total ? (total === 1 ? "1 book" : `${total} books`) : `${shown} of ${total} books`),
+  noBooks: "No books", noBooksShown: "No books shown",
+  limitOff: "Spoiler limit off", limitOffShort: "No limit",
+  worldsLimited: (k: number) => `limits on in ${k} ${k === 1 ? "world" : "worlds"}`, limitsOn: "limits on",
+  filter: "Filter books", filterNone: (q: string) => `No book matches \u201c${q}\u201d.`,
+  selectAll: "Select all", clear: "Clear",
+  notStarted: "Not started: not used in answers yet",
+  notGraphed: "not graphed yet", entities: (n: number | string) => `${n} entities`,
+  onlyGraphed: "Only graphed books can be searched. The rest are still processing.",
+};
+
+export const SHELL = {
+  menu: "More", modeLabel: "View", explore: "Explore", read: "Read",
+  exploreHint: "The knowledge graph and timeline", readHint: "Read your books",
+  chat: "Chat", chatShow: "Show chat", chatHide: "Hide chat", chatShortcut: "Ctrl+\\",
+  chatToggleHint: (open: boolean) => `${open ? "Hide" : "Show"} the chat (Ctrl+\\)`,
+  chatClose: "Close chat",
+  library: "Library", addBook: "Add book", navLabel: "Main", navOpen: "Menu", navClose: "Close menu",
+};
+
+export const READER = {
+  region: "Reader", contents: "Contents", contentsHide: "Hide contents", bookLabel: "Book",
+  textSettings: "Aa", textSettingsLabel: "Text settings", fontSize: "Text size", family: "Typeface",
+  serif: "Serif", sans: "Sans", readingMode: "Reading", spread: "Two-page spread (wide screens)", turnAnim: "Page-turn animation", frontMatterEyebrow: "Front matter", scroll: "Scroll", pages: "Pages",
+  frontMatter: "Front matter", backMatter: "Back matter", chapterEyebrow: (n: number) => `Chapter ${n}`,
+  statusPage: (page: number, pages: number) => `Page ${page} of ${pages}`,
+  statusPageHint: "Estimated for this text size",
+  syncPrompt: (page: number, device: string | null) => `Continue from page ${page}${device ? ` (synced from ${device})` : " (synced)"}?`,
+  syncContinue: "Continue",
+  prevPage: "Previous page", nextPage: "Next page", openChat: "Ask about the book", openChatShort: "Ask", pagesHint: "Turn pages with the arrow keys, Space, a click on either edge, or a swipe.", lineWidth: "Line width", narrow: "Narrow", medium: "Medium", wide: "Wide",
+  prev: "\u2039 Previous", next: "Next \u203a", prevLabel: "Previous chapter", nextLabel: "Next chapter",
+  chapterTitle: (n: number | null, heading: string | null) => (n ? `Chapter ${n}${heading ? ` \u00b7 ${heading}` : ""}` : heading ?? "Front or back matter"),
+  chapterItem: (n: number, heading: string | null) => (heading ? `${n} \u00b7 ${heading}` : `Chapter ${n}`),
+  loading: "Loading\u2026", failed: "Couldn\u2019t open this chapter.", retry: "Try again",
+  noBooks: "Add a book to read it here.", noBooksPicked: "Choose a book to read.",
+  sceneBreak: "Scene break",
+  askAbout: "Ask about this", whatIsThis: "What is this?", selectionLabel: "Selected passage",
+  whatIsQuestion: (quote: string) => `What is \u201c${quote}\u201d referring to here?`,
+  attached: (chapter: number | undefined) => (chapter ? `Passage from chapter ${chapter}` : "Passage from the book"),
+  attachedLabel: "Attached passage", detach: "Remove the attached passage",
+  askAttachedPlaceholder: "Ask about this passage\u2026",
+  openCitation: "Open in Read \u203a", openCitationLabel: "Open this passage in the book",
+  positionPrompt: (n: number) => `You\u2019re reading chapter ${n} \u2014 move your spoiler limit here?`,
+  positionMove: "Move it here", positionKeep: "Not now", positionMoved: "Spoiler limit moved.",
 };

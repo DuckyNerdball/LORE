@@ -1,5 +1,5 @@
 import type { ClassicFetchState, ClassicFetching, ClassicsResults, ClassicsStatus, UploadError, UploadResult, NewPerson, PasswordLink, ServerProvider, ServerProviderId, SignedIn, AdminEvent, LocalModelState, LocalModelTest, SampleAdded, AdminReport, AdminUser, ApiError, TraceRecord, AskEvent, AuthProviders, KeySaved, KeyStatus, Me, ProcessEstimate, ProviderId, ProvidersState, UsageSummary, NewInvite, UsageToday, WaitlistEntry, Depth, Book, EdgeDetail, EntityCardData, KosyncBody, KosyncState,
-  BookDeleted, EntityIntro, EntityKind, EntityProfile, LibraryStatus, McpInfo, McpCheck, McpConnection, McpHosted, McpToken, McpTokenMade, ConsentInfo, DeviceSession, MoveResult, PassageText, PathResult, Quota, ReadingPositionBody, ReadingPositionData, Relations,
+  AskContext, BookChapters, SyncedPlace, BookDeleted, ChapterText, EntityIntro, EntityKind, EntityProfile, LibraryStatus, McpInfo, McpCheck, McpConnection, McpHosted, McpToken, McpTokenMade, ConsentInfo, DeviceSession, MoveResult, PassageText, PathResult, Quota, ReadingPositionBody, ReadingPositionData, Relations,
   SearchHit, SubgraphData, Timeline, World, WorldRef } from "./types";
 
 export function parseSse(buffer: string): { events: AskEvent[]; rest: string } {
@@ -31,13 +31,14 @@ import { reportKeyProblem } from "./keyProblem";
 // `depth`: auto, deep or focused; left out of the body when not given.
 // `chatId`: the chat this question follows up; the server loads that chat's earlier turns itself (never sent from here).
 // `spoilers`: this one question ignores the reading progress (`?spoilers=1`), as the ask box's override asks.
-export async function* streamAsk(question: string, signal: AbortSignal, world?: string, depth?: Depth, chatId?: string, spoilers?: boolean): AsyncGenerator<AskEvent> {
+// `context`: a passage the reader selected (the quote and where it is); the server puts it in front of the question.
+export async function* streamAsk(question: string, signal: AbortSignal, world?: string, depth?: Depth, chatId?: string, spoilers?: boolean, context?: AskContext): AsyncGenerator<AskEvent> {
   let response: Response;
   try {
     response = await fetch(spoilers ? "/api/ask?spoilers=1" : "/api/ask", {
       method: "POST", signal,
       headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...csrfHeaders() },
-      body: JSON.stringify({ question, ...(world ? { world } : {}), ...(depth ? { depth } : {}), ...(chatId ? { chat_id: chatId } : {}) }),
+      body: JSON.stringify({ question, ...(world ? { world } : {}), ...(depth ? { depth } : {}), ...(chatId ? { chat_id: chatId } : {}), ...(context ? { context } : {}) }),
     });
   } catch {
     if (signal.aborted) return;
@@ -147,10 +148,10 @@ export async function postContinue(id: string): Promise<{ started: true } | { er
 const withWorld = (path: string, world?: string) =>
   world ? `${path}${path.includes("?") ? "&" : "?"}world=${encodeURIComponent(world)}` : path;
 
-async function sendJson<T>(method: string, path: string, body?: object, strict = false): Promise<T | { error: ApiError }> {
+async function sendJson<T>(method: string, path: string, body?: object, strict = false, keepalive = false): Promise<T | { error: ApiError }> {
   try {
     const r = await fetch(path, { method, headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}), ...(method === "GET" ? {} : csrfHeaders()) },
-      body: body ? JSON.stringify(body) : undefined });
+      body: body ? JSON.stringify(body) : undefined, keepalive });
     const out = await readJson<T>(r, strict);
     // A move answers key_required too; the key routes themselves do not route (their screen is already open).
     if (isError(out) && !path.startsWith("/api/me/key")) reportKeyProblem(out.error.code);
@@ -163,7 +164,8 @@ async function sendJson<T>(method: string, path: string, body?: object, strict =
 export const api = {
   books: () => getJson<LibraryStatus>("/api/books"),
   continueBook: postContinue,
-  library: (world?: string) => getJson<{ books: Book[]; note: string | null }>(withWorld("/api/library", world)),
+  // The reader's shelf: every book, those not started marked (they stay out of answers and the graph).
+  library: (world?: string) => getJson<{ books: Book[]; note: string | null }>(withWorld("/api/library?unread=true", world)),
   entity: (id: string, world?: string) => getJson<EntityCardData>(withWorld(`/api/entity?id=${encodeURIComponent(id)}`, world)),
   entities: (ids: string[], world?: string) => getJson<{ entities: EntityKind[] }>(withWorld(`/api/entities?ids=${encodeURIComponent(ids.join(","))}`, world)),
   subgraph: (id: string, world?: string) => getJson<SubgraphData>(withWorld(`/api/subgraph?id=${encodeURIComponent(id)}&depth=1`, world)),
@@ -181,6 +183,14 @@ export const api = {
     getJson<{ results: SearchHit[] }>(withWorld(`/api/search?q=${encodeURIComponent(q)}&limit=${limit}`, world)),
   path: (a: string, b: string, world?: string) =>
     getJson<PathResult>(withWorld(`/api/path?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}&max=4`, world)),
+  // The reader: a book's story chapters, and one chapter's text (by its raw section number) in reading order.
+  chapters: (bookId: string) => getJson<BookChapters>(`/api/books/${encodeURIComponent(bookId)}/chapters`),
+  // KOReader sync: the place on the server (the pull runs on the server first), and the reader's place to push.
+  syncedPlace: (bookId: string) => getJson<SyncedPlace>(`/api/books/${encodeURIComponent(bookId)}/kosync`),
+  // `keepalive`: the push of a reader who is leaving the page is still sent. `timestamp`: the sync server's clock for it.
+  pushPlace: (bookId: string, seq: number, frac: number, keepalive = false) =>
+    sendJson<{ linked: boolean; pushed?: boolean; timestamp?: number }>("PUT", `/api/books/${encodeURIComponent(bookId)}/kosync`, { seq, frac }, false, keepalive),
+  chapter: (bookId: string, seq: number) => getJson<ChapterText>(`/api/books/${encodeURIComponent(bookId)}/chapters/${seq}`),
   passage: (chunkId: string, world?: string) => getJson<PassageText>(withWorld(`/api/passage/${encodeURIComponent(chunkId)}`, world)),
   // A world given by name with `create` is made first; 202 starts the move job, 200 {started:false} means already there.
   moveBook: (id: string, world: string | number, create = false) =>

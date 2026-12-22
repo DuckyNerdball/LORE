@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, isError } from "../api";
+import { OpenInReader } from "../readerLink";
 import { highlightQuote } from "../highlight";
 import { EXPLORE } from "../messages";
 import type { PassageText } from "../types";
@@ -28,6 +29,7 @@ export function QuoteChip({ chunkId, quote, bookId, chapter, world, bookTitles }
         <blockquote className="passage" role="region" aria-label={EXPLORE.chipLabel(title, chapter)}>
           {opened?.status === "ok" ? (<>
             <span className="src">{EXPLORE.passageSource(opened.passage.book_title, opened.passage.chapter)}</span>
+            <OpenInReader bookId={opened.passage.book_id} seq={opened.passage.chapter} chunkId={opened.passage.chunk_id} quote={quote} />
             {highlightQuote(opened.passage.text, quote).map((x, j) => x.mark ? <mark key={j}>{x.text}</mark> : <span key={j}>{x.text}</span>)}
           </>) : opened?.status === "error" ? <span className="note">{EXPLORE.passageFailed}</span>
             : <span className="src">{EXPLORE.passageLoading}</span>}

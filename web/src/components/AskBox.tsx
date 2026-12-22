@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { DEEP, POSITION, PROCESSING, UI } from "../messages";
+import { DEEP, POSITION, PROCESSING, READER, UI } from "../messages";
 import { DEPTHS } from "../depth";
 import { askCount } from "../bookStatus";
 import type { Depth, LibraryBook } from "../types";
@@ -13,9 +13,9 @@ import type { Depth, LibraryBook } from "../types";
 // "Show answer" instead, and it (or Esc) draws the answer whole at once.
 // `pending`: books in the current world (or any, under all worlds) still being processed: a note under the box says
 // questions about them will work once they're ready. It never stops a question.
-export function AskBox({ onAsk, busy, depth = "auto", onDepth, placeholder = UI.askPlaceholder, spoilerGuard = false, onStop,
+export function AskBox({ attachment, onDetach, onAsk, busy, depth = "auto", onDepth, placeholder = UI.askPlaceholder, spoilerGuard = false, onStop,
   finishing = false, pending = [] }:
-  { onAsk: (q: string, spoilers?: boolean) => void; busy: boolean; depth?: Depth; onDepth?: (d: Depth) => void; placeholder?: string;
+  { attachment?: { quote: string; chapter?: number }; onDetach?: () => void; onAsk: (q: string, spoilers?: boolean) => void; busy: boolean; depth?: Depth; onDepth?: (d: Depth) => void; placeholder?: string;
     spoilerGuard?: boolean; onStop?: () => string | null; finishing?: boolean; pending?: LibraryBook[] }) {
   const [q, setQ] = useState("");
   const [spoilers, setSpoilers] = useState(false);
@@ -35,6 +35,13 @@ export function AskBox({ onAsk, busy, depth = "auto", onDepth, placeholder = UI.
     }} onKeyDown={(e) => {
       if (e.key === "Escape" && stoppable) { e.preventDefault(); stop(); }
     }}>
+      {attachment && (
+        <div className="attached" role="group" aria-label={READER.attachedLabel}>
+          <span className="attached-label">{READER.attached(attachment.chapter)}</span>
+          <q>{attachment.quote}</q>
+          {onDetach && <button type="button" className="tbtn icon" aria-label={READER.detach} onClick={onDetach}>×</button>}
+        </div>
+      )}
       <input id="ask-input" ref={input} autoComplete="off" maxLength={2000} placeholder={placeholder} aria-label="Question" value={q}
         onChange={(e) => setQ(e.target.value)} aria-keyshortcuts={stoppable ? "Escape" : undefined} />
       {stoppable

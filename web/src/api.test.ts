@@ -90,7 +90,7 @@ test("every graph call passes the selected world", async () => {
   await api.entities(["x", "y"], "1");
   expect(lastCall()[0]).toBe("/api/entities?ids=x%2Cy&world=1");
   await api.library("1");
-  expect(lastCall()[0]).toBe("/api/library?world=1");
+  expect(lastCall()[0]).toBe("/api/library?unread=true&world=1");
 });
 
 test("without a world the calls are as before", async () => {
@@ -98,7 +98,7 @@ test("without a world the calls are as before", async () => {
   await api.overview();
   expect(lastCall()[0]).toBe("/api/overview?limit=40");
   await api.library();
-  expect(lastCall()[0]).toBe("/api/library");
+  expect(lastCall()[0]).toBe("/api/library?unread=true");
 });
 
 test("ask sends the world in its body", async () => {

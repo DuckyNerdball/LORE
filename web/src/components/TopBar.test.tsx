@@ -1,7 +1,9 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TopBar } from "./TopBar";
-import { applyTheme } from "../theme";
+import { useNav } from "../useNav";
+import type { Mode } from "../readerStore";
+import { typeInto } from "../testUtils";
 
 vi.mock("../api", () => ({
   api: { quota: () => Promise.resolve({ error: { code: "x", message: "x" } }), mcp: () => Promise.resolve({ error: { code: "x", message: "x" } }),
@@ -17,9 +19,10 @@ const worlds = [
   { id: 1, name: "Alpha Saga", books: [{ id: "a1", title: "Alpha One", series: "Alpha Saga", series_index: 1 }] },
   { id: 2, name: "Beta Realm", books: [] },
 ];
+const openNav = { open: true, setOpen: () => {} };
 const bar = (extra = {}) => render(<TopBar books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} showInternals={false} refreshKey={0}
-  worlds={worlds} world="all" onWorldChange={() => {}} {...extra} />);
-beforeEach(() => applyTheme("system"));
+  worlds={worlds} world="all" onWorldChange={() => {}} nav={openNav} {...extra} />);
+beforeEach(() => { document.documentElement.removeAttribute("data-theme"); localStorage.clear(); });
 
 test("add dialog: zone focused on open, keyboard opens picker, Escape returns focus", async () => {
   bar();
@@ -56,33 +59,71 @@ test("⚙ opens the Settings popup, whose Appearance tab sets the theme; Escape 
   expect(screen.getByRole("button", { name: "Settings" })).toHaveFocus();
 });
 
-test("local mode has no account menu; multi-user mode's has Settings and Sign out", async () => {
+test("local mode has no Sign out; multi-user mode's navigation has Settings and Sign out", async () => {
   const local = bar();
-  expect(screen.queryByRole("button", { name: "Account menu" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
   local.unmount();
   document.head.innerHTML = '<meta name="lore-multi" content="1">';
   try {
-    render(<TopBar books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} showInternals={false} refreshKey={0} />);
-    await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    const menu = screen.getByRole("menu", { name: "Account menu" });
-    expect(within(menu).getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Settings", "Sign out"]);
-    await userEvent.click(within(menu).getByRole("menuitem", { name: "Settings" }));
+    render(<TopBar books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} showInternals={false} refreshKey={0} nav={openNav} />);
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
-    expect(window.location.hash).toBe("#settings/account");
   } finally {
     document.head.innerHTML = "";
     history.replaceState(null, "", window.location.pathname);
   }
 });
 
-test("the add button uses a plain plus sign", () => {
-  bar();
-  expect(screen.getByRole("button", { name: /Add book/ }).textContent).toBe("+ Add book");
+test("the navigation names Explore, Read, Library, Add book and Settings, marks the current view and changes it", async () => {
+  const onMode = vi.fn();
+  bar({ mode: "explore", onMode });
+  const nav = screen.getByRole("navigation", { name: "Main" });
+  expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["", "Explore", "Read", "Library", "Add book", "Settings"]);
+  expect(within(nav).getByRole("button", { name: "Explore" })).toHaveAttribute("aria-current", "page");
+  await userEvent.click(within(nav).getByRole("button", { name: "Read" }));
+  expect(onMode).toHaveBeenCalledWith("read");
 });
 
-test("the world selector lists each world and All worlds, labelled, and reports a choice", async () => {
+// The app's own state for the navigation: the hook, with the view as a prop.
+const Shell = ({ mode, onMode = () => {} }: { mode: Mode; onMode?: (m: Mode) => void }) => {
+  const nav = useNav();
+  return <TopBar books={[]} hiddenBooks={new Set()} onBooksChange={() => {}} showInternals={false} refreshKey={0} nav={nav} mode={mode} onMode={onMode} />;
+};
+
+test("the navigation is a drawer, closed at first: the menu button opens it; choosing, its close button, Escape or a tap outside close it", async () => {
+  const onMode = vi.fn();
+  const { container } = render(<Shell mode="read" onMode={onMode} />);
+  expect(screen.queryByRole("navigation")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  const nav = screen.getByRole("navigation", { name: "Main" });
+  expect(document.querySelector(".nav-backdrop")).not.toBeNull();
+  expect(within(nav).getByRole("button", { name: "Read" })).toHaveAttribute("aria-current", "page");
+  await userEvent.click(within(nav).getByRole("button", { name: "Explore" }));
+  expect(onMode).toHaveBeenCalledWith("explore");
+  expect(screen.queryByRole("navigation")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Close menu" }));
+  expect(screen.queryByRole("navigation")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("navigation")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.pointer({ keys: "[MouseLeft]", target: container.ownerDocument.querySelector(".nav-backdrop") as Element });
+  expect(screen.queryByRole("navigation")).toBeNull();
+});
+
+test("every icon in the bar has an explicit size", async () => {
+  const { container } = bar({ mode: "explore", onMode: () => {}, onToggleChat: () => {} });
+  const svgs = Array.from(container.querySelectorAll("svg"));
+  expect(svgs.length).toBeGreaterThan(5);
+  for (const s of svgs) { expect(s).toHaveAttribute("width"); expect(s).toHaveAttribute("height"); }
+});
+
+test("the world selector sits in the scope chip's popover: it lists each world and All worlds and reports a choice", async () => {
   const onWorldChange = vi.fn();
   bar({ onWorldChange, world: "2" });
+  await userEvent.click(screen.getByRole("button", { name: /World, books and spoiler limit/ }));
   const select = screen.getByRole("combobox", { name: "World" });
   expect(select).toHaveValue("2");
   expect(Array.from((select as HTMLSelectElement).options).map((o) => [o.value, o.textContent])).toEqual(
@@ -110,7 +151,7 @@ test("add dialog: an unfamiliar file defaults to a new world named after it, whi
   expect(screen.getByText("lore ingest 'Gamma_Isles.epub' --world 'Gamma Isles'")).toBeInTheDocument();
   const name = screen.getByRole("textbox", { name: "New world name" });
   await userEvent.clear(name);
-  await userEvent.type(name, "Gamma Lands");
+  typeInto(name, "Gamma Lands");
   expect(screen.getByText("lore ingest 'Gamma_Isles.epub' --world 'Gamma Lands'")).toBeInTheDocument();
 });
 

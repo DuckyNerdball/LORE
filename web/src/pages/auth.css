@@ -54,8 +54,8 @@
 .au .au-provider svg{flex:none}
 .au .au-provider.is-github{color:#1F2328}
 @media (prefers-color-scheme:dark){
-  :root:not([data-theme]) .au .au-provider{background:#131314;border-color:#8E918F;color:#E3E3E3}
-  :root:not([data-theme]) .au .au-provider:hover{background:#1C1D1F;box-shadow:none}
+  :root[data-theme="system"] .au .au-provider{background:#131314;border-color:#8E918F;color:#E3E3E3}
+  :root[data-theme="system"] .au .au-provider:hover{background:#1C1D1F;box-shadow:none}
 }
 :root[data-theme="dark"] .au .au-provider{background:#131314;border-color:#8E918F;color:#E3E3E3}
 :root[data-theme="dark"] .au .au-provider:hover{background:#1C1D1F;box-shadow:none}

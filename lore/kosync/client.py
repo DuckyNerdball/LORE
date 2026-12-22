@@ -1,4 +1,4 @@
-"""The two KOSync requests LORE makes, and nothing else.
+"""The KOSync requests LORE makes, and nothing else.
 
 Implemented from the protocol's description (lore.kosync), not from any
 AGPL source. Every request sends `Accept: application/vnd.koreader.v1+json`:
@@ -8,8 +8,10 @@ AGPL source. Every request sends `Accept: application/vnd.koreader.v1+json`:
 - `GET {base}/syncs/progress/{document}`: `{document, percentage, progress,
   device, device_id, timestamp}`, or `{}` when the server has nothing for it.
 
-LORE never registers a user (`POST /users/create`) and never writes progress
-(`PUT /syncs/progress`): it is pull only.
+- `PUT {base}/syncs/progress` `{document, progress, percentage, device,
+  device_id}`: the web reader's position, sent when the reader moves.
+
+LORE never registers a user (`POST /users/create`).
 
 Two ways to sign in (`mode`):
 
@@ -140,10 +142,15 @@ class KosyncClient:
         return headers
 
     def _get(self, path: str, *, missing: tuple[int, ...] = ()) -> httpx.Response | None:
-        """The server's answer to GET `path`; None for a status in `missing`
+        return self._request("GET", path, missing=missing)
+
+    def _request(self, method: str, path: str, *, body: dict | None = None,
+                 missing: tuple[int, ...] = ()) -> httpx.Response | None:
+        """The server's answer to `method` `path`; None for a status in `missing`
         (how a server says it has nothing there)."""
         try:
-            response = self._http.get(self._base + path, headers=self._headers())
+            response = self._http.request(method, self._base + path, headers=self._headers(),
+                                          json=body)
         except AddressRefused as exc:
             raise SyncError("address_refused", str(exc)) from None
         except httpx.TimeoutException:
@@ -221,3 +228,17 @@ class KosyncClient:
                       progress=None if progress is None else str(progress)[:2000],
                       device=str(body["device"])[:100] if body.get("device") else None,
                       timestamp=stamp)
+
+    def push(self, document: str, *, percentage: float, progress: str, device: str,
+             device_id: str) -> int | None:
+        """Send the reader's position for `document`; the server's timestamp for it, if it says."""
+        if not valid_document(document):
+            raise SyncError("bad_document", "That book's id can't be sent to the server.")
+        response = self._request("PUT", "/syncs/progress", body={
+            "document": document, "progress": progress, "percentage": percentage,
+            "device": device, "device_id": device_id})
+        try:
+            stamp = response.json().get("timestamp") if response is not None else None
+        except (ValueError, AttributeError):
+            return None
+        return int(stamp) if isinstance(stamp, (int, float)) and not isinstance(stamp, bool) else None

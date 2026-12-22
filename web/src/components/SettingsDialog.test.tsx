@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { nav } from "../api";
 import { ACCOUNT_DELETE, AUTH, LOCAL_MODEL, PROVIDERS, SETTINGS, UI, USAGE } from "../messages";
 import { openSettings, TAB_KEY } from "../settings";
-import { applyTheme } from "../theme";
 import { THEMES } from "../themes";
 import { SettingsDialog, type SettingsDialogProps } from "./SettingsDialog";
+import { typeInto } from "../testUtils";
 
 // ---- a fake server ------------------------------------------------------------------------------------------------
 
@@ -109,7 +109,7 @@ function serve({ role = "user", providers = [gemini, claude, row("openai")] as I
 
 const markMulti = () => { document.head.innerHTML = '<meta name="lore-multi" content="1">'; };
 const clearHash = () => history.replaceState(null, "", window.location.pathname);
-beforeEach(() => { clearHash(); sessionStorage.clear(); localStorage.clear(); applyTheme("system"); });
+beforeEach(() => { clearHash(); sessionStorage.clear(); localStorage.clear(); document.documentElement.removeAttribute("data-theme"); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); document.head.innerHTML = ""; clearHash();
   document.documentElement.removeAttribute("data-motion"); });
 
@@ -277,6 +277,9 @@ test("Account: name and email, linked sign-in methods, and Connect for the other
 });
 
 test("Account: signed-in devices, signing one out, and all the others", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });   // the clock stands still at `now`: a slow runner cannot turn 5 minutes into 6
+  vi.setSystemTime(now);
+  onTestFinished(() => { vi.useRealTimers(); });
   markMulti();
   const calls = serve();
   await openAt("account");
@@ -439,7 +442,7 @@ test("Usage (multi): tokens, an estimated cost, and the daily cap", async () => 
   await openAt("usage");
   expect(await screen.findByText(/Today: 1,500 tokens/)).toBeInTheDocument();
   expect(screen.getByText(/This month: 5,000 tokens/)).toBeInTheDocument();
-  await userEvent.type(screen.getByLabelText(USAGE.capLabel), "5000");
+  typeInto(screen.getByLabelText(USAGE.capLabel), "5000");
   await userEvent.click(screen.getByRole("button", { name: USAGE.capSave }));
   expect(JSON.parse(calls.find((c) => c.url === "/api/me/token-cap")!.body!)).toEqual({ cap: 5000 });
 });
@@ -564,7 +567,7 @@ test("MCP (multi): Create token shows it once, fills the snippets, and lists it;
   const calls = serve();
   await openAt("mcp");
   await within(panel()).findByText("Old laptop");
-  await userEvent.type(within(panel()).getByLabelText(SETTINGS.mcpTokenName), "Work laptop");
+  typeInto(within(panel()).getByLabelText(SETTINGS.mcpTokenName), "Work laptop");
   await userEvent.click(within(panel()).getByRole("button", { name: SETTINGS.mcpCreate }));
   expect(await within(panel()).findByText(SETTINGS.mcpTokenOnce)).toBeInTheDocument();
   expect(within(panel()).getByText("lore_AbCdEfGsecretsecretsecret")).toBeInTheDocument();
@@ -647,7 +650,7 @@ test("Your data (multi): Delete my account needs the email typed", async () => {
   await userEvent.click(await within(panel()).findByRole("button", { name: ACCOUNT_DELETE.open }));
   const confirm = screen.getByRole("button", { name: ACCOUNT_DELETE.confirm });
   expect(confirm).toBeDisabled();
-  await userEvent.type(screen.getByLabelText(ACCOUNT_DELETE.confirmLabel("me@example.org")), "me@example.org");
+  typeInto(screen.getByLabelText(ACCOUNT_DELETE.confirmLabel("me@example.org")), "me@example.org");
   await userEvent.click(confirm);
   expect(calls.some((c) => c.url === "/api/me/delete" && c.method === "POST")).toBe(true);
   expect(go).toHaveBeenCalledWith("/");
