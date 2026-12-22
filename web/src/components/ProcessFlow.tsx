@@ -31,17 +31,18 @@ export function ProcessFlow({ book, onClose, onStarted }:
   if (isMulti())
     return <ProviderSetup reason={prefs.provider === "invalid" ? "invalid" : "missing"} onDone={() => void load()}
       doneLabel={toProcess ? ONBOARD.continue : undefined} />;
-  return <LocalProvider onContinue={load} />;
+  return <LocalProvider prefs={prefs} onContinue={load} />;
 }
 
 // Local mode keeps its models in Settings and lore.toml: the same local-model form, then look again.
-function LocalProvider({ onContinue }: { onContinue: () => Promise<Prefs | null> }) {
+function LocalProvider({ prefs, onContinue }: { prefs: Prefs; onContinue: () => Promise<Prefs | null> }) {
   const [still, setStill] = useState(false);
+  const off = prefs.provider === "unreachable";
   return (
     <div className="flow-body">
-      <p>{OFFER.localLead}</p>
+      {off ? <p role="alert">{OFFER.unreachable(prefs.server, prefs.address ?? "")}</p> : <p>{OFFER.localLead}</p>}
       <LocalModelSettings />
-      {still && <p className="hint" role="alert">{OFFER.localMissing}</p>}
+      {still && !off && <p className="hint" role="alert">{OFFER.localMissing}</p>}
       <div className="row-end">
         <button className="tbtn primary" type="button"
           onClick={() => void onContinue().then((p) => setStill(p?.provider !== "ready"))}>{OFFER.localContinue}</button>

@@ -236,7 +236,9 @@ export interface ProcessEstimate { provider: ProviderId; model: string | null; c
   // makes `per_day` requests a day; "local": a model of the reader's own.
   requests?: number; seconds?: number; per_day?: number | null; mode?: "free" | "local" | "paid" }
 // GET /api/prefs. `asked`: the reader has chosen whether added books are processed by themselves.
-export interface Prefs { provider: "ready" | "missing" | "invalid"; auto_process: boolean; asked: boolean }
+// "unreachable": the local model server at `address` does not answer.
+export interface Prefs { provider: "ready" | "missing" | "invalid" | "unreachable"; auto_process: boolean; asked: boolean;
+  server?: "ollama" | "openai_compatible"; address?: string }
 export interface UsageToday { day: string; requests: number; limit: number; models: Record<string, number>;
   provider?: ProviderId; tokens?: UsageSummary; gemini_paid?: boolean }
 export interface NewInvite { code: string; link: string; expires_at: string }

@@ -66,6 +66,7 @@ from lore.tenancy import (
     require_session_user, resolve_user as default_resolver, validate_user_id,
 )
 from lore.web import friendly, public_pages, reader
+from lore.web.reach import unreachable_server
 from lore.web.ask import ask_events
 from lore.web.headers import SecurityHeaders
 from lore.web.throttle import RateSettings, Throttle
@@ -988,7 +989,11 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     def get_prefs(request: Request, config: LoreConfig = Depends(user_config),
                   user: CurrentUser = Depends(current_user)):
         choice = auto_process_choice(central_user(request), config)
-        return prefs_out(user, config, choice)
+        out = prefs_out(user, config, choice)
+        # Asked before setting a book up: say now that a local server is off, not after a failed run.
+        if not multi and out["provider"] == "ready" and (off := unreachable_server(config)):
+            out |= {"provider": "unreachable", "server": off[0], "address": off[1]}
+        return out
 
     @api.put("/api/prefs")
     def put_prefs(request: Request, body: PrefsBody,

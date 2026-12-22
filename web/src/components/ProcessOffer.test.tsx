@@ -141,3 +141,12 @@ test("with no provider the two steps come first, then the estimate; nothing star
   expect(calls.some((c) => c[0] === "/api/books/b1/continue")).toBe(false);
   document.head.innerHTML = "";
 });
+
+test("a local server that does not answer gets the provider step and says where, not an estimate", async () => {
+  const calls = serve([{ provider: "unreachable", server: "ollama", address: "http://localhost:11434", auto_process: false, asked: false }]);
+  render(<ProcessFlow book={book} onClose={() => {}} onStarted={() => {}} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Ollama isn\u2019t running at http://localhost:11434: start it, or choose another provider.");
+  expect(screen.queryByRole("button", { name: OFFER.start })).toBeNull();
+  expect(calls.some((c) => c[0] === "/api/books/b1/estimate")).toBe(false);
+  expect(screen.getByRole("button", { name: OFFER.localContinue })).toBeInTheDocument();
+});

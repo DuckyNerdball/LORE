@@ -218,3 +218,26 @@ def test_reasoning_round_trips_through_the_settings_and_reaches_the_model(tmp_pa
     assert with_saved_llm(config).llm.reasoning == "off"
     bad = c.put("/api/local-model", json={"base_url": BASE, "model": "m", "reasoning": "max"})
     assert bad.status_code == 400
+
+
+def test_setting_a_book_up_says_when_the_local_server_is_off(tmp_path, home, monkeypatch):
+    """Ollama (the default) or a saved server that does not answer is reported
+    before anything is started; one that answers, however, counts as there."""
+    from lore.web import reach
+
+    asked = []
+
+    def get(url, timeout):
+        asked.append(url)
+        if "11434" in url:
+            raise httpx.ConnectError("refused")
+        return httpx.Response(401)
+
+    monkeypatch.setattr(reach.httpx, "get", get)
+    c, _ = client(tmp_path)
+    off = c.get("/api/prefs").json()
+    assert (off["provider"], off["server"], off["address"]) == (
+        "unreachable", "ollama", "http://localhost:11434")
+    assert c.put("/api/local-model", json={"base_url": BASE, "model": "q"}).status_code == 200
+    assert c.get("/api/prefs").json()["provider"] == "ready"
+    assert asked == ["http://localhost:11434/api/tags", BASE.rstrip("/") + "/models"]

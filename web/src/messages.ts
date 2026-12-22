@@ -1707,6 +1707,8 @@ export const OFFER = {
   localLead: "Choose a model below (one running on your computer, or set GEMINI_API_KEY and restart lore ui), then continue.",
   localContinue: "Continue",
   localMissing: "There is no model to use yet.",
+  unreachable: (server: string | undefined, address: string) =>
+    `${server === "ollama" ? "Ollama isn\u2019t running" : "The model server isn\u2019t answering"} at ${address}: start it, or choose another provider.`,
   checking: "Checking\u2026",
   free: (requests: number, time: string, perDay: number) =>
     `About ${requests.toLocaleString("en")} requests: roughly ${time} on Gemini's free tier (${perDay.toLocaleString("en")} a day). `
