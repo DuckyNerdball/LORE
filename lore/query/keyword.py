@@ -39,6 +39,11 @@ _WORD = re.compile(r"[a-z]+")
 RRF_K = 60
 
 
+def _fts_quote(term: str) -> str:
+    """Quote a token for FTS5 MATCH, doubling embedded double quotes."""
+    return '"' + term.replace('"', '""') + '"'
+
+
 def query_terms(text: str) -> list[str]:
     """The question's content words, lowercased, first occurrence order."""
     return list(dict.fromkeys(
@@ -95,7 +100,7 @@ class KeywordIndex:
         if scoped is None:
             return []
         where, args = scoped
-        match = " AND ".join("(" + " OR ".join(f'"{w}"' for w in g) + ")" for g in groups)
+        match = " AND ".join("(" + " OR ".join(_fts_quote(w) for w in g) + ")" for g in groups)
         rows = self._db.execute(
             "SELECT id, book_id, chapter_seq FROM c WHERE c MATCH ?" + where
             + " ORDER BY bm25(c) LIMIT ?", (match, *args, limit))
@@ -109,7 +114,7 @@ class KeywordIndex:
             return 0
         where, args = scoped
         row = self._db.execute("SELECT count(*) FROM c WHERE c MATCH ?" + where,
-                               (f'"{term}"', *args)).fetchone()
+                               (_fts_quote(term), *args)).fetchone()
         return int(row[0]) if row else 0
 
     def size(self, book_ids: Collection[str] | None = None) -> int:

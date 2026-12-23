@@ -88,3 +88,16 @@ def test_search_within_a_set_of_books() -> None:
     assert {h[0] for h in index.search("lighthouse keeper", 10, book_ids={"a", "c"})} == {"a1", "c1"}
     assert index.search("lighthouse keeper", 10, book_ids=set()) == []
     assert len(index.search("lighthouse keeper", 10)) == 3
+
+
+def test_count_and_search_together_escape_double_quotes() -> None:
+    import sqlite3
+    from lore.query.keyword import KeywordIndex
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE chunks (id, book_id, chapter_seq, text)")
+    conn.execute('INSERT INTO chunks VALUES ("a1", "b1", 1, "Obrien walked with Holmes")')
+    index = KeywordIndex(conn)
+    assert index.count('O"Brien') == 0
+    assert index.search_together([['O"Brien'], ["Holmes"]], 5) == []
+    index.close()
+    conn.close()
