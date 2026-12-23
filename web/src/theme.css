@@ -91,7 +91,10 @@ header .pop:has(.scope-btn){min-width:0;flex:0 1 auto}
 .status.on i{background:var(--ok)}
 .hint{font-size:12px;color:var(--muted);margin:0}
 .overlay{position:fixed;inset:0;background:rgb(10 16 22 / .45);display:grid;place-items:center;padding:16px;z-index:40}
-.dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;width:min(460px,100%);display:flex;flex-direction:column;gap:12px}
+.dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;width:min(460px,100%);display:flex;flex-direction:column;gap:12px;max-height:calc(100dvh - 32px);overflow-y:auto}
+/* Taller than the screen, a dialog scrolls inside itself, with its buttons kept in view. */
+.dialog > *{flex-shrink:0}
+.dialog:not(.settings,.sheet) .row-end{position:sticky;bottom:-20px;background:var(--panel);padding-block:10px 20px;margin-bottom:-20px}
 .dialog h2{margin:0;font:600 20px var(--f-book)}
 .drop{border:2px dashed var(--line);border-radius:10px;padding:28px 16px;text-align:center;color:var(--muted);cursor:pointer}
 .drop{display:block;width:100%;background:none;font:inherit}
@@ -353,7 +356,7 @@ details.evidence{margin-top:8px;border-top:1px solid var(--line);padding-top:6px
 .lib-foot{border-top:1px solid var(--line);padding-top:8px}
 .lib-sample{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 
-.dialog select,.dialog input[type=text],.filters select,.filters input[type=text],.shelf-sort select{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 10px;font:inherit;color:var(--ink)}
+.dialog select,.dialog input[type=text],.dialog input[type=search],.filters select,.filters input[type=text],.shelf-sort select{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 10px;font:inherit;color:var(--ink)}
 .addworld{display:flex;flex-direction:column;gap:6px}
 
 /* history: always a drawer over the page, never a layout column */
@@ -653,7 +656,7 @@ a.tbtn.primary{color:var(--panel)}
 .classics-results{list-style:none;margin:0;padding:0;max-height:min(46vh,360px);overflow-y:auto;border:1px solid var(--line);border-radius:8px}
 .classics-item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line)}
 .classics-item:last-child{border-bottom:0}
-.classics-text{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.classics-text{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
 .classics-text .meta{font:11px var(--f-mono);color:var(--muted)}
 .classics-source{font-size:11px;color:var(--accent)}
 .lib-source{font-size:11px;color:var(--muted)}

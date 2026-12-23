@@ -88,7 +88,6 @@ export function FreeClassics({ worlds, status, onAdded, onOpenBook }:
     }
   };
 
-  const fetchingTitle = results?.find((b) => b.id === adding)?.title;
   return (
     <div className="classics">
       <p className="hint">{CLASSICS.intro}</p>
@@ -136,6 +135,7 @@ export function FreeClassics({ worlds, status, onAdded, onOpenBook }:
                     )}
                   </span>
                 )}
+                {adding === b.id && <Fetching title={b.title} download={download} checking={checking} />}
               </div>
               <button className="tbtn primary" type="button" disabled={adding !== null} aria-busy={adding === b.id}
                 aria-label={CLASSICS.addLabel(b.title)} onClick={() => add(b)}>
@@ -145,22 +145,24 @@ export function FreeClassics({ worlds, status, onAdded, onOpenBook }:
           ))}
         </ul>
       )}
-      {fetchingTitle && (() => {
-        const pct = download?.total ? Math.min(100, Math.round((download.received / download.total) * 100)) : null;
-        return (
-          <div className="upload-progress" role="status">
-            {pct === null || checking
-              ? <div className="lib-bar indeterminate" role="progressbar" aria-label={CLASSICS.fetchLabel}><span /></div>
-              : <div className="lib-bar" role="progressbar" aria-label={CLASSICS.fetchLabel} aria-valuemin={0} aria-valuemax={100}
-                  aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>}
-            <span className="hint">{CLASSICS.fetching(fetchingTitle)}</span>
-            {download && !checking && (
-              <span className="hint">{CLASSICS.received(size(download.received), download.total ? size(download.total) : null)}</span>)}
-            {checking && <span className="hint">{CLASSICS.checking}</span>}
-          </div>
-        );
-      })()}
       <p className="hint">{CLASSICS.note}</p>
+    </div>
+  );
+}
+
+// How the book being added is coming along, in its own row of the results.
+function Fetching({ title, download, checking }: { title: string; download: { received: number; total: number | null } | null; checking: boolean }) {
+  const pct = download?.total ? Math.min(100, Math.round((download.received / download.total) * 100)) : null;
+  return (
+    <div className="upload-progress" role="status">
+      {pct === null || checking
+        ? <div className="lib-bar indeterminate" role="progressbar" aria-label={CLASSICS.fetchLabel}><span /></div>
+        : <div className="lib-bar" role="progressbar" aria-label={CLASSICS.fetchLabel} aria-valuemin={0} aria-valuemax={100}
+            aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>}
+      <span className="hint">{CLASSICS.fetching(title)}</span>
+      {download && !checking && (
+        <span className="hint">{CLASSICS.received(size(download.received), download.total ? size(download.total) : null)}</span>)}
+      {checking && <span className="hint">{CLASSICS.checking}</span>}
     </div>
   );
 }

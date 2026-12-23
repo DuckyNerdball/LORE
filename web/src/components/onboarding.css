@@ -157,4 +157,4 @@
 .ob-embed .ob-steps{margin:0}
 .ob.ob-embed h1{font-size:22px}
 .ob.ob-embed .ob-foot{padding:0;font-size:12px}
-.dialog.flow{width:min(720px,100%);max-height:calc(100dvh - 32px);overflow:auto}
+.dialog.flow{width:min(720px,100%)}
