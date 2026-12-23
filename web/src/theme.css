@@ -531,6 +531,7 @@ ul.processing-note{padding-left:18px}
 .gemini-paid .switch-row input{accent-color:var(--accent);width:16px;height:16px;margin:0}
 .gemini-paid .notice .tbtn{margin-left:6px}
 .model-picker{display:flex;flex-direction:column;gap:6px}
+.model-picker label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .model-picker select{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:4px 8px;font:inherit;font-size:13px;max-width:100%}
 .price-table{border-collapse:collapse;font-size:13px}
 .price-table caption{text-align:left;padding-bottom:4px}
@@ -541,7 +542,7 @@ ul.processing-note{padding-left:18px}
 /* ---- The Settings popup: a modal dialog over the app. Tabs on the left; across the top on phones. ---- */
 .settings-overlay{z-index:50}
 .dialog.settings{width:min(900px,100%);height:min(660px,calc(100dvh - 32px));padding:0;gap:0;overflow:hidden;box-shadow:0 24px 70px rgb(0 0 0 / .3)}
-.settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 14px 14px 22px;border-bottom:1px solid var(--line)}
+.settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;box-shadow:none;background:none;padding:14px 14px 14px 22px;border-bottom:1px solid var(--line)}
 .settings-head h2{margin:0;font:600 20px var(--f-book)}
 .settings-close{border-color:transparent;background:none;font-size:15px;color:var(--muted)}
 .settings-close:hover{color:var(--ink);background:var(--sunk);border-color:var(--line)}
@@ -638,7 +639,7 @@ a.tbtn.primary{color:var(--panel)}
 /* the account menu */
 @media (max-width:640px){
   .settings-overlay{padding:0;align-items:stretch}
-  .dialog.settings{height:100dvh;border-radius:0;border:0}
+  .dialog.settings{height:100dvh;max-height:100dvh;border-radius:0;border:0}
   .settings-head{padding:10px 10px 10px 16px}
   .settings-body{flex-direction:column}
   .settings-tabs{width:auto;flex-direction:row;border-right:0;border-bottom:1px solid var(--line);padding:8px 10px;overflow-x:auto;scrollbar-width:none}

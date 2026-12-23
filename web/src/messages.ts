@@ -1039,7 +1039,7 @@ export const SETTINGS = {
   leads: {
     account: "Who you are, how you sign in, and where you're signed in.",
     providers: "The AI provider LORE uses for your books and questions, under your own key.",
-    providersLocal: "The model LORE uses for your books and questions: one running on your own computer, or a cloud provider set in lore.toml.",
+    providersLocal: "The model LORE uses for your books and questions: a cloud provider with your own key, or one running on your computer.",
     usage: "What you've used today and this month.",
     appearance: "How LORE looks on this device.",
     reading: "How LORE opens and answers, on this device.",

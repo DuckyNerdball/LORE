@@ -30,8 +30,13 @@ export function ProviderSetup({ reason, server, address, settings = false, onDon
   useEffect(() => { if (moved.current) heading.current?.focus(); }, [step]);
   useEffect(() => {
     if (!local) return;
-    localKeyApi.providers().then((r) => { if (!isError(r) && Array.isArray(r.providers)) setHere(r); });
-  }, [local]);
+    localKeyApi.providers().then((r) => {
+      if (isError(r) || !Array.isArray(r.providers)) return;
+      setHere(r);
+      // In Settings, start on what is in use.
+      if (settings) setProvider(PROVIDER_IDS.includes(r.active) ? r.active : "local");
+    });
+  }, [local, settings]);
   // Replacing a refused key: start on the provider that refused it.
   useEffect(() => {
     if (reason !== "invalid") return;
