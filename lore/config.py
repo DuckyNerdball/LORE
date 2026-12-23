@@ -409,23 +409,25 @@ class LoreConfig(BaseModel):
             d.mkdir(parents=True, exist_ok=True)
 
 
-# --- a local model saved in the web app (local mode only) -------------------------
+# --- the model provider chosen in the web app (local mode only) -------------------
 
 SAVED_LLM_FILE = "llm.json"
 
 
 def saved_llm_path(data_dir: Path) -> Path:
-    """`<data dir>/llm.json`: the local model chosen in Settings (no key in it;
-    the key goes to ~/.config/lore/llm.env, as for lore.toml)."""
+    """`<data dir>/llm.json`: the provider and model chosen in the web app (no
+    key in it; keys go to ~/.config/lore, as for lore.toml)."""
     return Path(data_dir) / SAVED_LLM_FILE
 
 
-def read_saved_llm(data_dir: Path) -> LlmConfig | None:
-    """The saved local model, or None (none saved, or an unreadable file)."""
+def _saved_fields(data_dir: Path) -> dict | None:
     path = saved_llm_path(data_dir)
     try:
         raw = json.loads(path.read_text())
-        return LlmConfig.model_validate({**raw, "provider": "openai_compatible"})
+        if not isinstance(raw, dict):
+            raise ValueError("not a JSON object")
+        # A file from before cloud providers could be chosen is a local model.
+        return {"provider": "openai_compatible", **raw}
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as exc:
@@ -433,19 +435,41 @@ def read_saved_llm(data_dir: Path) -> LlmConfig | None:
         return None
 
 
-def write_saved_llm(data_dir: Path, base_url: str, model: str,
-                    fast_model: str = "", reasoning: str = "auto") -> LlmConfig:
-    """Validate and save the local model (mode 600); returns it."""
-    llm = LlmConfig(provider="openai_compatible", base_url=base_url, model=model,
+def read_saved_llm(data_dir: Path) -> LlmConfig | None:
+    """The saved choice, or None (none saved, or an unreadable file)."""
+    raw = _saved_fields(data_dir)
+    if raw is None:
+        return None
+    raw.pop("models", None)
+    try:
+        return LlmConfig.model_validate(raw)
+    except ValueError as exc:
+        logging.getLogger(__name__).warning("ignoring %s: %s", saved_llm_path(data_dir), exc)
+        return None
+
+
+def saved_llm_models(data_dir: Path) -> list[str]:
+    """The model ids the saved provider's key listed (for the model picker)."""
+    models = (_saved_fields(data_dir) or {}).get("models")
+    return [m for m in models if isinstance(m, str)] if isinstance(models, list) else []
+
+
+def write_saved_llm(data_dir: Path, base_url: str = "", model: str = "",
+                    fast_model: str = "", reasoning: str = "auto", *,
+                    provider: str = "openai_compatible",
+                    models: list[str] | None = None) -> LlmConfig:
+    """Validate and save the chosen provider (mode 600); returns it."""
+    llm = LlmConfig(provider=provider, base_url=base_url, model=model,
                     fast_model=fast_model, reasoning=reasoning)
     path = saved_llm_path(data_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps({"base_url": llm.base_url, "model": llm.model,
-                       "fast_model": llm.fast_model,
-                       "reasoning": llm.reasoning}, indent=2) + "\n"
+    fields = {"provider": llm.provider, "base_url": llm.base_url, "model": llm.model,
+              "fast_model": llm.fast_model, "reasoning": llm.reasoning}
+    if models:
+        fields["models"] = models
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
-        f.write(text)
+        f.write(json.dumps(fields, indent=2) + "\n")
     os.chmod(path, 0o600)
     return llm
 
@@ -459,14 +483,14 @@ def remove_saved_llm(data_dir: Path) -> bool:
 
 
 def with_saved_llm(cfg: LoreConfig) -> LoreConfig:
-    """`cfg` with the web app's saved local model applied (local mode only).
+    """`cfg` with the web app's saved model provider applied (local mode only).
 
-    THE RULE: a local model saved in Settings overrides lore.toml's
+    THE RULE: a provider chosen in the web app overrides lore.toml's
     `[lore.llm]` and puts every model step on it (extraction_provider and
     `[lore.selection|synthesis|adjudication] provider` become "gemini", which
     in lore.toml means "the [lore.llm] model"), like the lore.toml example in
     docs/guide.md. Removing it in Settings returns to lore.toml as written.
-    Multi mode ignores the file: the provider is refused there."""
+    Multi mode ignores the file: each user's own choice applies there."""
     base = cfg.file_config
     if base.data_dir != cfg.data_dir:  # a copy for another library: start from it
         base = cfg
@@ -478,7 +502,7 @@ def with_saved_llm(cfg: LoreConfig) -> LoreConfig:
     remote = {"provider": "gemini"}
     out = base.model_copy(update={
         "llm": base.llm.model_copy(update={
-            "provider": "openai_compatible", "base_url": saved.base_url,
+            "provider": saved.provider, "base_url": saved.base_url,
             "model": saved.model, "fast_model": saved.fast_model,
             "reasoning": saved.reasoning}),
         "extraction_provider": "gemini",

@@ -407,6 +407,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                oauth_clock: Callable[[], datetime] | None = None,
                codex_refresh_factory: Callable[[], Callable] | None = None,
                local_model_transport=None,
+               local_key_checkers: "dict | None" = None,
                selfhost: bool | None = None,
                auto_resume: bool = False,
                classics_settings: "ClassicsSettings | None" = None,
@@ -439,7 +440,8 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     the asker's key bound, and asking or processing without one is
     `key_required`. Adding and reading books needs no key, and an added book is
     processed only when the reader asked for that (/api/prefs, or Continue).
-    Local mode keeps the server's key file, as before.
+    Local mode keeps the server's key files; the web app can fill them
+    (lore.web.local_providers, `local_key_checkers` is its test seam).
 
     Book processing: in local mode Continue and Move run in a thread of this
     process, one book at a time, as ever. In multi mode they ENQUEUE a job in
@@ -647,6 +649,9 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
         from lore.web.local_model import build_local_model_router
         api.include_router(build_local_model_router(user_config,
                                                     transport=local_model_transport))
+        from lore.web.local_providers import build_local_providers_router
+        api.include_router(build_local_providers_router(user_config,
+                                                        checkers=local_key_checkers))
 
     if auth_ctx is not None:
         api.state.auth = auth_ctx

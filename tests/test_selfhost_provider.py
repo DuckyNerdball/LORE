@@ -150,11 +150,20 @@ def test_test_connection_calls_the_given_server(env):
 
 # --- the boundary ------------------------------------------------------------
 
+def test_the_admin_sees_the_models_a_server_offers(env):
+    app, sessions, seen = env
+    admin = sign_in(app, sessions, "root")
+    out = admin.post("/api/admin/provider/models", json=LOCAL).json()
+    assert out["base_url"] == LOCAL["base_url"] and out["answered"]
+    assert str(seen[0].url) == LOCAL["base_url"] + "/models"
+
+
 def test_a_user_cannot_set_or_test_the_provider_for_everyone(env):
     app, sessions, seen = env
     alice = sign_in(app, sessions, "alice")
     assert alice.put("/api/admin/provider", json=LOCAL).status_code == 403
     assert alice.post("/api/admin/provider/test", json=LOCAL).status_code == 403
+    assert alice.post("/api/admin/provider/models", json=LOCAL).status_code == 403
     assert alice.delete("/api/admin/provider").status_code == 403
     assert alice.get("/api/admin/provider").status_code == 403
     assert seen == [] and service(sessions).server_provider() is None

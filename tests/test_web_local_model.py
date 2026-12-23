@@ -72,7 +72,8 @@ def test_save_overrides_lore_toml_for_every_step_and_delete_restores_it(tmp_path
     assert KEY not in r.text
     # the files: the choice in the data dir, the key next to the other keys; both 600
     path = saved_llm_path(config.data_dir)
-    assert json.loads(path.read_text()) == {"base_url": BASE, "model": "qwen-28b",
+    assert json.loads(path.read_text()) == {"provider": "openai_compatible",
+                                            "base_url": BASE, "model": "qwen-28b",
                                             "fast_model": "", "reasoning": "auto"}
     assert path.stat().st_mode & 0o777 == 0o600
     key_file = home / ".config" / "lore" / "llm.env"

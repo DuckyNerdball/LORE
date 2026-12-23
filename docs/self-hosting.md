@@ -130,6 +130,10 @@ menu, or http://localhost:8080/admin) and use **AI provider for everyone**.
   request; a first request may take a while as the model loads), then
   **Save for everyone**.
 
+The set-up dialog shown when a book is first processed offers the same
+providers. There the admin also gets an **On your computer** card, which saves
+the server's local model for everyone.
+
 Anyone can still add their own key in **Settings → AI providers**; their own
 key then wins for them. Only the admin can point LORE at a server address:
 people you add choose among Gemini, Claude and OpenAI keys only.

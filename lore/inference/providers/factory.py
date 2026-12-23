@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import os
 import stat
+import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -92,6 +93,39 @@ def _key_from_file(path: Path, variable: str) -> str | None:
             if value:
                 return value
     return None
+
+
+def save_key_line(path: Path, variable: str, key: str | None) -> None:
+    """Set (or, with None, remove) `variable`'s line in a key file. Every other
+    line is kept; the file is replaced atomically, mode 600, and deleted only
+    when nothing is left in it. A symlinked file is written where it points."""
+    path = Path(os.path.realpath(path))
+    try:
+        old = path.read_text().splitlines()
+    except FileNotFoundError:
+        old = []
+    lines, placed = [], False
+    for line in old:
+        name, sep, _ = line.partition("=")
+        if not sep or name.strip() != variable:
+            lines.append(line)
+        elif key is not None and not placed:
+            lines.append(f"{variable}={key}")
+            placed = True
+    if key is not None and not placed:
+        lines.append(f"{variable}={key}")
+    if not any(line.strip() for line in lines):
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")  # mode 600
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        os.replace(temp, path)
+    except BaseException:
+        Path(temp).unlink(missing_ok=True)
+        raise
 
 
 def local_key(provider: str, env: Mapping[str, str] | None = None) -> str | None:
