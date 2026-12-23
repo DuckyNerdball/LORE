@@ -25,6 +25,8 @@ def home(tmp_path, monkeypatch):
     for name in ("LORE_MULTI_USER", "LORE_LLM_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
                  "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
         monkeypatch.delenv(name, raising=False)
+    # Whether this machine runs Ollama must not decide a test.
+    monkeypatch.setattr("lore.web.app.unreachable_server", lambda cfg: None)
     return tmp_path / "home" / ".config" / "lore"
 
 
