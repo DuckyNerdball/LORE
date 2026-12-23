@@ -364,6 +364,9 @@ All optional; see [`.env.example`](../.env.example) for the full list.
 | `LORE_SETUP_CODE` | a random code, in the log | Your own setup code, for an unattended install. |
 | `LORE_SESSION_SECRET`, `LORE_CSRF_SECRET`, `LORE_KEY_ENCRYPTION_KEY` | made on first start | Kept in `/data/secrets.env`; set them only to manage them yourself. |
 
+When LORE runs directly on macOS, outside Docker, `LORE_PARSE_MEMORY_MB` (the
+memory limit for reading an uploaded book) has no effect: macOS refuses it.
+
 ### Free classics (Project Gutenberg)
 
 The Add book dialog has a **Free classics** tab: public-domain books from
