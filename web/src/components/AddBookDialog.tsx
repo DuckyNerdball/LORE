@@ -9,6 +9,7 @@ import { suggestWorld } from "../worlds";
 import { bigBookNote } from "../freeTier";
 import { Snip } from "./Snip";
 import { FreeClassics } from "./FreeClassics";
+import { Overlay } from "./Overlay";
 
 type Tab = AddBookTab;
 const TABS: Tab[] = ["file", "classics"];
@@ -129,7 +130,7 @@ export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = 
     document.getElementById(`add-tab-${TABS[next]}`)?.focus();
   };
   return (
-    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !sending) onClose(); }}>
+    <Overlay onDismiss={() => { if (!sending) onClose(); }}>
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="add-title">
         <h2 id="add-title">{UPLOAD.title}</h2>
         {done ? (
@@ -228,6 +229,6 @@ export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = 
           )}
         </>)}
       </div>
-    </div>
+    </Overlay>
   );
 }

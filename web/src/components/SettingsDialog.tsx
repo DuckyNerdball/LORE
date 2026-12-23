@@ -12,6 +12,7 @@ import { AccountTab } from "./settings/AccountTab";
 import { DataTab } from "./settings/DataTab";
 import { McpTab } from "./settings/McpTab";
 import { AppearanceTab, ReadingTab, UsageTab } from "./settings/PrefsTabs";
+import { Overlay } from "./Overlay";
 
 export const SETTINGS_BUTTON_ID = "settings-button";
 const POSITION_BUTTON = "header .pos-btn";
@@ -123,7 +124,7 @@ export function SettingsDialog({ worlds = [], world = "all", onWorldChange = () 
   };
 
   return (
-    <div className="overlay settings-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+    <Overlay className="settings-overlay" onDismiss={() => close()}>
       <div className="dialog settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" ref={dialog} onKeyDown={trap}>
         <header className="settings-head">
           <h2 id="settings-title">{SETTINGS.title}</h2>
@@ -159,6 +160,6 @@ export function SettingsDialog({ worlds = [], world = "all", onWorldChange = () 
           </div>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }

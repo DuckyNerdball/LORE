@@ -428,7 +428,7 @@ export const UPLOAD = {
   cancel: "Cancel", close: "Close", another: "Add another book",
   progressLabel: "Upload progress",
   progress: (loaded: number, total: number) => `${formatSize(loaded)} of ${formatSize(total)}`,
-  intro: "LORE splits the book into passages, then extracts characters, places and relationships.",
+  intro: "You can read it straight away. LORE can also map its characters, places and relationships, so you can ask about it.",
   started: "Processing started",
   waitingTitle: "Book added",
   readNow: "Read it now",

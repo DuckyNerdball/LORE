@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Overlay } from "./Overlay";
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -34,12 +35,12 @@ export function Modal({ title, onClose, sheet = false, alert = false, className 
   const id = useId();
   const root = useDialogFocus(onClose);
   return (
-    <div className={`overlay${sheet ? " sheet-overlay" : ""}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <Overlay className={sheet ? "sheet-overlay" : ""} onDismiss={onClose}>
       <div ref={root} className={`dialog${sheet ? " sheet" : ""} ${className}`.trim()} role={alert ? "alertdialog" : "dialog"} aria-modal="true"
         aria-labelledby={id} tabIndex={-1}>
         <h2 id={id}>{title}</h2>
         {children}
       </div>
-    </div>
+    </Overlay>
   );
 }

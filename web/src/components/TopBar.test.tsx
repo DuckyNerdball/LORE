@@ -197,3 +197,9 @@ test("Library in the navigation opens the Library page and is marked as the curr
   expect(window.location.search).toBe("");
   expect(onMode).toHaveBeenCalledWith("explore");
 });
+
+test("a dialog opened from the bar is drawn outside it, so it doesn't slide away with the bar", async () => {
+  bar();
+  await userEvent.click(screen.getByRole("button", { name: /Add book/ }));
+  expect(screen.getByRole("dialog", { name: "Add a book" }).closest("header")).toBeNull();
+});
