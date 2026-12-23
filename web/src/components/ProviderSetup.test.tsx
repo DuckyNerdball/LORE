@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ONBOARD, PROVIDERS } from "../messages";
+import { LOCAL_MODEL, ONBOARD, PROVIDERS, SELFHOST } from "../messages";
 import { ProviderSetup } from "./ProviderSetup";
 import { typeInto } from "../testUtils";
 
@@ -22,15 +22,48 @@ function serve(put: { status: number; body: object }, providers?: object) {
   }));
   return calls;
 }
-afterEach(() => vi.unstubAllGlobals());
+const meta = (selfhost = false) => { document.head.innerHTML = '<meta name="lore-multi" content="1">'
+  + (selfhost ? '<meta name="lore-selfhost" content="1">' : ""); };
+beforeEach(() => meta());
+afterEach(() => { vi.unstubAllGlobals(); document.head.innerHTML = ""; });
+
+test("self-host: only the admin gets the fourth card; it saves the server's provider for everyone", async () => {
+  meta(true);
+  const calls: { url: string; method: string; body?: string }[] = [];
+  let role = "user";
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    calls.push({ url, method: init.method ?? "GET", body: init.body as string | undefined });
+    const json = (b: unknown) => new Response(JSON.stringify(b));
+    if (url === "/api/me") return json({ user: { id: "u", email: "a@example.org", name: null, role }, identities: [] });
+    if (url === "/api/admin/provider/models") return json({ base_url: "x", answered: true, models: ["artemis"] });
+    if (url === "/api/admin/provider/test") return json({ ok: true, model: "artemis", seconds: 1 });
+    return json({ provider: null });
+  }));
+  const first = render(<ProviderSetup reason="missing" onDone={() => {}} />);
+  expect(await screen.findByText(SELFHOST.onboardUser)).toBeInTheDocument();
+  expect(screen.getAllByRole("radio")).toHaveLength(3);
+  first.unmount();
+  role = "admin";
+  const onDone = vi.fn();
+  render(<ProviderSetup reason="missing" onDone={onDone} />);
+  await waitFor(() => expect(screen.getAllByRole("radio")).toHaveLength(4));
+  await choose(ONBOARD.localName, ONBOARD.localTitle);
+  await waitFor(() => expect(screen.getByLabelText(LOCAL_MODEL.modelLabel)).toHaveValue("artemis"));
+  await userEvent.click(screen.getByRole("button", { name: LOCAL_MODEL.use }));
+  await waitFor(() => expect(onDone).toHaveBeenCalled());
+  expect(JSON.parse(calls.find((c) => c.method === "PUT")!.body!)).toEqual({ provider: "openai_compatible",
+    base_url: "http://host.docker.internal:8081/v1", model: "artemis", reasoning: "auto" });
+  expect(calls.some((c) => c.url.startsWith("/api/local"))).toBe(false);
+});
+
 
 const radio = (name: string) => screen.getByRole("radio", { name: new RegExp(`^${name}`) });
 
 // Step 1 → step 2 for one provider.
-async function choose(name: string) {
+async function choose(name: string, heading = ONBOARD.keyTitle(name)) {
   await userEvent.click(radio(name));
   await userEvent.click(screen.getByRole("button", { name: ONBOARD.continue }));
-  await screen.findByRole("heading", { name: ONBOARD.keyTitle(name) });
+  await screen.findByRole("heading", { name: heading });
 }
 async function paste(name: string, key: string) {
   typeInto(screen.getByLabelText(PROVIDERS.fieldLabel(name)), key);

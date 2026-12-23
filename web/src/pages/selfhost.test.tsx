@@ -4,7 +4,7 @@ import Router from "../Router";
 import { nav } from "../api";
 import { ServerProviderSettings } from "../components/ServerProviderSettings";
 import { ChangePassword } from "../components/settings/AccountTab";
-import { ADMIN, GEMINI_GUIDE, SELFHOST } from "../messages";
+import { ADMIN, GEMINI_GUIDE, SELFHOST, LOCAL_MODEL } from "../messages";
 import { pageFor } from "../routing";
 import { AddPerson, Admin } from "./Admin";
 import { PasswordSignIn } from "./PasswordSignIn";
@@ -213,8 +213,8 @@ describe("the AI provider for everyone", () => {
     });
     render(<ServerProviderSettings />);
     expect(await screen.findByTestId("server-provider-now")).toHaveTextContent(SELFHOST.providerNone);
-    expect(screen.getByLabelText(SELFHOST.addressLabel)).toHaveValue("http://host.docker.internal:8081/v1");
-    typeInto(screen.getByLabelText(SELFHOST.modelLabel), "qwen3-30b");
+    expect(screen.getByLabelText(LOCAL_MODEL.addressLabel)).toHaveValue("http://host.docker.internal:8081/v1");
+    typeInto(screen.getByLabelText(LOCAL_MODEL.modelLabel), "qwen3-30b");
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.test }));
     expect(await screen.findByText(SELFHOST.testOk("qwen3-30b", 4.2))).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.save }));
@@ -234,7 +234,7 @@ describe("the AI provider for everyone", () => {
   test("a failed test says why", async () => {
     serve((url) => url.endsWith("/test") ? { body: { ok: false, message: "Couldn't reach a server." } } : { body: { provider: null } });
     render(<ServerProviderSettings />);
-    typeInto(await screen.findByLabelText(SELFHOST.modelLabel), "m");
+    typeInto(await screen.findByLabelText(LOCAL_MODEL.modelLabel), "m");
     await userEvent.click(screen.getByRole("button", { name: SELFHOST.test }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reach a server.");
   });
@@ -246,7 +246,7 @@ describe("the AI provider for everyone", () => {
       : { body: { provider: null } });
     render(<ServerProviderSettings />);
     await userEvent.selectOptions(await screen.findByLabelText(SELFHOST.providerLabel), "gemini");
-    expect(screen.queryByLabelText(SELFHOST.addressLabel)).toBeNull();
+    expect(screen.queryByLabelText(LOCAL_MODEL.addressLabel)).toBeNull();
     expect(screen.queryByRole("button", { name: SELFHOST.test })).toBeNull();
     expect(screen.getByRole("button", { name: SELFHOST.save })).toBeDisabled();
     // The admin's Gemini key gets the same collapsed guide as everyone's.

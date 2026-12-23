@@ -49,6 +49,8 @@
 .ob-card-text{display:flex;flex-direction:column;gap:4px}
 .ob-card-name{font:600 18px/1.25 var(--f-ui);letter-spacing:-.01em;color:var(--ink)}
 .ob-card-pitch{font-size:14px;line-height:1.45;color:var(--muted)}
+.ob-cards.is-four{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ob-cards.is-four .ob-card{min-height:148px;gap:14px}
 .ob-actions{display:flex;justify-content:center}
 .ob-actions .ob-primary{width:min(320px,100%)}
 
@@ -110,7 +112,14 @@
 .ob .notice{border:1px solid var(--line);background:var(--sunk);border-radius:8px;padding:10px 12px;color:var(--ink);font-size:13px}
 .ob .notice.error{border-color:var(--danger);color:var(--danger)}
 
-/* "See prices" */
+/* A model on your computer: the same fields, selects included. */
+.ob label.ob-field{font:600 14px/1.3 var(--f-ui);color:var(--ink)}
+.ob select.ob-input{padding-right:14px;cursor:pointer}
+.ob-panel > .tbtn{align-self:flex-start;margin-top:-10px}
+.settings .ob.ob-embed{background:none}
+.settings .ob-panel{padding:0;border:0;background:none;box-shadow:none}
+
+/* "See prices", "Advanced" */
 .ob-prices{border-top:1px solid var(--line);padding-top:14px}
 .ob-prices summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font:600 13.5px/1 var(--f-ui);color:var(--muted);border-radius:4px}
 .ob-prices summary::-webkit-details-marker{display:none}
@@ -136,8 +145,8 @@
   .ob-step:not(.is-now) .ob-step-label{display:none}
   .ob-step + .ob-step::before{width:16px}
   .ob h1{font-size:25px}
-  .ob-cards{grid-template-columns:minmax(0,1fr);gap:10px}
-  .ob-card{min-height:0;flex-direction:row;align-items:center;gap:14px;padding:16px}
+  .ob-cards,.ob-cards.is-four{grid-template-columns:minmax(0,1fr);gap:10px}
+  .ob-card,.ob-cards.is-four .ob-card{min-height:0;flex-direction:row;align-items:center;gap:14px;padding:16px}
   .ob-card-top{display:contents}
   .ob-glyph{order:0}
   .ob-card-text{order:1;flex:1;min-width:0;margin-top:0}

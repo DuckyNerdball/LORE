@@ -141,8 +141,9 @@ export interface BookJob { stage: string; state: "running" | "waiting_quota" | "
 // GET /api/local-model (local mode): what runs the model steps, and the local model saved in Settings.
 export type Reasoning = "auto" | "off" | "low" | "default";
 export interface LocalModelInfo { provider: string; model: string | null; fast_model: string | null; base_url: string | null; reasoning?: Reasoning }
-export interface LocalModelState { active: LocalModelInfo & { source: "saved" | "lore.toml" };
+export interface LocalModelState { active: LocalModelInfo & { source: "saved" | "lore.toml" }; chosen: boolean;
   saved: (LocalModelInfo & { has_key: boolean }) | null; file: LocalModelInfo; default_base_url: string }
+export interface LocalModelList { base_url: string; answered: boolean; models: string[] }
 export type LocalModelTest = { ok: true; model: string; seconds: number } | { ok: false; message: string };
 export interface PlanStep { stage: string; state: "done" | "current" | "upcoming" | "skipped"; done?: number; total?: number;
   seconds_left: number | null; note?: string }
@@ -219,7 +220,9 @@ export interface KeySaved extends KeyStatus { check: "ok" | "unavailable"; warni
 export type ProviderId = "gemini" | "anthropic" | "openai";
 export interface ProviderInfo { provider: ProviderId; connected: boolean; active: boolean; last4: string | null;
   added_at: string | null; last_ok_at: string | null; last_error: "rejected" | "unchecked" | null;
-  model: string | null; fast_model: string | null; models: string[]; paid_tier?: boolean }
+  model: string | null; fast_model: string | null; models: string[]; paid_tier?: boolean;
+  // Local mode: the environment variable holding this provider's key (it beats the key file), if one is set.
+  env?: string | null }
 // gemini_paid: the user's "I'm on a paid Gemini plan"; gemini_paid_hint: their free-setting key went past the free-tier
 // daily count today with no 429 from Google (a hint only: LORE never switches it on).
 export interface ProvidersState { active: ProviderId; providers: ProviderInfo[]; daily_token_cap: number | null;

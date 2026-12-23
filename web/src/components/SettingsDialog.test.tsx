@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { nav } from "../api";
-import { ACCOUNT_DELETE, AUTH, LOCAL_MODEL, PROVIDERS, SETTINGS, UI, USAGE } from "../messages";
+import { ACCOUNT_DELETE, AUTH, PROVIDERS, SETTINGS, UI, USAGE, ONBOARD } from "../messages";
 import { openSettings, TAB_KEY } from "../settings";
 import { THEMES } from "../themes";
 import { SettingsDialog, type SettingsDialogProps } from "./SettingsDialog";
@@ -182,20 +182,20 @@ test("local mode: Usage, AI providers (a local model), Appearance, Reading, MCP 
   expect(calls.some((c) => c.url === "/api/me")).toBe(false);
 });
 
-test("local mode: AI providers offers the Local model, never the key cards; multi mode never asks for it", async () => {
+test("local mode: AI providers offers the set-up cards, a local model among them; multi mode never asks for it", async () => {
   const calls = serve();
   await openAt("providers");
-  expect(await within(panel()).findByRole("heading", { name: LOCAL_MODEL.title })).toBeInTheDocument();
-  expect(within(panel()).getByLabelText(LOCAL_MODEL.addressLabel)).toHaveValue("http://localhost:8080/v1");
+  expect(await within(panel()).findByRole("heading", { name: ONBOARD.chooseSettings })).toBeInTheDocument();
+  expect(within(panel()).getByRole("radio", { name: new RegExp(`^${ONBOARD.localName}`) })).toBeInTheDocument();
   expect(calls.some((c) => c.url.startsWith("/api/me/"))).toBe(false);
 });
 
-test("multi-user mode: the AI providers tab has no Local model", async () => {
+test("multi-user mode: the AI providers tab has no local cards", async () => {
   markMulti();
   const calls = serve();
   await openAt("providers");
   await waitFor(() => expect(calls.some((c) => c.url === "/api/me/providers")).toBe(true));
-  expect(within(panel()).queryByRole("heading", { name: LOCAL_MODEL.title })).toBeNull();
+  expect(within(panel()).queryByRole("radio")).toBeNull();
   expect(calls.some((c) => c.url === "/api/local-model")).toBe(false);
 });
 

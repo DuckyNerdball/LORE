@@ -3,9 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, isError } from "../api";
 import { LIBRARY, OFFER, ONBOARD } from "../messages";
 import type { OfferBook } from "../offer";
-import { isMulti } from "../routing";
 import type { Prefs, ProcessEstimate } from "../types";
-import { LocalModelSettings } from "./LocalModelSettings";
 import { ProviderSetup } from "./ProviderSetup";
 
 /** Setting a book up, inside a dialog: connect a model if there is none to use, see what it takes, start. With no
@@ -28,27 +26,8 @@ export function ProcessFlow({ book, onClose, onStarted }:
   if (problem) return <p className="hint" role="alert">{problem}</p>;
   if (!prefs) return <p className="hint" role="status">{OFFER.checking}</p>;
   if (ready) return toProcess ? <Estimate book={toProcess} asked={prefs.asked} onClose={onClose} onStarted={onStarted} /> : null;
-  if (isMulti())
-    return <ProviderSetup reason={prefs.provider === "invalid" ? "invalid" : "missing"} onDone={() => void load()}
-      doneLabel={toProcess ? ONBOARD.continue : undefined} />;
-  return <LocalProvider prefs={prefs} onContinue={load} />;
-}
-
-// Local mode keeps its models in Settings and lore.toml: the same local-model form, then look again.
-function LocalProvider({ prefs, onContinue }: { prefs: Prefs; onContinue: () => Promise<Prefs | null> }) {
-  const [still, setStill] = useState(false);
-  const off = prefs.provider === "unreachable";
-  return (
-    <div className="flow-body">
-      {off ? <p role="alert">{OFFER.unreachable(prefs.server, prefs.address ?? "")}</p> : <p>{OFFER.localLead}</p>}
-      <LocalModelSettings />
-      {still && !off && <p className="hint" role="alert">{OFFER.localMissing}</p>}
-      <div className="row-end">
-        <button className="tbtn primary" type="button"
-          onClick={() => void onContinue().then((p) => setStill(p?.provider !== "ready"))}>{OFFER.localContinue}</button>
-      </div>
-    </div>
-  );
+  return <ProviderSetup reason={prefs.provider === "invalid" || prefs.provider === "unreachable" ? prefs.provider : "missing"}
+    server={prefs.server} address={prefs.address} onDone={load} doneLabel={toProcess ? ONBOARD.continue : undefined} />;
 }
 
 function estimateText(e: ProcessEstimate): string {

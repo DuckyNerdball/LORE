@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { OFFER } from "../messages";
+import { OFFER, LOCAL_MODEL, ONBOARD } from "../messages";
 import { DUE_PAGES, dismissOffer, offerDue, recordOpen, recordPage, resetOpened, SetUpContext, type OfferBook } from "../offer";
 import type { LibraryBook } from "../types";
 import { ProcessFlow } from "./ProcessFlow";
@@ -148,5 +148,7 @@ test("a local server that does not answer gets the provider step and says where,
   expect(await screen.findByRole("alert")).toHaveTextContent("Ollama isn\u2019t running at http://localhost:11434: start it, or choose another provider.");
   expect(screen.queryByRole("button", { name: OFFER.start })).toBeNull();
   expect(calls.some((c) => c[0] === "/api/books/b1/estimate")).toBe(false);
-  expect(screen.getByRole("button", { name: OFFER.localContinue })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: LOCAL_MODEL.tryAgain })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: ONBOARD.anotherProvider }));
+  expect(screen.getAllByRole("radio")).toHaveLength(4);
 });
