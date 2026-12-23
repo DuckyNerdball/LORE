@@ -363,7 +363,7 @@ test("an empty library on a server with the sample offers it; one click adds it 
   expect(changed).toHaveBeenCalled();
 });
 
-test("the sample is not offered when the server has none, or once the library has a book", async () => {
+test("the sample is not offered when the server has none, or the library holds it", async () => {
   status = { gemini, books: [], sample: false };
   worlds = [];
   await open();
@@ -842,4 +842,10 @@ test("the top Add book button asks for the dialog", async () => {
   await click(screen.getByRole("button", { name: "Add book" }));
   expect(asked).toHaveBeenCalledTimes(1);
   window.removeEventListener("lore-add-book", asked);
+});
+
+test("a library with books of its own still offers the sample", async () => {
+  status = { gemini, books: [book("a", null)], sample: true };
+  await open();
+  expect(screen.getByRole("button", { name: LIBRARY.addSample })).toBeInTheDocument();
 });

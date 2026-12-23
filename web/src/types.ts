@@ -94,7 +94,9 @@ export type AskEvent =
 export interface Book { id: string; title: string; author: string | null; status: string;
   chunk_count: number; entity_count: number | null; world?: string | null;
   // The reading position has not reached it: readable, but not used in answers or the graph.
-  not_started?: boolean }
+  not_started?: boolean;
+  // Its story chapters' raw section numbers, in order (see chapters.ts); absent from an older server.
+  story_chapters?: number[] }
 // Set on nodes and entities only when several worlds are shown together (the "all worlds" view).
 export interface WorldRef { id: number; name: string }
 export interface WorldBook { id: string; title: string; series: string | null; series_index: number | null }
@@ -139,8 +141,9 @@ export interface BookJob { stage: string; state: "running" | "waiting_quota" | "
 // GET /api/local-model (local mode): what runs the model steps, and the local model saved in Settings.
 export type Reasoning = "auto" | "off" | "low" | "default";
 export interface LocalModelInfo { provider: string; model: string | null; fast_model: string | null; base_url: string | null; reasoning?: Reasoning }
-export interface LocalModelState { active: LocalModelInfo & { source: "saved" | "lore.toml" };
+export interface LocalModelState { active: LocalModelInfo & { source: "saved" | "lore.toml" }; chosen: boolean;
   saved: (LocalModelInfo & { has_key: boolean }) | null; file: LocalModelInfo; default_base_url: string }
+export interface LocalModelList { base_url: string; answered: boolean; models: string[] }
 export type LocalModelTest = { ok: true; model: string; seconds: number } | { ok: false; message: string };
 export interface PlanStep { stage: string; state: "done" | "current" | "upcoming" | "skipped"; done?: number; total?: number;
   seconds_left: number | null; note?: string }
@@ -155,7 +158,7 @@ export interface LibraryBook { id: string; title: string; author: string | null;
   world: string | null; series: string | null; series_index: number | null; job: BookJob | null; processing?: boolean;
   // When the book was added (UTC, "YYYY-MM-DD HH:MM:SS"); absent from an older server.
   added_at?: string | null;
-  // The sample book LORE gave a new account (multi mode); tagged in the Library.
+  // The sample book; tagged in the Library.
   is_sample?: boolean;
   // A free classic: its source link (Project Gutenberg).
   gutenberg?: GutenbergRef | null;
@@ -168,7 +171,7 @@ export interface GeminiUse { used_today: number; limit: number; answer_reserve: 
 // paid Gemini plan, with today's tokens, an estimated cost (where a price is known) and the cap (multi mode only).
 export type LibraryUsage = { mode: "free"; provider: "gemini" }
   | { mode: "metered"; provider: ProviderId; tokens_today: number | null; cost_usd: number | null; daily_token_cap: number | null };
-// `sample`: the library is empty and the server has the sample book to offer (POST /api/library/sample).
+// `sample`: the server has the sample book and the library doesn't hold it (POST /api/library/sample).
 export interface LibraryStatus { books: LibraryBook[]; gemini: GeminiUse; usage?: LibraryUsage; sample?: boolean }
 export interface SampleAdded { added: true; book: { id: string; title: string; world: string | null } }
 
@@ -217,7 +220,9 @@ export interface KeySaved extends KeyStatus { check: "ok" | "unavailable"; warni
 export type ProviderId = "gemini" | "anthropic" | "openai";
 export interface ProviderInfo { provider: ProviderId; connected: boolean; active: boolean; last4: string | null;
   added_at: string | null; last_ok_at: string | null; last_error: "rejected" | "unchecked" | null;
-  model: string | null; fast_model: string | null; models: string[]; paid_tier?: boolean }
+  model: string | null; fast_model: string | null; models: string[]; paid_tier?: boolean;
+  // Local mode: the environment variable holding this provider's key (it beats the key file), if one is set.
+  env?: string | null }
 // gemini_paid: the user's "I'm on a paid Gemini plan"; gemini_paid_hint: their free-setting key went past the free-tier
 // daily count today with no 429 from Google (a hint only: LORE never switches it on).
 export interface ProvidersState { active: ProviderId; providers: ProviderInfo[]; daily_token_cap: number | null;
@@ -231,7 +236,14 @@ export interface UsageSummary { day: string; month: string; today: TokenTotals; 
   daily_token_cap: number | null; cap_reached: boolean; requests_limit: number }
 // GET /api/books/{id}/estimate: a rough estimate (is_estimate) of what processing a book costs on a paid provider.
 export interface ProcessEstimate { provider: ProviderId; model: string | null; chunks: number; input_tokens: number;
-  output_tokens: number; estimated_cost_usd: number | null; needs_confirm: boolean; is_estimate: true }
+  output_tokens: number; estimated_cost_usd: number | null; needs_confirm: boolean; is_estimate: true;
+  // From GET /api/books/{id}/estimate: the model requests and seconds it should take; "free": Gemini's free tier, which
+  // makes `per_day` requests a day; "local": a model of the reader's own.
+  requests?: number; seconds?: number; per_day?: number | null; mode?: "free" | "local" | "paid" }
+// GET /api/prefs. `asked`: the reader has chosen whether added books are processed by themselves.
+// "unreachable": the local model server at `address` does not answer.
+export interface Prefs { provider: "ready" | "missing" | "invalid" | "unreachable"; auto_process: boolean; asked: boolean;
+  server?: "ollama" | "openai_compatible"; address?: string }
 export interface UsageToday { day: string; requests: number; limit: number; models: Record<string, number>;
   provider?: ProviderId; tokens?: UsageSummary; gemini_paid?: boolean }
 export interface NewInvite { code: string; link: string; expires_at: string }
@@ -290,7 +302,9 @@ export type UploadProcessing =
   | { state: "needs_confirm"; estimate: ProcessEstimate };
 // `gutenberg`: a free classic (POST /api/classics/add): its number and its page on gutenberg.org.
 export interface GutenbergRef { id: number; url: string }
-export interface UploadResult { book_id: string; title: string; world: WorldRef | null; filename: string; processing: UploadProcessing;
+export interface UploadResult { book_id: string; title: string; world: WorldRef | null; filename: string; processing: UploadProcessing | false;
+  // Why nothing was started: the reader hasn't asked for added books to be processed, or has no provider.
+  reason?: "not_requested" | "no_key";
   gutenberg?: GutenbergRef }
 // The free classics catalogue (GET /api/classics, /api/classics/search).
 export type ClassicsState = "ready" | "preparing" | "unavailable";

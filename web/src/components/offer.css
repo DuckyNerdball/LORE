@@ -1,0 +1,37 @@
+/* Setting a book up: the offer in its places, the chip while it runs, the note when it is ready, and its dialog. */
+.offer{display:flex;flex-direction:column;gap:10px;font:14px/1.5 var(--f-ui);color:var(--ink)}
+.offer p{margin:0}
+.offer-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.offer-read,.book-chip{margin:8px auto 0;width:min(640px,calc(100% - 24px));padding:10px 14px;border:1px solid var(--line);
+  border-radius:10px;background:var(--sunk)}
+.offer-read{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:13px}
+.offer-read p{flex:1;min-width:16em}
+.offer-explore{align-items:center;text-align:center;max-width:420px;margin:auto;padding:24px 16px}
+.offer-explore h2{margin:0;font:600 20px var(--f-book)}
+.offer-explore p{color:var(--muted)}
+.offer-graph{width:100%;max-width:300px;height:auto}
+.offer-graph line{stroke:var(--line);stroke-width:1.5}
+.offer-graph circle{fill:var(--panel);stroke:var(--accent);stroke-width:2}
+.offer-graph circle.hub{fill:var(--accent)}
+.offer-graph text{fill:var(--muted);font:11px var(--f-ui);text-anchor:middle}
+.offer-chat{padding:12px 14px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft)}
+.sel-pop.offering{flex-direction:column;gap:8px;width:min(320px,calc(100vw - 16px));padding:12px}
+.sel-pop.offering button.tbtn{font-weight:600}
+
+.book-chip{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;width:fit-content;max-width:calc(100% - 24px);
+  border-radius:999px;padding:5px 14px;font:13px var(--f-ui);color:var(--muted)}
+.book-chip.warn{border-color:var(--danger);color:var(--ink)}
+
+.note-slot{flex:none;display:flex;flex-direction:column;align-items:center}
+.note-slot:empty{display:none}
+.app:has(> .note-slot){grid-template-rows:auto auto 1fr}
+.ready-toast{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin:8px auto 0;max-width:calc(100% - 24px);
+  padding:8px 14px;border:1px solid var(--accent);border-radius:10px;background:var(--panel);font:14px var(--f-ui)}
+
+.flow-body{display:flex;flex-direction:column;gap:14px}
+.flow-body p{margin:0}
+.flow-check{display:flex;align-items:center;gap:8px}
+.shelf-empty .mark-icon{width:72px;height:72px;margin:0}
+.reader-shelf{margin:auto;padding:24px 20px;align-items:center;text-align:center;max-width:460px}
+.reader-shelf .row-start{justify-content:center}
+.reader-shelf .lib-sample{align-items:center}

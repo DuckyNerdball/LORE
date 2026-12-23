@@ -78,6 +78,40 @@ its seed entities and its evidence passages. The key comes from
 the key is never read from `lore.toml`. If either step is on Gemini and no key
 is found, `ask` exits. It never quietly uses the local model instead.
 
+You don't have to set any of that up by hand. In `lore ui`, connect a model
+from the set-up dialog or **Settings → AI providers**: Gemini, Claude, OpenAI,
+or **On your computer**, with no restart. A pasted cloud key is checked once
+with the provider, then saved as its own line in `~/.config/lore/gemini.env`,
+`anthropic.env` or `openai.env` (mode 600; other lines are kept). An
+environment variable beats the file, so when one is set the app says so and
+takes no key. The choice is saved in `<data dir>/llm.json`, overrides
+`[lore.llm]` and puts every model step on it; **Stop using it** in Settings goes
+back to `lore.toml`.
+
+## Reading without a key
+
+Adding a book only parses it: it is in the Library and readable at once, and
+needs no model. Processing, which builds the graph that answers come from, is a
+separate step you start:
+
+- **Set it up**, offered under the page after you've read a few pages of an
+  unprocessed book (dismissible), in an empty graph, in place of an answer, and
+  when you select text and press Ask;
+- **Process** on the book in the Library.
+
+The flow connects a model if there is none (skipped when one is configured, a
+local model included), shows about how many requests and how long the book will
+take, and starts. **Settings, Reading, Process new books automatically** starts
+it for every book you add; it is off until you turn it on, or answer yes when
+asked, and stays on for libraries that already processed books.
+
+On a hosted multi-user server, an account without a key holds
+`LORE_MAX_BOOKS_NO_KEY` books (10), and every account `LORE_MAX_LIBRARY_BYTES`
+of stored files (500 MB), on top of the existing upload limits. Self-hosted and
+local LORE have neither cap. The sample book is never added by itself: **Try
+the sample book** puts it in a world of its own, and asking about it needs your
+own key.
+
 ## Web UI
 
 ```bash
@@ -160,9 +194,12 @@ prompts need it).
   with the schema in the prompt instead.
 - **Usage:** tokens are counted when the server reports them; no price is
   ever shown.
-- **From the web app:** in local mode, **Settings → AI providers → Local
-  model** takes the server address, the model name and an optional key, with
-  **Test connection**. A model chosen there overrides `[lore.llm]` in
+- **From the web app:** in local mode, the **On your computer** card (in the
+  set-up dialog or **Settings → AI providers**) takes the server address and
+  the model name, picked from the server's list when it answers (Ollama's
+  address is filled in when Ollama is running). **Test and use this model**
+  tries it and saves it; the reasoning limit and an optional key are under
+  **Advanced**. A model chosen there overrides `[lore.llm]` in
   `lore.toml` and runs every step, exactly like the example above (it is
   saved in `<data dir>/llm.json`, the key in `~/.config/lore/llm.env`);
   **Stop using it** goes back to `lore.toml` as written. The hosted

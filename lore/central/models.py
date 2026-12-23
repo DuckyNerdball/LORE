@@ -88,6 +88,8 @@ class User(Base):
     # Self-host mode only (migration 0016): an argon2id hash
     # (lore.auth.passwords); NULL for an account that signs in another way.
     password_hash: Mapped[str | None] = mapped_column(sa.String(255))
+    # Process new books automatically (migration 0018); NULL: not chosen yet.
+    auto_process: Mapped[bool | None] = mapped_column(sa.Boolean)
 
     __table_args__ = (
         sa.CheckConstraint("role IN ('user', 'admin')", name="ck_users_role"),

@@ -41,6 +41,7 @@ from lore.central import queue
 from lore.central.db import database_url, make_engine, make_session_factory
 from lore.central.db import upgrade as upgrade_central
 from lore.central import history as history_store
+from lore.central import prefs as prefs_store
 from lore.central import traces as trace_store
 from lore.central.history import ensure_user
 from lore.central.models import KIND_MOVE, KIND_PROCESS
@@ -55,6 +56,7 @@ from lore.orchestrator.gemini_budget import GOOGLE_DAY_ZONE, day_report, today
 from lore.orchestrator.jobs import JobRefused
 from lore.orchestrator.move import prepare_move
 from lore.orchestrator.pipeline import processing_budget_left
+from lore.orchestrator.stages import no_model_note
 from lore.query import explore, visible
 from lore.reading_position import (
     Progress, ReadingPosition, get_position, progress_position, set_position,
@@ -64,17 +66,20 @@ from lore.tenancy import (
     require_session_user, resolve_user as default_resolver, validate_user_id,
 )
 from lore.web import friendly, public_pages, reader
+from lore.web.reach import unreachable_server
 from lore.web.ask import ask_events
 from lore.web.headers import SecurityHeaders
 from lore.web.throttle import RateSettings, Throttle
 from lore.web.limits import BodyLimit
 from lore.gutenberg.net import ClassicsSettings
 from lore.web.classics import ClassicsService, build_classics_router, gutenberg_ref
-from lore.web.upload import UploadDeps, UploadGate, UploadSettings, build_upload_router
+from lore.web.upload import (
+    UploadDeps, UploadGate, UploadSettings, build_upload_router, shelf_refusal,
+)
 from lore.web.request_id import RequestId
 from lore.web.history import build_history_router, history_turns, record_answer
 from lore.worlds import (
-    WorldError, books_in, create_world, delete_world, get_world, list_worlds,
+    WorldError, assign as assign_world, books_in, create_world, delete_world, get_world, list_worlds,
     rename_world,
 )
 from lore.web.security import OriginGuard, allowed_hosts, allowed_origins
@@ -112,6 +117,12 @@ class MoveBody(BaseModel):
 
 class WorldBody(BaseModel):
     name: str
+
+
+class PrefsBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    auto_process: bool
 
 
 class ProgressChange(BaseModel):
@@ -396,6 +407,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                oauth_clock: Callable[[], datetime] | None = None,
                codex_refresh_factory: Callable[[], Callable] | None = None,
                local_model_transport=None,
+               local_key_checkers: "dict | None" = None,
                selfhost: bool | None = None,
                auto_resume: bool = False,
                classics_settings: "ClassicsSettings | None" = None,
@@ -426,7 +438,10 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     refuses to start without it) and checks a pasted key through
     `key_checker` (default: one request to Gemini). Every question runs with
     the asker's key bound, and asking or processing without one is
-    `key_required`. Local mode keeps the server's key file, as before.
+    `key_required`. Adding and reading books needs no key, and an added book is
+    processed only when the reader asked for that (/api/prefs, or Continue).
+    Local mode keeps the server's key files; the web app can fill them
+    (lore.web.local_providers, `local_key_checkers` is its test seam).
 
     Book processing: in local mode Continue and Move run in a thread of this
     process, one book at a time, as ever. In multi mode they ENQUEUE a job in
@@ -537,10 +552,13 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             # A local model saved in Settings overrides lore.toml (lore.config).
             return with_saved_llm(base)
         try:
-            # A new account's first request seeds its library with the sample.
-            return config_for(base, validate_user_id(user.id), seed=True)
+            cfg = config_for(base, validate_user_id(user.id))
         except InvalidUserId:
             raise HTTPException(401, "invalid user") from None
+        # A new account's first requests arrive together and most only read:
+        # its database is made here, before any of them looks for a table.
+        open_db(cfg.sqlite_path).close()
+        return cfg
 
     def user_config(request: Request) -> LoreConfig:
         return library_of(current_user(request))
@@ -631,6 +649,9 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
         from lore.web.local_model import build_local_model_router
         api.include_router(build_local_model_router(user_config,
                                                     transport=local_model_transport))
+        from lore.web.local_providers import build_local_providers_router
+        api.include_router(build_local_providers_router(user_config,
+                                                        checkers=local_key_checkers))
 
     if auth_ctx is not None:
         api.state.auth = auth_ctx
@@ -659,7 +680,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                 " personal access tokens still work")
 
     def needs_key(user: CurrentUser) -> JSONResponse | None:
-        """Multi mode: 409 key_required for a user with no Gemini key yet."""
+        """Multi mode: 409 key_required for a user with no key yet, on what calls a model."""
         if not multi:
             return None
         from lore.web.keys import key_error
@@ -847,7 +868,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                 LOCAL_USER_ID if user.is_local and not multi else user.id))
         finally:
             conn.close()
-        # The sample book a new account starts with, marked so the app can say so.
+        # The sample book, marked so the app can say so.
         sample_ids = frozenset() if user.is_local else sample.book_ids(base.data_dir)
         queued = queued_books(user)
         return {"usage": usage_line(user, config), "books": [
@@ -866,8 +887,8 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
              # KOReader progress sync set up: whether the book is linked.
              **({"sync": synced[b["id"]]} if b["id"] in synced else {})}
             for b in rows], "gemini": gemini,
-            # The empty Library offers the sample book (POST /api/library/sample).
-            "sample": not rows and sample_offered(user)}
+            # Whether the sample book can be added (POST /api/library/sample).
+            "sample": sample_offered(user) and not sample_ids & {b["id"] for b in rows}}
 
     def queued_books(user: CurrentUser) -> set[str]:
         """Multi mode: the user's books with a queued or claimed central job."""
@@ -925,17 +946,18 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     @api.post("/api/library/sample", status_code=201)
     def add_sample(config: LoreConfig = Depends(user_config),
                    user: CurrentUser = Depends(current_user)):
-        """Put the sample book in a library that has none (refused once it has
-        a book: the sample is never merged into a library in use)."""
+        """Put the sample book in the library, in its own world. Refused when
+        the library already holds it."""
         if not sample_offered(user):
             return _api_error(404, "not_found", "there is no sample book on this server")
+        if (refused := shelf_refusal(upload_deps, user, config)) is not None:
+            return refused
         try:
-            book_id = sample.add_to_empty_library(base.data_dir, config.data_dir)
-        except sample.LibraryNotEmpty as exc:
-            if str(exc) == "busy":
-                return _api_error(409, "busy", "a book is being added or processed")
-            return _api_error(409, "not_empty",
-                              "the sample can only be added to an empty library")
+            book_id = sample.add_to_library(base.data_dir, config.data_dir)
+        except sample.AlreadyAdded:
+            return _api_error(409, "already_added", "the sample book is already in your library")
+        except sample.LibraryNotEmpty:
+            return _api_error(409, "busy", "a book is being added or processed")
         except sample.SampleError:
             return _api_error(404, "not_found", "there is no sample book on this server")
         conn = open_db(config.sqlite_path)
@@ -945,6 +967,58 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             conn.close()
         return {"added": True, "book": {"id": row["id"], "title": row["title"],
                                         "world": row["world"]}}
+
+    def provider_state(user: CurrentUser, cfg: LoreConfig) -> str:
+        """Whether this reader has a model to process and ask with: "ready",
+        "missing", or "invalid" (their provider refused the key)."""
+        if multi:
+            status = key_service.status(user.id)
+            if not status["present"]:
+                return "missing"
+            return "invalid" if status["last_error"] == "rejected" else "ready"
+        ready = cfg.extraction_provider == "ollama" or no_model_note(cfg, "processing") is None
+        return "ready" if ready else "missing"
+
+    def auto_process_choice(user_id: str, cfg: LoreConfig) -> bool | None:
+        with central()() as session:
+            if not multi:
+                prefs_store.adopt_local_library(session, user_id, cfg.sqlite_path)
+                session.commit()
+            return prefs_store.auto_process(session, user_id)
+
+    def prefs_out(user: CurrentUser, cfg: LoreConfig, choice: bool | None) -> dict:
+        return {"provider": provider_state(user, cfg), "auto_process": bool(choice),
+                "asked": choice is not None}
+
+    @api.get("/api/prefs")
+    def get_prefs(request: Request, config: LoreConfig = Depends(user_config),
+                  user: CurrentUser = Depends(current_user)):
+        choice = auto_process_choice(central_user(request), config)
+        out = prefs_out(user, config, choice)
+        # Asked before setting a book up: say now that a local server is off, not after a failed run.
+        if not multi and out["provider"] == "ready" and (off := unreachable_server(config)):
+            out |= {"provider": "unreachable", "server": off[0], "address": off[1]}
+        return out
+
+    @api.put("/api/prefs")
+    def put_prefs(request: Request, body: PrefsBody,
+                  config: LoreConfig = Depends(user_config),
+                  user: CurrentUser = Depends(current_user)):
+        owner = central_user(request)
+        auto_process_choice(owner, config)  # a local library is carried over first
+        with central()() as session:
+            prefs_store.set_auto_process(session, owner, body.auto_process)
+            session.commit()
+        return prefs_out(user, config, body.auto_process)
+
+    def after_upload(user: CurrentUser, cfg: LoreConfig, book_id: str) -> dict:
+        """An added book is readable at once. Processing starts by itself only
+        for a reader who asked for that and has a provider."""
+        if provider_state(user, cfg) == "missing":
+            return {"processing": False, "reason": "no_key"}
+        if not auto_process_choice(LOCAL_USER_ID if user.is_local and not multi else user.id, cfg):
+            return {"processing": False, "reason": "not_requested"}
+        return {"processing": start_processing(user, cfg, book_id)}
 
     def _process(config: LoreConfig, book_id: str,
                  move_world: int | None = None) -> None:
@@ -1007,9 +1081,14 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
         created: int | None = None
         conn = open_db(config.sqlite_path)
         try:
-            if book_id not in {b["id"] for b in list_books(conn)}:
+            books = {b["id"]: b for b in list_books(conn)}
+            if book_id not in books:
                 return _api_error(404, "not_found", f"no book with id {book_id!r}")
-            if (refused := needs_key(user)) is not None:  # before a world is made
+            # Never processed: there is nothing in the graph to take out or load.
+            readable = (books[book_id]["status"] != "graphed"
+                        and jobs.get_job(conn, book_id) is None
+                        and book_id not in queued_books(user))
+            if not readable and (refused := needs_key(user)) is not None:  # before a world is made
                 return refused
             target = get_world(conn, body.world)
             if target is None:
@@ -1024,6 +1103,14 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                 except WorldError as exc:
                     return _api_error(400, "invalid_world", str(exc))
                 target = get_world(conn, created)
+            if readable:
+                if books[book_id]["world"] == target.name:
+                    return JSONResponse({"started": False})
+                assign_world(conn, book_id, target.id)
+                created = None  # the world is in use now
+                return JSONResponse({"started": True,
+                                     "world": {"id": target.id, "name": target.name}},
+                                    status_code=202)
             if multi:  # the worker claims the row and runs prepare_move itself
                 queued, fresh = enqueue(user, book_id, KIND_MOVE,
                                         {"world": target.id})
@@ -1173,7 +1260,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                 return _api_error(404, "not_found", f"no book with id {book_id!r}")
         finally:
             conn.close()
-        return book_estimate(user, config, book_id)
+        return processing_estimate(user, config, book_id)
 
     def start_processing(user: CurrentUser, cfg: LoreConfig, book_id: str) -> dict:
         """A freshly uploaded book's processing: what Continue would do, but
@@ -1224,6 +1311,41 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             conn.close()
         return {**begin_processing(user, cfg, book_id), **note}
 
+    def fresh_plan(cfg: LoreConfig, book_id: str, now: datetime):
+        """A book not yet started, as (job row, step names): the pipeline's
+        request-making steps as the config switches them (the stage objects are
+        the worker's to build, not the web's)."""
+        names = ["extract", "load",
+                 *(["disambiguate"] if cfg.disambiguation.enabled else []),
+                 *(["beats"] if cfg.beats.enabled else []),
+                 *(["codex"] if cfg.codex.enabled else [])]
+        return jobs.BookJob(book_id, "extract", jobs.IDLE, 0, 0, None, None, now), names
+
+    def processing_estimate(user: CurrentUser, cfg: LoreConfig, book_id: str) -> dict:
+        """What the offer to process a book says: the model requests and the
+        time it should take. `mode`: "free" (Gemini's free tier, `per_day`
+        requests a day), "local" (a model of the reader's own: time only) or
+        "paid" (billed: the cost beside it)."""
+        from lore.orchestrator import plan
+        out = book_estimate(user, cfg, book_id)
+        now = now_utc()
+        conn = open_db(cfg.sqlite_path)
+        try:
+            job, names = fresh_plan(cfg, book_id, now)
+            need = plan.requests_left(conn, book_id, job, names).total
+            steps = plan.steps(conn, book_id, job, names, now, provider=out["provider"],
+                               model=out["model"])
+            tier = free_tier_of(user, cfg, conn, now)
+        finally:
+            conn.close()
+        measured = None if steps is None or steps["unknown_left"] else steps["seconds_left"]
+        local = out["provider"] == "openai_compatible" or (
+            not multi and cfg.extraction_provider == "ollama")
+        return {**out, "requests": need,
+                "seconds": measured or round(need * plan.DEFAULT_SECONDS_PER_REQUEST),
+                "per_day": tier.per_day if tier else None,
+                "mode": "local" if local else "free" if tier else "paid"}
+
     def big_book_note(user: CurrentUser, cfg: LoreConfig, conn, book_id: str,
                       now: datetime) -> dict:
         """On Gemini's free tier, a book whose requests will not fit in what
@@ -1235,17 +1357,8 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
         if tier is None:
             return {}
         try:
-            # The pipeline's request-making steps as the config switches them
-            # (the stage objects are the worker's to build, not the web's).
-            names = ["extract", "load",
-                     *(["disambiguate"] if cfg.disambiguation.enabled else []),
-                     *(["beats"] if cfg.beats.enabled else []),
-                     *(["codex"] if cfg.codex.enabled else [])]
-            notes: dict[str, str] = {}
-            fresh = jobs.BookJob(book_id, "extract", jobs.IDLE, 0, 0, None, None, now)
-            out = plan.steps(conn, book_id, fresh, names, now, provider="gemini",
-                             model=(cfg.extraction.gemini_models or [None])[0],
-                             notes=notes, free_tier=tier)
+            out = plan.steps(conn, book_id, *fresh_plan(cfg, book_id, now), now, provider="gemini",
+                             model=(cfg.extraction.gemini_models or [None])[0], free_tier=tier)
         except Exception:  # noqa: BLE001 -- a hint never fails an upload
             logging.getLogger(__name__).exception("estimating a big book failed")
             return {}
@@ -1285,7 +1398,8 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
 
     upload_deps = UploadDeps(
         multi=multi, current_user=current_user, library_of=library_of,
-        needs_key=needs_key, central=lambda: sessions[0], start=start_processing,
+        has_key=lambda user: key_service.has_key(user.id), hosted=multi and not selfhost,
+        central=lambda: sessions[0], start=after_upload,
         now=auth_ctx.now if auth_ctx is not None else (lambda: datetime.now(timezone.utc)),
         settings=upload_settings or UploadSettings.from_env(), throttle=throttle)
     # One gate for every way of adding a book: an upload and a free classic

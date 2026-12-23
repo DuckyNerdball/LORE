@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { isError, keyApi, reportKeyProblem } from "../api";
+import { isError, keyApi, KeyStore } from "../api";
 import { PROVIDERS, SELFHOST } from "../messages";
 import type { KeySaved, ProviderId, ProviderInfo, ProvidersState } from "../types";
 import { GeminiKeyGuide, GeminiKeyHint } from "./GeminiKeyGuide";
@@ -10,12 +10,13 @@ import { GeminiKeyGuide, GeminiKeyHint } from "./GeminiKeyGuide";
 export const PROVIDER_IDS: ProviderId[] = ["gemini", "anthropic", "openai"];
 const name = (p: ProviderId) => PROVIDERS.names[p] ?? p;
 
-// Sends a pasted key to the server to be checked and saved. On a refusal, the friendly message to show and whether
+// Sends a pasted key to the server to be checked and saved (to `store`: the account, or this computer). On a refusal, the friendly message to show and whether
 // to keep what was typed (only a rate limit keeps it: the key itself may be fine). Shared with the onboarding screen.
-export async function checkKey(key: string, provider: ProviderId):
+export async function checkKey(key: string, provider: ProviderId, store: KeyStore = keyApi):
   Promise<{ saved: KeySaved } | { problem: string; keep: boolean }> {
-  const r = await keyApi.save(key.trim(), provider);
-  if (isError(r)) return { problem: PROVIDERS.errors[r.error.code] ?? PROVIDERS.saveFailed, keep: r.error.code === "rate_limited" };
+  const r = await store.save(key.trim(), provider);
+  if (isError(r)) return { problem: PROVIDERS.errors[r.error.code] ?? (r.error.message || PROVIDERS.saveFailed),
+    keep: r.error.code === "rate_limited" };
   return { saved: r };
 }
 
@@ -72,8 +73,8 @@ export function ClaudePrices() {
 
 // The model picker for a connected Claude or OpenAI key (Gemini runs its own measured cascade: nothing to pick).
 // `compact` (onboarding): model names only, no price notes; the prices sit behind that screen's "See prices".
-export function ModelPicker({ info, onChosen, compact = false }:
-  { info: ProviderInfo; onChosen: (state: ProvidersState) => void; compact?: boolean }) {
+export function ModelPicker({ info, onChosen, compact = false, store = keyApi }:
+  { info: ProviderInfo; onChosen: (state: ProvidersState) => void; compact?: boolean; store?: KeyStore }) {
   const [problem, setProblem] = useState("");
   if (info.provider === "gemini") return null;
   const options = info.provider === "anthropic"
@@ -81,7 +82,7 @@ export function ModelPicker({ info, onChosen, compact = false }:
     : info.models.map((m) => ({ id: m, label: m }));
   const choose = async (model: string | null, fast?: string | null) => {
     setProblem("");
-    const r = await keyApi.choose(info.provider, model, fast);
+    const r = await store.choose(info.provider, model, fast);
     if (isError(r)) { setProblem(PROVIDERS.errors[r.error.code] ?? PROVIDERS.saveFailed); return; }
     onChosen(r);
   };
@@ -189,9 +190,7 @@ function ConnectedProvider({ info, state, onChange }:
     if (isError(r)) return;
     setMode("view");
     const state = await keyApi.providers();
-    if (isError(state)) { onChange(); return; }
-    onChange(state);
-    if (!state.providers.some((p) => p.connected)) reportKeyProblem("key_required");
+    onChange(isError(state) ? undefined : state);
   };
   return (
     <div className="provider-row">

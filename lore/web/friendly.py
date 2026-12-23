@@ -73,6 +73,8 @@ PASS = {
     "exists": "That already exists.",
     "no_graph": "There's no graph yet. Process a book first.",
     "too_many_books": "Your library is full.",
+    "too_many_books_no_key": "Your library is full. Add an AI key in Settings to hold more, or self-host LORE.",
+    "library_full": "Your library's storage is full.",
     "already_added": "This book is already in your library.",
     "already_invited": "This person was already invited.",
     "bad_upload": "The upload couldn't be read.",

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { chaptersOf } from "../fixtures/chapters";
 import { Claims } from "./Claims";
 import type { SearchResult } from "../types";
 
@@ -9,7 +10,7 @@ const result = { answer: "", mode: "graph", template: "neighbours", note: null, 
 
 test("a citation opens its passage with the quote marked; hover reports the chunk", () => {
   const onHover = vi.fn();
-  render(<Claims result={result} onHoverChunks={onHover} />);
+  render(<Claims result={result} onHoverChunks={onHover} />, { wrapper: chaptersOf("b1") });
   fireEvent.mouseEnter(screen.getByText("Hope was to marry Lucy.").closest("li")!);
   expect(onHover).toHaveBeenCalledWith(["c3"]);
   fireEvent.click(screen.getByRole("button", { name: /ch\.17/ }));

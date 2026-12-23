@@ -257,7 +257,7 @@ describe("the user's Gemini key", () => {
       ["/api/me/key", "DELETE", undefined], ["/api/me/usage", "GET", undefined]]);
   });
 
-  test("an ask answered key_required or key_invalid reports it", async () => {
+  test("an ask answered key_required or key_invalid does not report it: the offer shows in the answer's place", async () => {
     const seen: string[] = [];
     const stop = onKeyProblem((p) => seen.push(p));
     for (const code of ["key_required", "key_invalid", "busy"]) {
@@ -265,7 +265,7 @@ describe("the user's Gemini key", () => {
       for await (const _ of streamAsk("who?", new AbortController().signal)) { /* drain */ }
     }
     stop();
-    expect(seen).toEqual(["key_required", "key_invalid"]);
+    expect(seen).toEqual([]);
   });
 
   test("a Continue or a move answered key_required reports it; the key routes themselves do not", async () => {

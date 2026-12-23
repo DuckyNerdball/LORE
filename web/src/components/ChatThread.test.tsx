@@ -1,5 +1,6 @@
 // The answer pane as a thread: earlier questions and answers above the latest, folded to one line until opened.
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { chaptersOf } from "../fixtures/chapters";
 import single from "../fixtures/single-part.json";
 import { askReducer, initialState } from "../askReducer";
 import type { ThreadEntry } from "../history";
@@ -12,7 +13,7 @@ const entry = (n: number, extra: Partial<ThreadEntry> = {}): ThreadEntry => ({ k
 const askWith = (thread: ThreadEntry[], latest: AskEvent[] = events, question = "Latest?") => ({
   state: latest.reduce(askReducer, initialState(question)), thread, run: 1,
   ask: vi.fn(), retry: vi.fn(), clear: vi.fn(), depth: "auto" as const, setDepth: vi.fn(), busy: false });
-const pane = (ask: ReturnType<typeof askWith>) => render(<ChatPane ask={ask} showInternals onHoverChunks={() => {}} />);
+const pane = (ask: ReturnType<typeof askWith>) => render(<ChatPane ask={ask} showInternals onHoverChunks={() => {}} />, { wrapper: chaptersOf("c3dce010ffd5078f", "05ab674df048d13f") });
 
 test("earlier questions stack above the latest, collapsed, with the latest answer open", () => {
   pane(askWith([entry(1), entry(2)]));

@@ -43,6 +43,7 @@ test("dialog shows a safely quoted command", async () => {
   await userEvent.click(screen.getByRole("button", { name: /Add book/ }));
   const input = document.getElementById("add-file") as HTMLInputElement;
   await userEvent.upload(input, new File(["x"], "it's.epub"));
+  await userEvent.type(screen.getByRole("textbox", { name: "New world name" }), "it's");
   expect(screen.getByText(`lore ingest 'it'\\''s.epub' --world 'it'\\''s'`)).toBeInTheDocument();
 });
 
@@ -145,12 +146,12 @@ test("add dialog: a file named after an existing world defaults to that world an
   expect(screen.queryByRole("textbox", { name: "New world name" })).toBeNull();
 });
 
-test("add dialog: an unfamiliar file defaults to a new world named after it, which can be renamed", async () => {
+test("add dialog: an unfamiliar file defaults to a new world the book names, unless one is typed", async () => {
   await addFile("Gamma_Isles.epub");
   expect(screen.getByRole("combobox", { name: "World for this book" })).toHaveValue("new");
-  expect(screen.getByText("lore ingest 'Gamma_Isles.epub' --world 'Gamma Isles'")).toBeInTheDocument();
+  expect(screen.getByText("lore ingest 'Gamma_Isles.epub'")).toBeInTheDocument();
   const name = screen.getByRole("textbox", { name: "New world name" });
-  await userEvent.clear(name);
+  expect(name).toHaveValue("");
   typeInto(name, "Gamma Lands");
   expect(screen.getByText("lore ingest 'Gamma_Isles.epub' --world 'Gamma Lands'")).toBeInTheDocument();
 });
@@ -195,4 +196,10 @@ test("Library in the navigation opens the Library page and is marked as the curr
   await userEvent.click(within(nav).getByRole("button", { name: "Explore" }));
   expect(window.location.search).toBe("");
   expect(onMode).toHaveBeenCalledWith("explore");
+});
+
+test("a dialog opened from the bar is drawn outside it, so it doesn't slide away with the bar", async () => {
+  bar();
+  await userEvent.click(screen.getByRole("button", { name: /Add book/ }));
+  expect(screen.getByRole("dialog", { name: "Add a book" }).closest("header")).toBeNull();
 });

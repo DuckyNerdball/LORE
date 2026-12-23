@@ -15,6 +15,8 @@ import { ConnectionView, type Connection } from "./ConnectionView";
 import { EdgeView } from "./EdgeView";
 import { EntityPanel } from "./EntityPanel";
 import { EntitySearch } from "./EntitySearch";
+import { ProcessOffer } from "./ProcessOffer";
+import type { OfferBook } from "../offer";
 import { FilterBar } from "./FilterBar";
 import { GraphCanvas } from "./GraphCanvas";
 
@@ -51,10 +53,10 @@ function pathData(r: PathResult): SubgraphData {
 // position, so they are dropped; the open panel refetches under the new one.
 // `section`: the deep answer's section picked in its contents or scrolled to (null: none); its part of the graph
 // stands out (a section's part has its index).
-export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = [], overview, world, positionVersion = 0, onAsk = () => {}, section = null }:
+export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = [], overview, world, positionVersion = 0, onAsk = () => {}, section = null, offer = null }:
   { state: AskState; hiddenBooks: Set<string>; hoverChunks: string[]; noBooks: boolean; books?: Book[];
     overview?: SubgraphData | null; world?: string; positionVersion?: number; onAsk?: (question: string, depth?: Depth) => void;
-    section?: number | null }) {
+    section?: number | null; offer?: OfferBook | null }) {
   const idle = state.status === "idle" && !state.question;
   // The person's choice of view; with none, an answer shows its graph and nothing shows the library.
   const [chosen, setChosen] = useState<Mode | null>(null);
@@ -259,6 +261,8 @@ export function GraphPane({ state, hiddenBooks, hoverChunks, noBooks, books = []
       </div>
       <div className="gwrap">
         {noBooks ? <p className="hint" style={{ padding: 16 }}>{UI.noBooks}</p>
+          // Nothing here is set up: the empty graph is the offer.
+          : offer && !offer.processed && !graphed.length ? <ProcessOffer context="explore" book={offer} />
           : unstarted && mode === "library" && view.nodes.length === 0 ? (
             <p className="hint" style={{ padding: 16 }}>
               {unstarted.length > 1 ? UNSTARTED.many : UNSTARTED.one}{" "}

@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { chaptersOf } from "../fixtures/chapters";
 import userEvent from "@testing-library/user-event";
 import { api } from "../api";
 import { EXPLORE, POSITION, PROFILE } from "../messages";
@@ -40,8 +41,10 @@ beforeEach(() => {
     text: "At first light Zed waited by the water for hours, then went on." });
 });
 
+const wrapper = chaptersOf("ba1", "ba2");
+
 test("loads the profile in the selected world: summary, aspects, counts", async () => {
-  render(<EntityPanel {...props()} />);
+  render(<EntityPanel {...props()} />, { wrapper });
   expect(await screen.findByRole("heading", { name: "Zed Quill" })).toBeInTheDocument();
   expect(api.profile).toHaveBeenCalledWith("a_zed", "1");
   expect(screen.getByText("A traveller who crosses the marsh.")).toBeInTheDocument();
@@ -51,7 +54,7 @@ test("loads the profile in the selected world: summary, aspects, counts", async 
 });
 
 test("a quote chip opens the passage from /api/passage with the quote marked", async () => {
-  render(<EntityPanel {...props()} />);
+  render(<EntityPanel {...props()} />, { wrapper });
   await userEvent.click(await screen.findByRole("button", { name: EXPLORE.chipLabel("Alpha One", 1) }));
   expect(await screen.findByText(/At first light/, { selector: "span" })).toBeInTheDocument();
   expect(api.passage).toHaveBeenCalledWith("ba1:1:0", "1");
@@ -62,7 +65,7 @@ test("a quote chip opens the passage from /api/passage with the quote marked", a
 
 test("a passage that can't be loaded says so", async () => {
   m(api.passage).mockResolvedValue({ error: { code: "not_found", message: "no such chunk" } });
-  render(<EntityPanel {...props()} />);
+  render(<EntityPanel {...props()} />, { wrapper });
   await userEvent.click(await screen.findByRole("button", { name: EXPLORE.chipLabel("Alpha One", 1) }));
   expect(await screen.findByText(EXPLORE.passageFailed)).toBeInTheDocument();
 });
@@ -72,14 +75,14 @@ test("an entity with no profile says so and shows the raw facts from the graph",
   m(api.entity).mockResolvedValue({ id: "a_zed", name: "Zed Quill", kind: "Character", aliases: [], books: ["ba1"], edges_in: [], edges_out_total: 1, edges_in_total: 0, truncated: false,
     edges_out: [{ subject: "Zed Quill", subject_id: "a_zed", predicate: "KNOWS", predicate_raw: "knew", object: "Yan Vale", object_id: "a_yan", evidence: "Zed knew Yan well",
       confidence: 1, book_id: "ba1", chapter_seq: 4, chunk_id: "ba1:4:0" }] });
-  render(<EntityPanel {...props()} />);
+  render(<EntityPanel {...props()} />, { wrapper });
   expect(await screen.findByText(EXPLORE.noProfile)).toBeInTheDocument();
   expect(await screen.findByText(EXPLORE.edgeStatement("Zed Quill", "KNOWS", "Yan Vale"))).toBeInTheDocument();
   expect(api.entity).toHaveBeenCalledWith("a_zed", "1");
 });
 
 test("the timeline groups beats by book and chapter, with a kind label and the order note", async () => {
-  render(<EntityPanel {...props()} />);
+  render(<EntityPanel {...props()} />, { wrapper });
   await userEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
   expect(await screen.findByRole("heading", { name: "Alpha One" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Alpha Two" })).toBeInTheDocument();
@@ -91,7 +94,7 @@ test("the timeline groups beats by book and chapter, with a kind label and the o
 
 test("a quote chip in the timeline opens its passage", async () => {
   m(api.passage).mockResolvedValue({ chunk_id: "ba2:1:0", book_id: "ba2", book_title: "Alpha Two", chapter: 1, position_label: "x", text: "Then Zed left the island for good." });
-  render(<EntityPanel {...props()} />);
+  render(<EntityPanel {...props()} />, { wrapper });
   await userEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
   await userEvent.click(await screen.findByRole("button", { name: EXPLORE.chipLabel("Alpha Two", 1) }));
   expect(await screen.findByText("Zed left the island", { selector: "mark" })).toBeInTheDocument();
@@ -100,7 +103,7 @@ test("a quote chip in the timeline opens its passage", async () => {
 
 test("clicking an entity named in a beat opens it; an unlinked name is plain text", async () => {
   const p = props();
-  render(<EntityPanel {...p} />);
+  render(<EntityPanel {...p} />, { wrapper });
   await userEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
   await userEvent.click(await screen.findByRole("button", { name: EXPLORE.openEntity("Yan Vale") }));
   expect(p.onSelect).toHaveBeenCalledWith("a_yan");
@@ -110,7 +113,7 @@ test("clicking an entity named in a beat opens it; an unlinked name is plain tex
 
 test("relationships list predicates, chapters and evidence; clicking one opens the edge view", async () => {
   const p = props();
-  render(<EntityPanel {...p} />);
+  render(<EntityPanel {...p} />, { wrapper });
   await userEvent.click(await screen.findByRole("tab", { name: "Relationships" }));
   const row = await screen.findByRole("button", { name: EXPLORE.showEdge("Zed Quill", "Yan Vale") });
   expect(within(row).getByText("interacts with ×2 →")).toBeInTheDocument();
@@ -122,7 +125,7 @@ test("relationships list predicates, chapters and evidence; clicking one opens t
 
 test("one-click questions submit the question; Deep dive adds depth deep and says it costs allowance", async () => {
   const p = props();
-  render(<EntityPanel {...p} />);
+  render(<EntityPanel {...p} />, { wrapper });
   await userEvent.click(await screen.findByRole("tab", { name: "Ask" }));
   const deep = screen.getByRole("button", { name: "Deep dive on Zed Quill" });
   expect(deep).toHaveAttribute("title", EXPLORE.askCostDeep);
@@ -137,7 +140,7 @@ test("one-click questions submit the question; Deep dive adds depth deep and say
 });
 
 test("one-click questions are off while an answer is being written", async () => {
-  render(<EntityPanel {...props()} busy />);
+  render(<EntityPanel {...props()} busy />, { wrapper });
   await userEvent.click(await screen.findByRole("tab", { name: "Ask" }));
   expect(screen.getByRole("button", { name: "Deep dive on Zed Quill" })).toBeDisabled();
 });
@@ -145,7 +148,7 @@ test("one-click questions are off while an answer is being written", async () =>
 test("Connect to... picks a second entity through search and hands both to the pane", async () => {
   const p = props();
   m(api.search).mockResolvedValue({ results: [{ id: "a_wick", name: "Wick Orrin", kind: "Character", books: ["ba1"], matched_alias: null }] });
-  render(<EntityPanel {...p} />);
+  render(<EntityPanel {...p} />, { wrapper });
   await userEvent.click(await screen.findByRole("tab", { name: "Relationships" }));
   await userEvent.click(screen.getByRole("button", { name: EXPLORE.connectLabel }));
   typeInto(screen.getByRole("combobox", { name: EXPLORE.connectPick }), "wick");
@@ -157,7 +160,7 @@ test("Expand neighbours loads the neighbours; a reply for an entity the panel le
   const p = props();
   let land: (v: unknown) => void = () => {};
   m(api.subgraph).mockImplementation(() => new Promise((r) => { land = r; }));
-  const { rerender } = render(<EntityPanel {...p} />);
+  const { rerender } = render(<EntityPanel {...p} />, { wrapper });
   await userEvent.click(await screen.findByRole("button", { name: EXPLORE.expand }));
   rerender(<EntityPanel {...p} id="a_yan" />);
   land({ nodes: [], edges: [], truncated: false, depth: 1 });
@@ -167,7 +170,7 @@ test("Expand neighbours loads the neighbours; a reply for an entity the panel le
 
 test("Escape closes the panel and the tabs are a labelled tablist", async () => {
   const p = props();
-  render(<EntityPanel {...p} />);
+  render(<EntityPanel {...p} />, { wrapper });
   expect(await screen.findByRole("tablist", { name: EXPLORE.tabsLabel })).toBeInTheDocument();
   const tab = screen.getByRole("tab", { name: "Profile" });
   tab.focus();
@@ -180,7 +183,7 @@ test("Escape closes the panel and the tabs are a labelled tablist", async () => 
 
 test("moving the reading position refetches the profile and the open tab", async () => {
   const p = props();
-  const { rerender } = render(<EntityPanel {...p} positionVersion={0} />);
+  const { rerender } = render(<EntityPanel {...p} positionVersion={0} />, { wrapper });
   await screen.findByText("Zed Quill");
   await userEvent.click(screen.getByRole("tab", { name: EXPLORE.tabs.timeline }));
   await waitFor(() => expect(m(api.timeline)).toHaveBeenCalledTimes(1));
@@ -193,7 +196,7 @@ test("moving the reading position refetches the profile and the open tab", async
 test("under a reading position the intro replaces the summary, then the statements read so far", async () => {
   m(api.profile).mockResolvedValue({ ...profile, summary: null, summary_hidden: true,
     intro: "Zed is a ferryman.", intro_source: "model", intro_pending: false });
-  render(<EntityPanel {...props()} />);
+  render(<EntityPanel {...props()} />, { wrapper });
   const intro = await screen.findByLabelText(PROFILE.introLabel);
   expect(intro).toHaveTextContent("Zed is a ferryman.");
   expect(screen.getByText(PROFILE.introHint)).toBeInTheDocument();
@@ -208,7 +211,7 @@ test("a fallback intro shows at once and is replaced by the written one", async 
     intro: "Zed is a ferryman. Zed crosses the marsh.", intro_source: "fallback", intro_pending: true });
   let release: (v: unknown) => void = () => {};
   m(api.intro).mockReturnValue(new Promise((r) => { release = r; }));
-  render(<EntityPanel {...props()} />);
+  render(<EntityPanel {...props()} />, { wrapper });
   expect(await screen.findByLabelText(PROFILE.introLabel)).toHaveTextContent("Zed is a ferryman. Zed crosses the marsh.");
   expect(api.intro).toHaveBeenCalledWith("a_zed", "1");
   release({ intro: "Zed Quill is a ferryman who has crossed the marsh.", source: "model" });
@@ -219,7 +222,7 @@ test("a failed intro request keeps the fallback and shows no error", async () =>
   m(api.profile).mockResolvedValue({ ...profile, summary: null, summary_hidden: true,
     intro: "Zed is a ferryman.", intro_source: "fallback", intro_pending: true });
   m(api.intro).mockResolvedValue({ error: { code: "unreachable", message: "boom" } });
-  render(<EntityPanel {...props()} />);
+  render(<EntityPanel {...props()} />, { wrapper });
   expect(await screen.findByLabelText(PROFILE.introLabel)).toHaveTextContent("Zed is a ferryman.");
   await waitFor(() => expect(api.intro).toHaveBeenCalled());
   expect(screen.queryByText("boom")).toBeNull();
@@ -231,7 +234,7 @@ test("aspects show in the order identity, role, nature, abilities, relationships
   const aspects = ["change", "history", "relationships", "abilities", "nature", "role", "identity"]
     .map((aspect) => ({ aspect, statements: [st(`${aspect} line`)] }));
   m(api.profile).mockResolvedValue({ ...profile, aspects });
-  render(<EntityPanel {...props()} />);
+  render(<EntityPanel {...props()} />, { wrapper });
   await screen.findByText("Identity");
   const headings = screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
   expect(headings).toEqual(["Identity", "Role", "Nature", "Abilities", "Relationships", "History", "Change"]);

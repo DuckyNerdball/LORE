@@ -259,6 +259,21 @@ def test_the_shelf_lists_every_book_and_marks_those_not_started(client):
     assert "not_started" not in get(client, "/api/library")["books"][0]
 
 
+def test_the_shelf_numbers_chapters_as_the_reader_counts_them(client, config):
+    from lore.db.sqlite import open_db
+    from lore.ingest.matter import FRONT, STORY, Classified
+    from lore.ingest.registry import save_sections
+    conn = open_db(config.sqlite_path)
+    seqs = [r[0] for r in conn.execute(
+        "SELECT DISTINCT chapter_seq FROM chunks WHERE book_id = 'hb1' ORDER BY chapter_seq")]
+    save_sections(conn, "hb1", [Classified(s, FRONT if s == seqs[0] else STORY, "", None) for s in seqs])
+    conn.commit()
+    conn.close()
+    shelf = {b["id"]: b["story_chapters"] for b in get(client, "/api/library", unread=1)["books"]}
+    assert len(seqs) > 1 and shelf["hb1"] == seqs[1:]  # the front matter is not a chapter
+    assert "story_chapters" not in get(client, "/api/library")["books"][0]
+
+
 # --- unknown order and the read toggle -----------------------------------------------------------
 
 def test_a_book_of_unknown_order_is_visible_only_when_marked_read(client):

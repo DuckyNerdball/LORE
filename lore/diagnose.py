@@ -205,8 +205,9 @@ def _settings(config: LoreConfig, out: Out) -> None:
     out(f"  LLM: provider {llm.provider}, model {llm.model or '(none)'},"
         f" address {safe_url(llm.base_url)}")
     saved = read_saved_llm(config.file_config.data_dir)
-    out("  local model saved on the admin page (llm.json): "
-        + (f"yes ({saved.model} at {safe_url(saved.base_url)})" if saved else "no"))
+    out("  provider chosen in the web app (llm.json): "
+        + (f"yes ({saved.provider}, model {saved.model or '(default)'},"
+           f" address {safe_url(saved.base_url)})" if saved else "no"))
     out(f"  LORE_LLM_BASE_URL / LORE_LLM_MODEL from the environment: "
         f"{safe_url(os.environ.get('LORE_LLM_BASE_URL'))} / "
         f"{os.environ.get('LORE_LLM_MODEL') or '(none)'}")

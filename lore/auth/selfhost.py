@@ -16,7 +16,8 @@ no ambient authority to borrow, and the Origin guard refuses a cross-site form.
 - POST /api/admin/users           {email, name?, password?}: add a person; with
                                   no password, a set-password link to copy
 - POST /api/admin/users/{id}/password {password?}: reset theirs (or a link)
-- GET/PUT/DELETE /api/admin/provider, POST /api/admin/provider/test: the AI
+- GET/PUT/DELETE /api/admin/provider, POST /api/admin/provider/test and
+  /api/admin/provider/models: the AI
   provider for everyone (lore.central.keys), the admin's alone. The local
   model's address is accepted here and nowhere else.
 """
@@ -380,6 +381,31 @@ def build_selfhost_router(ctx: AuthContext, key_service, *, transport=None) -> A
         return JSONResponse({"provider": None, "removed": removed},
                             headers={"Cache-Control": "no-store"})
 
+    def local_server_key(given: object) -> str | None:
+        """The key to reach the local model server with: the one typed, else
+        the saved server's, else LORE_LLM_API_KEY."""
+        key = _text(given, 500)
+        if key is None:
+            saved = key_service.server_provider()
+            if saved and saved["provider"] == "openai_compatible" and saved["has_key"]:
+                with ctx.sessions() as db:
+                    creds = key_service._server_credentials(db)
+                key = None if creds is None or creds.key == "no-key" else creds.key
+        return key or os.environ.get("LORE_LLM_API_KEY")
+
+    @router.post("/api/admin/provider/models")
+    async def provider_models(request: Request, _admin: str = Depends(require_admin)):
+        """The models the server at {base_url} offers: {base_url, answered, models}."""
+        from lore.web.local_model import find_server
+        body = await _body(request)
+        base_url = _text(body.get("base_url"), 500)
+        if not base_url:
+            return _error(400, "bad_request", "The server address starts with http:// or"
+                                              " https://.")
+        found = await find_server({"base_url": base_url}, local_server_key(body.get("key")),
+                                  "", "", transport)
+        return JSONResponse(found, headers={"Cache-Control": "no-store"})
+
     @router.post("/api/admin/provider/test")
     async def test_provider(request: Request, admin: str = Depends(require_admin)):
         """Test connection for a local model: one tiny structured call.
@@ -399,15 +425,7 @@ def build_selfhost_router(ctx: AuthContext, key_service, *, transport=None) -> A
                                               " https://.")
         if not model:
             return _error(400, "bad_request", "Name the model, as the server knows it.")
-        key = _text(body.get("key"), 500)
-        if key is None:  # the saved key, when testing the saved server
-            saved = key_service.server_provider()
-            if saved and saved["provider"] == "openai_compatible" and saved["has_key"]:
-                with ctx.sessions() as db:
-                    creds = key_service._server_credentials(db)
-                key = None if creds is None or creds.key == "no-key" else creds.key
-        if key is None:
-            key = os.environ.get("LORE_LLM_API_KEY")
+        key = local_server_key(body.get("key"))
         client = OpenAICompatibleTextModel(key, base_url=base_url, model=model,
                                            reasoning=_text(body.get("reasoning"), 20),
                                            timeout=TEST_TIMEOUT_S, transport=transport)

@@ -100,6 +100,11 @@ def assign(conn: sqlite3.Connection, book_id: str, world_id: int) -> bool:
     return cur.rowcount > 0
 
 
+# The sample book's own world (lore.sample): no other book is ever suggested
+# into it, so the sample never merges with the reader's books.
+SAMPLE_WORLD = "Sample"
+
+
 def suggest_world(conn: sqlite3.Connection, series: str | None,
                   title: str) -> tuple[int | None, str]:
     """The default world for a new book: (world_id or None, name).
@@ -113,8 +118,8 @@ def suggest_world(conn: sqlite3.Connection, series: str | None,
     if series:
         r = conn.execute(
             "SELECT w.id, w.name FROM books b JOIN worlds w ON w.id = b.world_id"
-            " WHERE lower(trim(b.series)) = lower(?) ORDER BY b.rowid LIMIT 1",
-            (series,)).fetchone()
+            " WHERE lower(trim(b.series)) = lower(?) AND w.name <> ?"
+            " ORDER BY b.rowid LIMIT 1", (series, SAMPLE_WORLD)).fetchone()
         if r:
             return r[0], r[1]
         return None, series

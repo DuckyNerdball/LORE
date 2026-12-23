@@ -11,6 +11,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from lore.central import prefs
 from lore.config import LoreConfig
 from lore.db.sqlite import open_db
 from lore.gutenberg import books, catalog
@@ -22,6 +23,7 @@ from lore.web.app import create_app
 from lore.web.upload import UploadSettings
 from tests.auth_fixtures import BASE_URL, give_key, make_app, sign_in
 from tests.central_fixtures import central_sessions
+from tests.test_web_upload import auto_process
 from tests.gutenberg_fixtures import (CSV, FakeMirror, catalog_path, epub_path,
                                       gutenberg_epub, settings)
 
@@ -102,7 +104,9 @@ def local(tmp_path, mirror):
                      upload_settings=UploadSettings(checks=Limits(max_pages=50)),
                      classics_settings=settings(),
                      classics_transport=httpx.MockTransport(mirror.handler))
-    return TestClient(app, base_url="http://127.0.0.1:8766"), cfg, ran
+    client = TestClient(app, base_url="http://127.0.0.1:8766")
+    auto_process(client)
+    return client, cfg, ran
 
 
 def test_search_lists_title_authors_language_and_the_landing_page(local):
@@ -296,6 +300,9 @@ def multi(tmp_path, mirror):
     sessions, _ = central_sessions(tmp_path, users=("alice", "bob", "carol"))
     for user in ("alice", "bob"):
         give_key(sessions, user)
+        with sessions() as db:
+            prefs.set_auto_process(db, user, True)
+            db.commit()
     ready(base.data_dir, mirror)
 
     def build(**upload):
@@ -330,10 +337,14 @@ def test_multi_mode_signed_out_csrf_and_key(multi, mirror):
     alice = sign_in(app, sessions, "alice")
     del alice.headers["X-CSRF-Token"]
     assert alice.post(ADD, json={"id": 84}).status_code == 403
-    carol = sign_in(app, sessions, "carol")
-    r = carol.post(ADD, json={"id": 84})
-    assert r.status_code == 409 and r.json()["error"]["code"] == "key_required"
-    assert mirror.requests == []
+
+
+def test_a_classic_is_added_without_a_key_and_not_processed(multi, mirror):
+    base, sessions, build = multi
+    carol = sign_in(build(), sessions, "carol")
+    r = add(carol, {"id": 84})
+    assert r.status_code == 202, r.text
+    assert r.json()["processing"] is False and r.json()["reason"] == "no_key"
 
 
 def test_multi_mode_classics_count_as_uploads(multi, tmp_path):

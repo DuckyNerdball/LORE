@@ -32,7 +32,7 @@ vi.mock("./api", () => ({
 // A wide screen unless a test says otherwise (`phone`); every other query (dark mode) matches.
 let phone = false;
 Object.defineProperty(window, "matchMedia", { value: (q: string) => ({ matches: q.includes("max-width") ? phone : true, addEventListener() {}, removeEventListener() {} }) });
-beforeEach(() => { phone = false; localStorage.clear(); asks.length = 0; Element.prototype.scrollIntoView = vi.fn(); });
+beforeEach(() => { phone = false; localStorage.clear(); localStorage.setItem("lore.mode", "explore"); asks.length = 0; Element.prototype.scrollIntoView = vi.fn(); });
 
 const panes = () => document.querySelector(".panes") as HTMLElement;
 const select = (el: HTMLElement) => act(() => { document.getSelection()!.selectAllChildren(el); document.dispatchEvent(new Event("selectionchange")); });

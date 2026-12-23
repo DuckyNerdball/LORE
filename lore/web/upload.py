@@ -2,12 +2,15 @@
 
 The body is untrusted, so the order matters:
 
-1. Who is asking (401 signed out; CSRF is the app-wide guard), and in multi
-   mode: a Gemini key (409 key_required), one upload at a time per user
-   (409 busy; also while one of the library's books is being deleted,
-   lore.library_lock), at most `per_hour` attempts (429 rate_limited), `per_day`
-   successful uploads in 24 hours (429 daily_limit) and `max_books` books in
-   the library (409 too_many_books). All of this before a byte is read.
+1. Who is asking (401 signed out; CSRF is the app-wide guard). One upload at a
+   time per user (409 busy; also while one of the library's books is being
+   deleted, lore.library_lock). In multi mode: at most `per_hour` attempts
+   (429 rate_limited), `per_day` successful uploads in 24 hours (429
+   daily_limit) and `max_books` books in the library (409 too_many_books). On
+   the hosted site reading is free of a key, so it is also bounded: an account
+   without one holds `max_books_no_key` books, and any account
+   `max_library_bytes` of stored files (413 library_full, checked again once
+   the file's size is known). All but that before a byte is read.
 2. The multipart body is parsed AS IT STREAMS (python-multipart, no spooling
    to /tmp): exactly a `file` part and an optional `world` part, nothing
    else. The file goes to `<library>/inbox/.upload-<random>.part`, a name the
@@ -21,9 +24,10 @@ The body is untrusted, so the order matters:
    (lore.ingest.sandbox; out of time or memory: 400 too_complex).
 4. The content hash is the book id (as `lore ingest`): a book already in
    this library is 409 already_added with its id.
-5. Parse, chunk and register with `ingest_book`, then start processing
-   (the caller's `start`): local mode in this process, multi mode a central
-   job, and a spent Gemini budget leaves the book waiting for the reset.
+5. Parse, chunk and register with `ingest_book`: the book can be read at once.
+   Processing is started by the caller's `start` only when the reader has asked
+   for it for new books and has a provider; otherwise the reply says
+   `processing: false` and why.
 
 Every refusal deletes what was written. The original filename is kept only
 as display text (sanitised): the fallback title and the response.
@@ -60,9 +64,13 @@ from lore.web.limits import UPLOAD_FILE_BYTES, UPLOAD_PATH, TooLarge
 ENV_PER_DAY = "LORE_UPLOADS_PER_DAY"
 ENV_PER_HOUR = "LORE_UPLOADS_PER_HOUR"
 ENV_MAX_BOOKS = "LORE_MAX_BOOKS"
+ENV_MAX_BOOKS_NO_KEY = "LORE_MAX_BOOKS_NO_KEY"
+ENV_MAX_LIBRARY_BYTES = "LORE_MAX_LIBRARY_BYTES"
 PER_DAY = 10
 PER_HOUR = 30
 MAX_BOOKS = 30
+MAX_BOOKS_NO_KEY = 10
+MAX_LIBRARY_BYTES = 500 * 1024 * 1024
 DAY = timedelta(hours=24)
 _MAX_HEADER_BYTES = 8 * 1024
 _MAX_FIELD_BYTES = 1024
@@ -93,6 +101,9 @@ class UploadSettings:
     per_day: int = PER_DAY
     per_hour: int = PER_HOUR
     max_books: int = MAX_BOOKS
+    # Hosted only (not self-host): see the module docstring, step 1.
+    max_books_no_key: int = MAX_BOOKS_NO_KEY
+    max_library_bytes: int = MAX_LIBRARY_BYTES
     checks: Limits = field(default_factory=Limits)
     # The parsing subprocess's CPU, memory and time (lore.ingest.sandbox).
     sandbox: SandboxLimits = field(default_factory=SandboxLimits)
@@ -103,6 +114,8 @@ class UploadSettings:
         return cls(per_day=_env_int(env, ENV_PER_DAY, PER_DAY),
                    per_hour=_env_int(env, ENV_PER_HOUR, PER_HOUR),
                    max_books=_env_int(env, ENV_MAX_BOOKS, MAX_BOOKS),
+                   max_books_no_key=_env_int(env, ENV_MAX_BOOKS_NO_KEY, MAX_BOOKS_NO_KEY),
+                   max_library_bytes=_env_int(env, ENV_MAX_LIBRARY_BYTES, MAX_LIBRARY_BYTES),
                    sandbox=SandboxLimits.from_env(env))
 
 
@@ -354,14 +367,50 @@ class UploadDeps:
     multi: bool
     current_user: Callable[[Request], CurrentUser]
     library_of: Callable[[CurrentUser], LoreConfig]
-    needs_key: Callable[[CurrentUser], JSONResponse | None]
+    has_key: Callable[[CurrentUser], bool]
     central: Callable[[], object]  # a sessionmaker: the rate and quota counters
+    # What happens to a just-registered book: the reply's `processing` (and `reason`).
     start: Callable[[CurrentUser, LoreConfig, str], dict]
     now: Callable[[], datetime]
     settings: UploadSettings
     # Multi mode: at most N uploads parsed at once, across every user and web
     # process (lore.web.throttle); None: no cap.
     throttle: object | None = None
+    # The hosted site: the library's size is bounded too (module docstring).
+    hosted: bool = False
+
+
+def library_bytes(cfg: LoreConfig) -> int:
+    """The bytes of the books' stored files (partial uploads not counted)."""
+    try:
+        with os.scandir(cfg.inbox_dir) as entries:
+            return sum(e.stat(follow_symlinks=False).st_size for e in entries
+                       if e.is_file(follow_symlinks=False) and not e.name.endswith(".part"))
+    except OSError:
+        return 0
+
+
+def _library_full(s: UploadSettings) -> JSONResponse:
+    return _error(413, "library_full",
+                  f"your library holds at most {s.max_library_bytes // (1024 * 1024)} MB of"
+                  " books; delete some, or self-host LORE")
+
+
+def shelf_refusal(deps: UploadDeps, user: CurrentUser, cfg: LoreConfig) -> JSONResponse | None:
+    """Multi mode: the library has no room for another book."""
+    s = deps.settings
+    count = _book_count(cfg)
+    if count >= s.max_books:
+        return _error(409, "too_many_books",
+                      f"your library holds at most {s.max_books} books")
+    if deps.hosted:
+        if count >= s.max_books_no_key and not deps.has_key(user):
+            return _error(409, "too_many_books_no_key",
+                          f"without an AI key your library holds at most {s.max_books_no_key}"
+                          " books; add a key in Settings to hold more, or self-host LORE")
+        if library_bytes(cfg) >= s.max_library_bytes:
+            return _library_full(s)
+    return None
 
 
 def _book_count(cfg: LoreConfig) -> int:
@@ -387,10 +436,7 @@ def _quota_refusal(deps: UploadDeps, user: CurrentUser, cfg: LoreConfig) -> JSON
             RateHit.key == ratelimit._key(RATE_ADDED, user.id), RateHit.at > now - DAY))
     if added >= s.per_day:
         return _error(429, "daily_limit", f"you can add {s.per_day} books a day")
-    if _book_count(cfg) >= s.max_books:
-        return _error(409, "too_many_books",
-                      f"your library holds at most {s.max_books} books")
-    return None
+    return shelf_refusal(deps, user, cfg)
 
 
 def _record_added(deps: UploadDeps, user: CurrentUser) -> None:
@@ -417,10 +463,10 @@ def _sweep(inbox: Path) -> None:
 
 
 class UploadGate:
-    """What every way of adding a book goes through, in this order: in multi
-    mode a Gemini key (409 key_required); one add at a time per user (409
-    busy), the library's shared lock (409 busy while a book is deleted); in
-    multi mode the attempt rate, the daily quota and the library size. The
+    """What every way of adding a book goes through, in this order: one add at a
+    time per user (409 busy), the library's shared lock (409 busy while a book
+    is deleted); in multi mode the attempt rate, the daily quota and the
+    library size. The
     upload and the free classics (lore.web.classics) share one gate, so they
     also wait for each other."""
 
@@ -432,8 +478,6 @@ class UploadGate:
     async def run(self, user: CurrentUser, cfg: LoreConfig, body):
         """`body()` (a coroutine function) runs when every check passed."""
         deps = self.deps
-        if deps.multi and (refused := deps.needs_key(user)) is not None:
-            return refused
         with self._guard:
             lock = self._locks.setdefault(user.id, threading.Lock())
         if not lock.acquire(blocking=False):
@@ -470,6 +514,9 @@ async def add_received(deps: UploadDeps, user: CurrentUser, cfg: LoreConfig, par
     `meta`: _register's title, author and source; `extra`: more of the 202
     reply. The caller deletes `part` afterwards (gone already when the book
     was registered)."""
+    if deps.hosted and (await asyncio.to_thread(library_bytes, cfg) + part.stat().st_size
+                        > deps.settings.max_library_bytes):
+        return _library_full(deps.settings)
     parse_slot = None
     if deps.throttle is not None:
         parse_slot = await asyncio.to_thread(deps.throttle.start_parse)
@@ -489,10 +536,10 @@ async def add_received(deps: UploadDeps, user: CurrentUser, cfg: LoreConfig, par
             await asyncio.to_thread(deps.throttle.end_parse, parse_slot)
     if deps.multi:
         await asyncio.to_thread(_record_added, deps, user)
-    processing = await asyncio.to_thread(deps.start, user, cfg, done.book_id)
+    outcome = await asyncio.to_thread(deps.start, user, cfg, done.book_id)
     return JSONResponse(
         {"book_id": done.book_id, "title": done.title, "world": done.world,
-         "filename": done.filename, "processing": processing, **(extra or {})},
+         "filename": done.filename, **outcome, **(extra or {})},
         status_code=202, headers={"Cache-Control": "no-store"})
 
 

@@ -29,6 +29,27 @@ function Segmented<T extends string>({ name, legend, hint, value, options, onCha
   );
 }
 
+// Whether an added book is set up at once. Kept on the server (the upload decides there).
+function BooksSetting() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void Promise.resolve().then(() => api.prefs()).then((r) => { if (live && r && !isError(r)) setOn(r.auto_process); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (on === null) return null;
+  const change = async (next: boolean) => {
+    setOn(next);
+    if (isError(await api.setAutoProcess(next))) setOn(!next);
+  };
+  return (
+    <section className="set-section" aria-labelledby="set-books">
+      <h4 id="set-books">{SETTINGS.booksHeading}</h4>
+      <Toggle label={SETTINGS.autoProcess} hint={SETTINGS.autoProcessHint} checked={on} onChange={(v) => void change(v)} />
+    </section>
+  );
+}
+
 function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
     <div className="set-field">
@@ -86,6 +107,7 @@ export function ReadingTab({ multi, worlds, world, onWorldChange, depth, onDepth
         </div>
       </div>
     </section>
+    <BooksSetting />
     <section className="set-section" aria-labelledby="set-kosync">
       <h4 id="set-kosync">{KOSYNC.title}</h4>
       <KosyncSettings onSynced={onPositionSynced} />

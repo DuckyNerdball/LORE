@@ -1,17 +1,21 @@
-"""A self-hosted model chosen in the web app's Settings (local mode only).
+"""A self-hosted model chosen in the web app (local mode only). The cloud
+providers are connected in lore.web.local_providers.
 
 Routes (never mounted in multi mode, where the provider is refused anyway:
 a server-side base URL that users steer would reach the server's network):
 - GET /api/local-model: what runs the model steps now (`active`: provider,
-  model, base URL, and `source`: "saved" in the app or "lore.toml"), the
-  saved local model if any (`saved`, with `has_key`, never the key), what
-  lore.toml says (`file`), and the default address.
+  model, base URL, and `source`: "saved" in the app or "lore.toml"), whether
+  anything was chosen in the app (`chosen`), the saved local model if any
+  (`saved`, with `has_key`, never the key), what lore.toml says (`file`), and
+  the default address.
+- POST /api/local-model/models {base_url?, key?}: the models the server there
+  offers; with no address, Ollama's when it answers, else the default.
 - POST /api/local-model/test {base_url, model, key?}: one tiny structured
   call; {ok: true, seconds} or {ok: false, message} in plain words. Without
   a key in the body the saved one (if any) is used.
 - PUT /api/local-model {base_url, model, fast_model?, key?, clear_key?}:
   save it; from then on it overrides lore.toml's [lore.llm] and runs every
-  model step (lore.config.with_saved_llm). A key goes to
+  model step (lore.config.with_saved_llm). A key goes to its line in
   ~/.config/lore/llm.env (mode 600), where lore.toml's setup reads it too.
 - DELETE /api/local-model: forget it; lore.toml applies again as written.
 
@@ -24,6 +28,7 @@ import os
 import time
 from collections.abc import Callable
 
+import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -71,16 +76,8 @@ def saved_key() -> str | None:
 
 
 def write_key(key: str | None) -> None:
-    """Store the key in ~/.config/lore/llm.env (mode 600), or remove it (None)."""
-    path = _key_path()
-    if key is None:
-        path.unlink(missing_ok=True)
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(f"{KEY_VARIABLE}={key}\n")
-    os.chmod(path, 0o600)
+    """Set the server's key in ~/.config/lore/llm.env, or remove it (None)."""
+    factory.save_key_line(_key_path(), KEY_VARIABLE, key)
 
 
 def _describe(llm: LlmConfig) -> dict:
@@ -93,10 +90,17 @@ def state(config: LoreConfig) -> dict:
     saved = read_saved_llm(config.data_dir)
     file = config.file_config.llm
     active = _describe(saved if saved is not None else file)
+    # The address and model to pre-fill are a local server's, never a cloud choice's.
+    if saved is not None and saved.provider != OPENAI_COMPATIBLE:
+        saved_local = None
+    else:
+        saved_local = saved
     active["source"] = "saved" if saved is not None else "lore.toml"
     return {
         "active": active,
-        "saved": None if saved is None else {**_describe(saved), "has_key": bool(saved_key())},
+        "chosen": saved is not None,
+        "saved": None if saved_local is None else {**_describe(saved_local),
+                                                   "has_key": bool(saved_key())},
         "file": _describe(file),
         "default_base_url": DEFAULT_BASE_URL,
     }
@@ -144,6 +148,53 @@ async def _json(request: Request) -> dict:
     return body if isinstance(body, dict) else {}
 
 
+LIST_TIMEOUT_S = 2.0
+
+
+async def list_models(base_url: str, key: str | None, transport=None) -> list[str] | None:
+    """The models a server at `base_url` offers: OpenAI's GET /models, else
+    Ollama's /api/tags. None when nothing answers there."""
+    base = base_url.rstrip("/")
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    answered = False
+    urls = ((f"{base}/models", "data", "id"),
+            (f"{base.removesuffix('/v1')}/api/tags", "models", "name"))
+    async with httpx.AsyncClient(timeout=LIST_TIMEOUT_S, transport=transport) as http:
+        for url, listed, field in urls:
+            try:
+                response = await http.get(url, headers=headers)
+                answered = True
+                if response.status_code != 200:
+                    continue
+                found = [str(m[field]) for m in response.json()[listed]]
+            except (httpx.HTTPError, httpx.InvalidURL):
+                if not answered:
+                    break
+                continue
+            except (ValueError, KeyError, TypeError):
+                continue
+            if found:
+                return sorted(found)
+    return [] if answered else None
+
+
+async def find_server(raw: dict, key: str | None, ollama_host: str,
+                      fallback: str, transport=None) -> dict:
+    """{base_url, answered, models} for the address asked about; with none
+    asked, Ollama's when it answers, else `fallback`."""
+    asked = raw.get("base_url")
+    if isinstance(asked, str) and asked.strip():
+        if not asked.strip().startswith(("http://", "https://")):
+            return {"base_url": asked.strip(), "answered": False, "models": []}
+        base_url = asked.strip()
+    else:
+        ollama = ollama_host.rstrip("/") + "/v1"
+        base_url = (ollama if await list_models(ollama, None, transport) is not None
+                    else fallback)
+    models = await list_models(base_url, key, transport)
+    return {"base_url": base_url, "answered": models is not None, "models": models or []}
+
+
 def build_local_model_router(config_of: Callable[[Request], LoreConfig], *,
                              transport=None) -> APIRouter:
     """`config_of(request)`: the local library's configuration. `transport`
@@ -153,6 +204,14 @@ def build_local_model_router(config_of: Callable[[Request], LoreConfig], *,
     @router.get("/api/local-model")
     def get_local_model(request: Request):
         return JSONResponse(state(config_of(request)), headers={"Cache-Control": "no-store"})
+
+    @router.post("/api/local-model/models")
+    async def local_models(request: Request):
+        raw = await _json(request)
+        key = raw.get("key") if isinstance(raw.get("key"), str) and raw.get("key") else saved_key()
+        found = await find_server(raw, key, config_of(request).ollama.host,
+                                  DEFAULT_BASE_URL, transport)
+        return JSONResponse(found, headers={"Cache-Control": "no-store"})
 
     @router.post("/api/local-model/test")
     async def test_local_model(request: Request):

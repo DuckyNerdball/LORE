@@ -1,4 +1,4 @@
-import type { ClassicFetchState, ClassicFetching, ClassicsResults, ClassicsStatus, UploadError, UploadResult, NewPerson, PasswordLink, ServerProvider, ServerProviderId, SignedIn, AdminEvent, LocalModelState, LocalModelTest, SampleAdded, AdminReport, AdminUser, ApiError, TraceRecord, AskEvent, AuthProviders, KeySaved, KeyStatus, Me, ProcessEstimate, ProviderId, ProvidersState, UsageSummary, NewInvite, UsageToday, WaitlistEntry, Depth, Book, EdgeDetail, EntityCardData, KosyncBody, KosyncState,
+import type { ClassicFetchState, ClassicFetching, ClassicsResults, ClassicsStatus, UploadError, UploadResult, NewPerson, PasswordLink, ServerProvider, ServerProviderId, SignedIn, AdminEvent, LocalModelList, LocalModelState, LocalModelTest, SampleAdded, AdminReport, AdminUser, ApiError, TraceRecord, AskEvent, AuthProviders, KeySaved, KeyStatus, Me, ProcessEstimate, Prefs, ProviderId, ProvidersState, UsageSummary, NewInvite, UsageToday, WaitlistEntry, Depth, Book, EdgeDetail, EntityCardData, KosyncBody, KosyncState,
   AskContext, BookChapters, SyncedPlace, BookDeleted, ChapterText, EntityIntro, EntityKind, EntityProfile, LibraryStatus, McpInfo, McpCheck, McpConnection, McpHosted, McpToken, McpTokenMade, ConsentInfo, DeviceSession, MoveResult, PassageText, PathResult, Quota, ReadingPositionBody, ReadingPositionData, Relations,
   SearchHit, SubgraphData, Timeline, World, WorldRef } from "./types";
 
@@ -74,7 +74,6 @@ export async function* streamAsk(question: string, signal: AbortSignal, world?: 
       buffer = parsed.rest;
       for (const e of parsed.events) {
         if (e.type === "answer" || e.type === "error" || e.type === "stopped") finished = true;
-        if (e.type === "error") reportKeyProblem(e.error.code);
         yield e;
       }
     }
@@ -163,6 +162,11 @@ async function sendJson<T>(method: string, path: string, body?: object, strict =
 
 export const api = {
   books: () => getJson<LibraryStatus>("/api/books"),
+  // What adding a book does (auto-process), and whether there is a model to process and ask with.
+  prefs: () => getJson<Prefs>("/api/prefs", true),
+  setAutoProcess: (on: boolean) => sendJson<Prefs>("PUT", "/api/prefs", { auto_process: on }, true),
+  // The requests and time processing a book should take, before it is started.
+  estimate: (bookId: string) => getJson<ProcessEstimate>(`/api/books/${encodeURIComponent(bookId)}/estimate`, true),
   continueBook: postContinue,
   // The reader's shelf: every book, those not started marked (they stay out of answers and the graph).
   library: (world?: string) => getJson<{ books: Book[]; note: string | null }>(withWorld("/api/library?unread=true", world)),
@@ -284,7 +288,19 @@ export const keyApi = {
   // "I'm on a paid Gemini plan": on the user's Gemini key; never switches the active provider.
   setGeminiPaid: (paid: boolean) => sendJson<ProvidersState>("PUT", "/api/me/provider", { gemini_paid: paid }, true),
   setTokenCap: (cap: number | null) => sendJson<UsageSummary>("PUT", "/api/me/token-cap", { cap }, true),
-  estimate: (bookId: string) => getJson<ProcessEstimate>(`/api/books/${encodeURIComponent(bookId)}/estimate`, true),
+};
+
+/** Where keys are connected and models picked: the signed-in user's account, or this computer in local mode. */
+export type KeyStore = Pick<typeof keyApi, "save" | "providers" | "choose">;
+
+// Local mode only: Gemini, Claude or OpenAI (lore/web/local_providers.py). An empty key: use the one already there.
+export const localKeyApi: KeyStore = {
+  save: (key: string, provider?: ProviderId) =>
+    sendJson<KeySaved>("PUT", "/api/local-providers/key", { provider, ...(key ? { key } : {}) }, true),
+  providers: () => getJson<ProvidersState>("/api/local-providers", true),
+  choose: (provider: ProviderId, model?: string | null, fastModel?: string | null) =>
+    sendJson<ProvidersState>("PUT", "/api/local-providers/model",
+      { provider, ...(model ? { model } : {}), ...(fastModel !== undefined ? { fast_model: fastModel ?? "" } : {}) }, true),
 };
 
 // Reading progress sync from KOReader (lore/web/kosync.py): the sync server's settings (never the password back),
@@ -300,6 +316,7 @@ export const kosyncApi = {
 // Local mode only: a self-hosted model chosen in Settings (lore/web/local_model.py).
 export const localModelApi = {
   get: () => getJson<LocalModelState>("/api/local-model", true),
+  models: (body: { base_url: string; key?: string }) => sendJson<LocalModelList>("POST", "/api/local-model/models", body, true),
   test: (body: { base_url: string; model: string; key?: string; reasoning?: string }) =>
     sendJson<LocalModelTest>("POST", "/api/local-model/test", body, true),
   save: (body: { base_url: string; model: string; key?: string; clear_key?: boolean; reasoning?: string }) =>
@@ -340,6 +357,7 @@ export const selfhostApi = {
     sendJson<{ user: AdminUser; link?: PasswordLink }>("POST", `/api/admin/users/${encodeURIComponent(id)}/password`,
       password ? { password } : {}, true),
   provider: () => getJson<{ provider: ServerProvider | null }>("/api/admin/provider", true),
+  models: (body: { base_url: string; key?: string }) => sendJson<LocalModelList>("POST", "/api/admin/provider/models", body, true),
   saveProvider: (body: { provider: ServerProviderId; key?: string; model?: string; fast_model?: string; base_url?: string; reasoning?: string }) =>
     sendJson<{ provider: ServerProvider }>("PUT", "/api/admin/provider", body, true),
   removeProvider: () => sendJson<{ provider: null; removed: boolean }>("DELETE", "/api/admin/provider", undefined, true),

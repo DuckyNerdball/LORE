@@ -1,6 +1,6 @@
 import { Icon } from "./icons";
 import { createPortal } from "react-dom";
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, isError } from "../api";
 import { READER } from "../messages";
 import { DEFAULT_TEXT, loadFill, loadLastBook, loadPlace, loadText, saveFill, savePlace, saveText, SIZE_MAX, SIZE_MIN, type FontFamily, type ReadMode, type TextSettings, type Width } from "../readerStore";
@@ -10,8 +10,12 @@ import { coarsePointer, usePageTurn } from "../usePageTurn";
 import { bookPage, estimateCharsPerPage, pageAtFraction } from "../pageCount";
 import { splitSentences } from "../sentences";
 import { useKosync } from "../useKosync";
-import type { Book, ChapterRef, ChapterText, MatterRef, World } from "../types";
+import type { Book, ChapterRef, ChapterText, LibraryBook, LibraryStatus, MatterRef, World } from "../types";
+import { isUnstarted } from "../offer";
+import { ReaderOffer } from "./ReaderOffer";
+import { NoteSlot } from "./NoteSlot";
 import { SelectionPopover, type Pick } from "./SelectionPopover";
+import { EmptyShelf } from "./Shelf";
 
 /** What the reader hands to the chat: the passage, and where in the book it is. */
 export interface ReadSelection { quote: string; bookId: string; chapter?: number; chunkId?: string; bookTitle?: string }
@@ -119,11 +123,16 @@ const stepOf = (clip: HTMLElement) => clip.clientWidth + (parseFloat(getComputed
  *  next chapter flows in as the reader nears the end of this one. Contents and the book picker only jump. The place is
  *  remembered per book. Reading is never limited (it is the reader's own book): the gentle prompt offers to move the
  *  spoiler limit when the chapter in view is past it, and never moves it by itself. */
-export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionChange, onChrome, onBook, chromeHidden = false, barSlot = null }:
+export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionChange, onChrome, onBook, chromeHidden = false, barSlot = null, status = null, onShelfChange, onPage, note = null }:
   { books: Book[]; worlds?: World[]; target: ReaderTarget | null;
     onAsk: (s: ReadSelection) => void; onWhat: (s: ReadSelection) => void; onPositionChange?: () => void;
-    onChrome?: (hidden: boolean) => void; onBook?: (bookId: string | null) => void; chromeHidden?: boolean; barSlot?: HTMLElement | null }) {
-  const readable = books.filter((b) => b.status === "graphed");
+    onChrome?: (hidden: boolean) => void; onBook?: (bookId: string | null) => void; chromeHidden?: boolean; barSlot?: HTMLElement | null;
+    // The library's book status (which books are set up, and how setting up goes), and the sample added to an empty one.
+    status?: LibraryStatus | null; onShelfChange?: () => void; onPage?: () => void;
+    // Shown under the text in place of the book's own offer or chip.
+    note?: ReactNode }) {
+  // Every book can be read, set up or not.
+  const readable = books;
   const [bookId, setBookId] = useState<string | null>(() => target?.bookId ?? loadLastBook());
   const [order, setOrder] = useState<Entry[] | null>(null);
   const [text, setText] = useState<TextSettings>(() => loadText());
@@ -169,7 +178,8 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   // The book on screen: the target's, else the remembered one, else the first; one that is not in this list is dropped.
   useEffect(() => {
     if (!readable.length) return;
-    if (!bookId || !readable.some((b) => b.id === bookId)) setBookId(readable[0].id);
+    // A book just added may not be in the list yet: it is left alone.
+    if (!bookId || (bookId !== target?.bookId && !readable.some((b) => b.id === bookId))) setBookId(readable[0].id);
   }, [readable, bookId]);
   useEffect(() => { onBook?.(bookId); }, [bookId, onBook]);
 
@@ -374,6 +384,18 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     return () => ro.disconnect();
   }, [pages, range, text.width, text.size, text.spread]);
 
+  // Pages read on in this book: a turn, or in Scroll each screenful further down.
+  const [turned, setTurned] = useState({ book: "", n: 0 });
+  const pageRef = useRef(onPage);
+  pageRef.current = onPage;
+  const bookRef = useRef(bookId);
+  bookRef.current = bookId;
+  const readOn = useCallback(() => {
+    const book = bookRef.current ?? "";
+    setTurned((t) => ({ book, n: t.book === book ? t.n + 1 : 1 }));
+    pageRef.current?.();
+  }, []);
+  const furthest = useRef(0);
   const turn = useCallback((dir: 1 | -1) => {
     const clip = hostOf(root.current, true);
     if (!clip) return;
@@ -383,7 +405,8 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     onChrome?.(true);
     refresh();
     void check();
-  }, [refresh, check, onChrome]);
+    if (dir > 0) readOn();
+  }, [refresh, check, onChrome, readOn]);
 
   useEffect(() => {
     if (!pages) return;
@@ -426,6 +449,10 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
         const d = host.scrollTop - lastTop.current;
         if (d < -HIDE_AFTER) { onChrome?.(false); lastTop.current = host.scrollTop; }
         else if (d > HIDE_AFTER) { onChrome?.(true); lastTop.current = host.scrollTop; }
+        // A jump (or a chapter loaded above) starts the count again.
+        const ahead = host.scrollTop - furthest.current;
+        if (Math.abs(ahead) > host.clientHeight * 2 || d < -HIDE_AFTER) furthest.current = host.scrollTop;
+        else if (ahead >= Math.max(1, host.clientHeight * 0.8)) { furthest.current = host.scrollTop; readOn(); }
       }
       setPick((p) => (p && pickSource.current === "click" ? null : p));
       refresh();
@@ -534,7 +561,14 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   const groups = useMemo(() => ({ front: (order ?? []).filter((e) => e.kind === "front"), story: (order ?? []).filter((e) => e.kind === "story"),
     back: (order ?? []).filter((e) => e.kind === "back") }), [order]);
 
-  if (!readable.length) return <section className="pane reader" aria-label={READER.region}><p className="empty reader-empty">{READER.noBooks}</p></section>;
+  if (!readable.length) return (
+    <section className="pane reader" aria-label={READER.region}>
+      {status && !status.books.length
+        ? <EmptyShelf className="reader-shelf" sample={status.sample} onSampleAdded={() => onShelfChange?.()} />
+        : <p className="empty reader-empty">{READER.noBooks}</p>}
+    </section>
+  );
+  const shown: LibraryBook | undefined = status?.books.find((b) => b.id === bookId);
   const jump = (seq: number) => { go({ seq }); setShowContents(window.innerWidth > 900); };
   const entryButton = (e: Entry) => (
     <li key={e.seq}><button type="button" className={e.seq === view?.seq ? "on" : undefined} aria-current={e.seq === view?.seq ? "true" : undefined}
@@ -598,10 +632,11 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
             </div>
           )}
           {here && here.number ? <PositionPrompt chapter={here} worlds={worlds} onMoved={onPositionChange} /> : null}
+          <NoteSlot>{note ?? (shown && <ReaderOffer key={shown.id} book={shown} page={turned.book === shown.id ? turned.n : 0} />)}</NoteSlot>
           <div className="reader-foot" aria-hidden="true"><span className="reader-status" title={READER.statusPageHint}>{statusText}</span></div>
         </div>
       </div>
-      <SelectionPopover pick={pick} onAsk={(p) => onAsk(selection(p))} onWhat={(p) => onWhat(selection(p))} onDismiss={dismiss} />
+      <SelectionPopover pick={pick} setUp={shown && isUnstarted(shown) ? { id: shown.id, title: shown.title } : undefined} onAsk={(p) => onAsk(selection(p))} onWhat={(p) => onWhat(selection(p))} onDismiss={dismiss} />
     </section>
   );
 }

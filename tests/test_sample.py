@@ -16,7 +16,7 @@ from pathlib import Path
 import lancedb
 import pytest
 
-from lore import sample, worlds
+from lore import library_lock, sample, worlds
 from lore.codex import build
 from lore.db.kuzu_store import KuzuStore
 from lore.db.lance_store import EMBED_DIM
@@ -253,72 +253,91 @@ def root(_made: Path, tmp_path: Path) -> Path:
     return tmp_path / "data"
 
 
-def test_seed_copies_the_template_into_a_new_library_once(root: Path) -> None:
-    dest = root / "users" / "u1"
-    assert sample.seed_new_library(root, dest) is True
-    conn = open_db(dest / "lore.db")
-    assert [r[0] for r in conn.execute("SELECT id FROM books")] == [ONE]
-    assert conn.execute("SELECT file_path FROM books").fetchone()[0] == str(
-        dest / "inbox" / f"{ONE}-stored.epub")
-    conn.close()
-    assert sample.seed_new_library(root, dest) is False  # exists: never again
-    assert not [p for p in (root / "users").iterdir() if p.name.startswith(".")]
-    kuzu = KuzuStore(dest / "kuzu" / "graph", read_only=True)
+def _library_with_a_book(source: Path, tmp_path: Path) -> Path:
+    """The source library cut down to book THREE (World B)."""
+    library = tmp_path / "reader"
+    sample.make_template(source, library, THREE, world_name=None, codex_refresh=_refresh())
+    return library
+
+
+def _entity_ids(library: Path, book: str) -> set[str]:
+    kuzu = KuzuStore(library / "kuzu" / "graph", read_only=True)
     try:
-        assert [r[0] for r in kuzu.execute("MATCH (b:Book) RETURN b.id")] == [ONE]
+        return {r[0] for r in kuzu.execute(
+            "MATCH (e:Entity) WHERE list_contains(e.books, $b) RETURN e.id", {"b": book})}
     finally:
         kuzu.close()
 
 
-def test_seed_does_nothing_when_off_or_without_a_template(root: Path, tmp_path: Path,
-                                                          monkeypatch) -> None:
-    assert sample.seed_new_library(tmp_path / "none", tmp_path / "none" / "users" / "u1") is False
-    monkeypatch.setenv(sample.ENV_SAMPLE, "0")
-    assert sample.seed_new_library(root, root / "users" / "u2") is False
-    assert not (root / "users" / "u2").exists()
+def test_the_sample_is_added_beside_the_readers_books_in_its_own_world(
+        root: Path, source: Path, tmp_path: Path) -> None:
+    library = _library_with_a_book(source, tmp_path)
+    # One of the sample's entity ids is already a reader's entity.
+    clash = sorted(_entity_ids(root / "sample", ONE))[0]
+    kuzu = KuzuStore(library / "kuzu" / "graph")
+    kuzu.execute("CREATE (:Entity {id: $id, name: 'Mine', kind: 'Character', aliases: [],"
+                 " books: [$b]})", {"id": clash, "b": THREE})
+    kuzu.close()
+    theirs = _entity_ids(library, THREE)
+
+    assert sample.add_to_library(root, library) == ONE
+
+    assert _entity_ids(library, THREE) == theirs  # untouched
+    ours = _entity_ids(library, ONE)
+    assert ours and not ours & theirs
+    assert len(ours) == len(_entity_ids(root / "sample", ONE))
+    conn = open_db(library / "lore.db")
+    try:
+        assert worlds.world_of(conn, ONE).name == "Sample"
+        assert worlds.world_of(conn, THREE).name == "World B"
+        assert conn.execute("SELECT status FROM books WHERE id = ?",
+                            (ONE,)).fetchone()[0] == "graphed"
+        assert Path(conn.execute("SELECT file_path FROM books WHERE id = ?",
+                                 (ONE,)).fetchone()[0]).is_file()
+        ids = {r[0] for r in conn.execute("SELECT entity_id FROM codex_summaries"
+                                          " WHERE world_id = ?",
+                                          (worlds.world_of(conn, ONE).id,))}
+        assert ids and ids <= ours
+        kuzu = KuzuStore(library / "kuzu" / "graph", read_only=True)
+        try:
+            check_world_invariant(conn, kuzu)
+        finally:
+            kuzu.close()
+    finally:
+        conn.close()
+    db = lancedb.connect(str(library / "lancedb"))
+    chunks = db.open_table("chunks").to_arrow().to_pylist()
+    assert {r["book_id"] for r in chunks} == {ONE, THREE}
+    assert all(set(r["entity_ids"]) <= ours for r in chunks if r["book_id"] == ONE)
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith(".reader.sample-")]
 
 
-def test_two_seeds_racing_leave_one_whole_library(root: Path) -> None:
-    dest = root / "users" / "u1"
-    results: list[bool] = []
-    threads = [threading.Thread(target=lambda: results.append(
-        sample.seed_new_library(root, dest))) for _ in range(4)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    assert results.count(True) == 1
-    conn = open_db(dest / "lore.db")
-    assert [r[0] for r in conn.execute("SELECT id FROM books")] == [ONE]
-    conn.close()
-    assert not [p for p in (root / "users").iterdir() if p.name.startswith(".")]
+def test_the_sample_is_added_only_once(root: Path, source: Path, tmp_path: Path) -> None:
+    library = _library_with_a_book(source, tmp_path)
+    sample.add_to_library(root, library)
+    with pytest.raises(sample.AlreadyAdded):
+        sample.add_to_library(root, library)
 
 
-def test_a_failed_copy_leaves_nothing(root: Path, monkeypatch) -> None:
-
-    def boom(src, dest):
-        Path(dest).mkdir()
-        (Path(dest) / "half").write_text("x")
-        raise OSError("disk full")
-
-    monkeypatch.setattr(sample, "_copy_library", boom)
-    assert sample.seed_new_library(root, root / "users" / "u1") is False
-    assert sorted(p.name for p in (root / "users").iterdir()) == []
+def test_the_sample_is_not_added_while_the_library_is_written(
+        root: Path, source: Path, tmp_path: Path) -> None:
+    library = _library_with_a_book(source, tmp_path)
+    with library_lock.hold(library, exclusive=False):
+        with pytest.raises(sample.LibraryNotEmpty):
+            sample.add_to_library(root, library)
 
 
-def test_tenancy_seeds_only_a_new_directory_and_only_when_asked(root: Path) -> None:
-    from lore.tenancy import config_for, user_data_dir
-    from lore.config import LoreConfig
-
-    assert not (user_data_dir(root, "u-plain") / "lore.db").exists()  # not asked
-    existing = root / "users" / "u-old"
-    existing.mkdir(parents=True)
-    assert not (user_data_dir(root, "u-old", seed=True) / "lore.db").exists()
-    fresh = user_data_dir(root, "u-new", seed=True)
-    assert (fresh / "lore.db").is_file()
-    base = LoreConfig.load().model_copy(update={"data_dir": root})
-    assert config_for(base, "local", seed=True) is base  # local mode: never
-    assert (config_for(base, "u-next", seed=True).data_dir / "lore.db").is_file()
+def test_no_book_is_ever_suggested_into_the_samples_world(root: Path) -> None:
+    library = root / "users" / "u1"
+    library.mkdir(parents=True)
+    open_db(library / "lore.db").close()
+    sample.add_to_library(root, library)
+    conn = open_db(library / "lore.db")
+    try:
+        conn.execute("UPDATE books SET series = 'A Series' WHERE id = ?", (ONE,))
+        assert worlds.suggest_world(conn, "A Series", "t") == (None, "A Series")
+    finally:
+        conn.close()
 
 
 # --------------------------------------------------------------------------
@@ -343,7 +362,7 @@ def test_add_to_an_empty_library_keeps_the_readers_own_rows(root: Path) -> None:
     conn = open_db(library / "lore.db")
     assert [r[0] for r in conn.execute("SELECT id FROM books")] == [ONE]
     assert conn.execute("SELECT count FROM gemini_ledger").fetchall() == [(4,)]
-    assert sorted(w.name for w in worlds.list_worlds(conn)) == ["Mine", "Sherlock Holmes"]
+    assert sorted(w.name for w in worlds.list_worlds(conn)) == ["Mine", "Sample"]
     assert conn.execute("SELECT file_path FROM books").fetchone()[0] == str(
         library / "inbox" / f"{ONE}-stored.epub")
     conn.close()

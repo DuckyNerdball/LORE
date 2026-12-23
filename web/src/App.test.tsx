@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { scopeMenu, worldSelect, typeInto } from "./testUtils";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
-import { ONBOARD, PROVIDERS } from "./messages";
+import { OFFER, ONBOARD, PROVIDERS } from "./messages";
+import { WORLD_KEY } from "./worlds";
 
 const quota = vi.fn(() => Promise.resolve({ provider: "gemini", models: [], resets_at: "2026-10-08T07:00:00Z" }));
 const overview = vi.fn((_world?: string) => Promise.resolve({ nodes: [{ id: "h", name: "Holmes", kind: "Character", books: [] }], edges: [], truncated: false, depth: 0 }));
@@ -16,6 +17,7 @@ const me = vi.fn(() => Promise.resolve({ user: { id: "u", email: "me@example.org
 // The signed-in user's Gemini key (multi-user mode); the key-problem channel is the real one, so tests can fire it.
 const keyStatus = vi.fn(() => Promise.resolve({ present: true, last4: "1234", added_at: null, last_ok_at: null, last_error: null } as object));
 const keySave = vi.fn((_key: string, _provider?: string) => Promise.resolve({ present: true, last4: "WXYZ", added_at: null, last_ok_at: null, last_error: null, check: "ok" } as object));
+const prefs = vi.fn(() => Promise.resolve({ provider: "ready", auto_process: false, asked: true } as object));
 const keyListeners = new Set<(p: string) => void>();
 const fireKeyProblem = (p: string) => keyListeners.forEach((l) => l(p));
 let askError = "interrupted";
@@ -32,6 +34,7 @@ vi.mock("./api", () => ({
   onKeyProblem: (l: (p: string) => void) => { keyListeners.add(l); return () => { keyListeners.delete(l); }; },
   reportKeyProblem: (c: string) => fireKeyProblem(c),
   api: {
+    prefs: () => prefs(),
     readingPosition: (w: string) => Promise.resolve({ world: { id: Number(w), name: "w" }, ...position }),
     setReadingPosition: (w: string, body: Record<string, unknown>) => setPosition(w, body),
     settings: () => Promise.resolve({ show_internals: true }),
@@ -44,17 +47,16 @@ vi.mock("./api", () => ({
     books: () => Promise.resolve({ books: [], gemini: { used_today: 0, limit: 1, answer_reserve: 0 } }),
   },
   isError: (x: unknown) => typeof x === "object" && x !== null && "error" in x,
-  // The stream drops before any answer (or fails with `askError`, reporting a key problem as the real client does).
+  // The stream drops before any answer (or fails with `askError`).
   streamAsk: async function* (_q: string, _signal: AbortSignal, world?: string) {
     asked.push(world);
-    if (askError !== "interrupted") fireKeyProblem(askError);
     yield { type: "error", t: 0, error: { code: askError, message: "" } };
   },
 }));
 Object.defineProperty(window, "matchMedia", { value: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) });
 
 beforeEach(() => {
-  localStorage.clear(); asked.length = 0; me.mockClear(); keyStatus.mockClear(); keySave.mockClear(); askError = "interrupted";
+  localStorage.clear(); localStorage.setItem("lore.mode", "explore"); asked.length = 0; me.mockClear(); keyStatus.mockClear(); keySave.mockClear(); askError = "interrupted";
   setPosition.mockClear();
   position = { enabled: false, book_id: null, chapter: 0, read_books: [], books: [] };
 });
@@ -142,64 +144,52 @@ test("replaying a question asked in another world switches the selector to it", 
 // --- each user's own AI provider key (multi-user mode) ---
 
 const multi = () => { document.head.innerHTML = '<meta name="lore-multi" content="1">'; };
-const noKey = { present: false, last4: null, added_at: null, last_ok_at: null, last_error: null };
 
-test("a signed-in user without a key sees the onboarding screen, and saving one opens the app", async () => {
-  multi();
-  keyStatus.mockResolvedValueOnce(noKey);
-  render(<App />);
-  expect(await screen.findByRole("heading", { name: PROVIDERS.connectTitle })).toBeInTheDocument();
-  expect(screen.queryByPlaceholderText("Ask about your books…")).toBeNull();
-  expect(screen.getByText(/about 1,000 requests a day/)).toBeInTheDocument();
-  expect(screen.getByText(ONBOARD.footer)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: ONBOARD.continue })); // Gemini is chosen to start with
-  expect(screen.getByRole("link", { name: new RegExp(ONBOARD.getKeyAt.gemini) })).toHaveAttribute("href", "https://aistudio.google.com/app/apikey");
-  typeInto(screen.getByLabelText(PROVIDERS.fieldLabel("Gemini")), "AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123");
-  await userEvent.click(screen.getByRole("button", { name: ONBOARD.check }));
-  expect(keySave).toHaveBeenCalledWith("AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123", "gemini");
-  await userEvent.click(await screen.findByRole("button", { name: PROVIDERS.startReading }));
-  expect(await screen.findByPlaceholderText("Ask about your books…")).toBeInTheDocument();
-});
 
-test("a user with a key goes straight to the app", async () => {
+test("a signed-in user without a key gets no key screen: the app opens, on Read for a fresh library", async () => {
   multi();
+  localStorage.removeItem("lore.mode");
   render(<App />);
-  expect(await screen.findByPlaceholderText("Ask about your books…")).toBeInTheDocument();
+  await waitFor(() => expect(document.querySelector(".panes")).toHaveClass("read"));
   expect(screen.queryByRole("heading", { name: PROVIDERS.connectTitle })).toBeNull();
-  expect(keyStatus).toHaveBeenCalledTimes(1);
-});
-
-test("a key the provider refused opens the replace screen", async () => {
-  multi();
-  keyStatus.mockResolvedValueOnce({ ...noKey, present: true, last4: "1234", last_error: "rejected" });
-  render(<App />);
-  expect(await screen.findByRole("heading", { name: PROVIDERS.replaceTitle })).toBeInTheDocument();
-  expect(screen.getByRole("alert")).toHaveTextContent(PROVIDERS.rejected);
-});
-
-test.each([["key_required", PROVIDERS.connectTitle], ["key_invalid", PROVIDERS.replaceTitle]])(
-  "an ask answered %s routes to the key screen", async (code, heading) => {
-    multi();
-    askError = code;
-    render(<App />);
-    await userEvent.type(await screen.findByPlaceholderText("Ask about your books…"), "who?{Enter}");
-    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
-  });
-
-test("local mode never asks about a key", async () => {
-  render(<App />);
-  await screen.findByPlaceholderText("Ask about your books…");
   expect(keyStatus).not.toHaveBeenCalled();
 });
 
-test.each(["key_required", "key_invalid"])("local mode: an ask answered %s never opens a key screen", async (code) => {
-  askError = code;
+test("an ask answered key_required offers to add a key in the answer's place, and opens the two steps", async () => {
+  multi();
+  askError = "key_required";
+  prefs.mockResolvedValue({ provider: "missing", auto_process: false, asked: false });
   render(<App />);
   await userEvent.type(await screen.findByPlaceholderText("Ask about your books…"), "who?{Enter}");
-  await new Promise((r) => setTimeout(r, 50));
-  expect(screen.queryByRole("heading", { name: PROVIDERS.connectTitle })).toBeNull();
-  expect(screen.queryByRole("heading", { name: PROVIDERS.replaceTitle })).toBeNull();
-  expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();  // still the reading app
+  expect(await screen.findByText(OFFER.askAnyNeedsKey)).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: OFFER.addKey }));
+  expect(await screen.findByRole("heading", { name: PROVIDERS.connectTitle })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: ONBOARD.continue })); // Gemini is chosen to start with
+  typeInto(screen.getByLabelText(PROVIDERS.fieldLabel("Gemini")), "AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123");
+  await userEvent.click(screen.getByRole("button", { name: ONBOARD.check }));
+  expect(keySave).toHaveBeenCalledWith("AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123", "gemini");
+  prefs.mockResolvedValue({ provider: "ready", auto_process: false, asked: false });
+  await userEvent.click(await screen.findByRole("button", { name: PROVIDERS.startReading }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); // back where they were
+  expect(screen.getByText("who?")).toBeInTheDocument();
+});
+
+test.each([["key_required", "missing", PROVIDERS.connectTitle], ["key_invalid", "invalid", PROVIDERS.replaceTitle]] as const)(
+  "a Continue or a move answered %s opens the set-up dialog", async (code, provider, heading) => {
+    multi();
+    prefs.mockResolvedValue({ provider, auto_process: false, asked: false });
+    render(<App />);
+    await screen.findByPlaceholderText("Ask about your books…");
+    act(() => fireKeyProblem(code));
+    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+  });
+
+test("local mode: a key problem never opens the dialog", async () => {
+  render(<App />);
+  await screen.findByPlaceholderText("Ask about your books…");
+  act(() => fireKeyProblem("key_required"));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("changing the reading progress refetches the book list and the graph for that world, once", async () => {
@@ -237,5 +227,23 @@ test("browser-only chats are offered for import in a banner; Import posts them a
     await waitFor(() => expect(screen.queryByText(/Import your 1 saved chat/)).toBeNull());
   } finally {
     chatList.mockImplementation(() => Promise.resolve({ error: { code: "unreachable", message: "" } }));
+  }
+});
+
+test("a scope with nothing set up gets that book's offer in the chat, though other books are ready", async () => {
+  const shelf = (id: string, title: string, status: string) => ({ id, title, author: null, status, chunk_count: 1, entity_count: 0 });
+  library.mockResolvedValue({ books: [shelf("d", "Dracula", "chunked"), shelf("e", "Emma", "graphed")], note: null } as never);
+  worlds[0].books = [{ id: "d", title: "Dracula" }] as never;
+  worlds[1].books = [{ id: "e", title: "Emma" }] as never;
+  localStorage.setItem(WORLD_KEY, "1");
+  try {
+    render(<App />);
+    expect(await screen.findByText(OFFER.chat("Dracula"))).toBeInTheDocument();
+    await userEvent.type(screen.getByPlaceholderText("Ask about your books…"), "who?{Enter}");
+    await screen.findByText("who?");
+    expect(screen.getByText(OFFER.chat("Dracula"))).toBeInTheDocument();
+  } finally {
+    worlds[0].books = []; worlds[1].books = [];
+    library.mockResolvedValue({ books: [], note: null });
   }
 });

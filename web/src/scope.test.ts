@@ -62,3 +62,9 @@ test("in the reader the chip follows the book being read", () => {
   const read = pb("g", "The Great Hunt", "reading", 13);
   expect(chip("2", [list(WORLDS[1], [pb("e", "E", "finished"), read])], { focused: read }).full).toContain("Ch. 12 \u00b7 The Chase \u00b7 The Great Hunt");
 });
+
+test("books that are not set up are counted as such, not as no books", () => {
+  const books = [{ ...book("m", "Monte Cristo"), status: "chunked" }];
+  expect(chip("1", [], { books }).full).toContain("Nothing set up yet");
+  expect(chip("1", [], { books: [] }).full).toContain("No books");
+});

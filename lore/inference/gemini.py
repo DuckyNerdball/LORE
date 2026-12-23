@@ -315,6 +315,12 @@ def default_key_file() -> Path:
     return Path.home() / ".config" / "lore" / "gemini.env"
 
 
+def env_key_variable(env: Mapping[str, str] | None = None) -> str | None:
+    """The environment variable holding a Gemini key, if any: it beats the file."""
+    source = os.environ if env is None else env
+    return next((n for n in _KEY_VARIABLES if (source.get(n) or "").strip()), None)
+
+
 def _key_from_file(path: Path) -> str | None:
     if key_scope.server_key_forbidden():  # belt and braces: see resolve_api_key
         raise key_scope.KeyRequired()

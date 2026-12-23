@@ -6,18 +6,19 @@ import {
   closeSettings, lastTab, openSettings, parseHash, rememberTab, SETTINGS_EVENT, type SettingsTab,
 } from "../settings";
 import type { Depth, McpInfo, Me, World } from "../types";
-import { LocalModelSettings } from "./LocalModelSettings";
+import { LocalProviderSettings } from "./LocalProviderSettings";
 import { ProviderSettings } from "./ProviderSettings";
 import { AccountTab } from "./settings/AccountTab";
 import { DataTab } from "./settings/DataTab";
 import { McpTab } from "./settings/McpTab";
 import { AppearanceTab, ReadingTab, UsageTab } from "./settings/PrefsTabs";
+import { Overlay } from "./Overlay";
 
 export const SETTINGS_BUTTON_ID = "settings-button";
 const POSITION_BUTTON = "header .pos-btn";
 
 /** The tabs that apply: account and admin are multi-user only (admin for admins). In local mode the providers tab
- * offers a local model (LocalModelSettings) instead of the user's own keys. */
+ * connects keys kept on this computer, or a model on it (LocalProviderSettings), instead of the user's own keys. */
 export function tabsFor(multi: boolean, role?: string): SettingsTab[] {
   if (!multi) return ["usage", "providers", "appearance", "reading", "mcp", "data"];
   return ["account", "providers", "usage", "appearance", "reading", "mcp", "data", ...(role === "admin" ? ["admin" as const] : [])];
@@ -123,7 +124,7 @@ export function SettingsDialog({ worlds = [], world = "all", onWorldChange = () 
   };
 
   return (
-    <div className="overlay settings-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+    <Overlay className="settings-overlay" onDismiss={() => close()}>
       <div className="dialog settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" ref={dialog} onKeyDown={trap}>
         <header className="settings-head">
           <h2 id="settings-title">{SETTINGS.title}</h2>
@@ -142,7 +143,7 @@ export function SettingsDialog({ worlds = [], world = "all", onWorldChange = () 
             <h3>{SETTINGS.tabs[tab]}</h3>
             <p className="set-lead">{SETTINGS.leads[!multi && (tab === "data" || tab === "providers") ? `${tab}Local` : tab]}</p>
             {tab === "account" && (me ? <AccountTab me={me} /> : null)}
-            {tab === "providers" && (multi ? <ProviderSettings heading={false} /> : <LocalModelSettings />)}
+            {tab === "providers" && (multi ? <ProviderSettings heading={false} /> : <LocalProviderSettings />)}
             {tab === "usage" && <UsageTab multi={multi} showInternals={showInternals} />}
             {tab === "appearance" && <AppearanceTab />}
             {tab === "reading" && (
@@ -159,6 +160,6 @@ export function SettingsDialog({ worlds = [], world = "all", onWorldChange = () 
           </div>
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }

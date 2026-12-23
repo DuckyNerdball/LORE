@@ -2,7 +2,6 @@
 // XMLHttpRequest, because fetch cannot report upload progress. Kept out of api.ts so tests that mock api still work.
 import { csrfHeaders } from "./csrf";
 import { isMulti } from "./routing";
-import { reportKeyProblem } from "./keyProblem";
 import type { UploadError, UploadResult } from "./types";
 
 export const UPLOAD_URL = "/api/books/upload";
@@ -28,7 +27,6 @@ export function uploadBook(file: File, world: string, onProgress: (p: UploadProg
       try { body = JSON.parse(xhr.responseText); } catch { /* not JSON: a proxy's page */ }
       const err = (body as UploadError | null)?.error;
       if (err && typeof err === "object" && typeof err.code === "string") {
-        reportKeyProblem(err.code);
         resolve({ error: { code: err.code, message: String(err.message ?? "") }, book_id: (body as UploadError).book_id });
         return;
       }

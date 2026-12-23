@@ -130,6 +130,10 @@ menu, or http://localhost:8080/admin) and use **AI provider for everyone**.
   request; a first request may take a while as the model loads), then
   **Save for everyone**.
 
+The set-up dialog shown when a book is first processed offers the same
+providers. There the admin also gets an **On your computer** card, which saves
+the server's local model for everyone.
+
 Anyone can still add their own key in **Settings → AI providers**; their own
 key then wins for them. Only the admin can point LORE at a server address:
 people you add choose among Gemini, Claude and OpenAI keys only.
@@ -187,8 +191,11 @@ In **Admin → People → Add a person**, enter their email and either:
   like (there is no email): they open it, choose a password and are signed in.
   It works once, for 7 days.
 
-Each person gets their own library (it starts with a small sample book), their
-own reading progress and chat history. Nobody sees anyone else's books.
+Each person gets their own library, their own reading progress and chat
+history. Nobody sees anyone else's books. Adding and reading a book needs no
+model; a book is processed when its reader sets it up (or has asked for new
+books to be processed, under Settings, Reading). The hosted site's size limits
+do not apply here.
 
 On the same page you can **reset a password** (type a new one, or get a new
 link; either way that person is signed out everywhere), disable an account,

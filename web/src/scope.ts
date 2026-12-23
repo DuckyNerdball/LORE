@@ -56,9 +56,10 @@ function reading(book: PositionBook, withBook: boolean) {
 export function scopeChip({ world, worlds, books, hidden, lists, focused = null }:
   { world: string; worlds: World[]; books: Book[]; hidden: Set<string>; lists: ReadingPositionData[]; focused?: PositionBook | null }): Chip {
   const all = world === ALL_WORLDS;
-  const graphed = scopeGroups(books, worlds, world).flatMap((g) => g.books).filter((b) => b.status === "graphed");
+  const inScope = scopeGroups(books, worlds, world).flatMap((g) => g.books);
+  const graphed = inScope.filter((b) => b.status === "graphed");
   const shown = graphed.filter((b) => !hidden.has(b.id)).length;
-  const count = !graphed.length ? SCOPE.noBooks : !shown ? SCOPE.noBooksShown : SCOPE.booksOf(shown, graphed.length);
+  const count = !graphed.length ? (inScope.length ? SCOPE.noneSetUp : SCOPE.noBooks) : !shown ? SCOPE.noBooksShown : SCOPE.booksOf(shown, graphed.length);
   const where = all ? WORLDS.all : worlds.find((w) => String(w.id) === world)?.name ?? "";
   const limitedWorlds = lists.filter((l) => l.books.some((b) => b.state !== "finished"));
   const limited = limitedWorlds.length > 0;

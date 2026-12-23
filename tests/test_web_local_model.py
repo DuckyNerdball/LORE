@@ -72,7 +72,8 @@ def test_save_overrides_lore_toml_for_every_step_and_delete_restores_it(tmp_path
     assert KEY not in r.text
     # the files: the choice in the data dir, the key next to the other keys; both 600
     path = saved_llm_path(config.data_dir)
-    assert json.loads(path.read_text()) == {"base_url": BASE, "model": "qwen-28b",
+    assert json.loads(path.read_text()) == {"provider": "openai_compatible",
+                                            "base_url": BASE, "model": "qwen-28b",
                                             "fast_model": "", "reasoning": "auto"}
     assert path.stat().st_mode & 0o777 == 0o600
     key_file = home / ".config" / "lore" / "llm.env"
@@ -202,6 +203,7 @@ def test_upload_with_only_a_local_model_saved_processes_on_it(tmp_path, home):
                      upload_settings=UploadSettings(checks=Limits(max_pages=50)))
     c = TestClient(app, base_url="http://127.0.0.1:8766")
     assert c.put("/api/local-model", json={"base_url": BASE, "model": "q"}).status_code == 200
+    assert c.put("/api/prefs", json={"auto_process": True}).status_code == 200
     r = send(c, epub_bytes(tmp_path), "Book.epub", world="Local")
     assert r.status_code == 202, r.text
     assert wait_job(config, r.json()["book_id"]).state == jobs.DONE
@@ -217,3 +219,26 @@ def test_reasoning_round_trips_through_the_settings_and_reaches_the_model(tmp_pa
     assert with_saved_llm(config).llm.reasoning == "off"
     bad = c.put("/api/local-model", json={"base_url": BASE, "model": "m", "reasoning": "max"})
     assert bad.status_code == 400
+
+
+def test_setting_a_book_up_says_when_the_local_server_is_off(tmp_path, home, monkeypatch):
+    """Ollama (the default) or a saved server that does not answer is reported
+    before anything is started; one that answers, however, counts as there."""
+    from lore.web import reach
+
+    asked = []
+
+    def get(url, timeout):
+        asked.append(url)
+        if "11434" in url:
+            raise httpx.ConnectError("refused")
+        return httpx.Response(401)
+
+    monkeypatch.setattr(reach.httpx, "get", get)
+    c, _ = client(tmp_path)
+    off = c.get("/api/prefs").json()
+    assert (off["provider"], off["server"], off["address"]) == (
+        "unreachable", "ollama", "http://localhost:11434")
+    assert c.put("/api/local-model", json={"base_url": BASE, "model": "q"}).status_code == 200
+    assert c.get("/api/prefs").json()["provider"] == "ready"
+    assert asked == ["http://localhost:11434/api/tags", BASE.rstrip("/") + "/models"]

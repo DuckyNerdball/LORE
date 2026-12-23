@@ -292,6 +292,9 @@ class BookOut(BaseModel):
     # Only in the app's shelf (`library(unread=True)`): the reading position
     # keeps this book out of answers and the graph.
     not_started: bool = False
+    # Also only there: the story chapters' chapter_seqs in order, so the app can
+    # name a passage's chapter as the reader counts it.
+    story_chapters: list[int] = []
 
 
 class JobOut(BaseModel):
